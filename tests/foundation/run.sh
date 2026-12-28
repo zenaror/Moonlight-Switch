@@ -33,3 +33,4 @@ for test in bitrate adaptive fec displays commands applist session touchpad micr
 done
 python3 -B "$tests/profile.py" "${flags[@]}"
 python3 -B "$tests/decoder.py" "${flags[@]}"
+python3 -B "$tests/launch.py" "${flags[@]}"

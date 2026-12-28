@@ -23,6 +23,7 @@
 #include "xml.h"
 #include <Limelight.h>
 #include <atomic>
+#include <memory>
 #include <stdbool.h>
 
 #define MIN_SUPPORTED_GFE_VERSION 3
@@ -45,6 +46,9 @@ typedef struct _SERVER_DATA {
     unsigned short httpsPort;
     std::string serverCert;
     std::string pinnedKey;
+    // common-c borrows the URL while starting the connection. A copy of
+    // SERVER_DATA must keep its URL alive even if the cache is refreshed.
+    std::shared_ptr<const std::string> sessionUrl;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     bool displaySupport = false;
     std::string displayQuery;

@@ -2,6 +2,8 @@
 
 Run `bash tests/foundation/run.sh` from the repository root for the local protocol and session tests. Use a C++17 compiler, GCC, Python 3, Expat and Jansson development files. Run the upstream checks in `scripts/test_*.py` separately. Neither set measures the console.
 
+`launch.py` passes synthetic server information and launch responses to the client's GameStream functions. The HTTP adapter, bitrate probe and random bytes are stubs. It checks the absence of extra query parameters without negotiated support, separate display and bitrate support, fresh session names, and the lifetime of the optional RTSP URL across repeated reconnects. No server is contacted.
+
 Run the same fixtures with AddressSanitizer and UndefinedBehaviorSanitizer on Linux. For a separate ThreadSanitizer pass on the statistics producer and reader, use Clang with its compiler runtime installed.
 
 ```bash

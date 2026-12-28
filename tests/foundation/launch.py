@@ -1,0 +1,140 @@
+"""Exercise the GameStream launch and resume paths with in-memory replies."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from test_stream_lifecycle import ROOT, method
+
+
+STUBS = r"""
+#include "client.h"
+#include "errors.h"
+#include "http.h"
+#include "Bitrate.hpp"
+#include <cassert>
+#include <cstring>
+#include <cstdio>
+// Isolate existing diagnostics in the upstream file helpers.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wsign-compare"
+#pragma GCC diagnostic ignored "-Wunused-result"
+#include "Data.cpp"
+#pragma GCC diagnostic pop
+std::string info, response, request;
+bool bitrate = false;
+int probes = 0;
+bool foundation::supportsBitrate(const Endpoint& endpoint) {
+    ++probes;
+    assert(endpoint.baseUrl == "https://host.test:47984" && endpoint.pin == "test-pin");
+    return bitrate;
+}
+int http_request(const std::string& url, Data* out, HTTPRequestTimeout,
+                 const std::atomic_bool*, const std::string& pin) {
+    assert(pin == "test-pin");
+    request = url;
+    auto& reply = url.find("/serverinfo?") != std::string::npos ? info : response;
+    *out = Data(reply.data(), reply.size());
+    return GS_OK;
+}
+struct CryptoManager {
+    static Data random_bytes(size_t size) {
+        static unsigned char counter = 0;
+        Data value(size);
+        value.bytes()[0] = ++counter;
+        return value;
+    }
+};
+const char* LiGetLaunchUrlQueryParameters() { return "&existing=1"; }
+void gs_set_error(std::string) {}
+"""
+
+SCENARIOS = r"""
+int main() {
+    SERVER_DATA server{};
+    server.address = "host.test";
+    server.serverInfo.address = server.address.c_str();
+    server.pinnedKey = "test-pin";
+    server.httpsPort = 47984;
+    STREAM_CONFIGURATION config{};
+    config.width = 1280;
+    config.height = 720;
+    config.fps = 60;
+    config.audioConfiguration = AUDIO_CONFIGURATION_STEREO;
+    auto discover = [&](const std::string& features, bool tls = true, bool paired = true) {
+        info = "<root status_code=\"200\"><currentgame>0</currentgame><PairStatus>" +
+            std::string(paired ? "1" : "0") + "</PairStatus><appversion>7.1.431.-1</appversion>"
+            "<state>SUNSHINE_SERVER_FREE</state><ServerCodecModeSupport>3</ServerCodecModeSupport>" +
+            features + "</root>";
+        assert(load_serverinfo(&server, tls) == GS_OK);
+    };
+    auto run = [&](const std::string& answer) {
+        response = "<root status_code=\"200\">" + answer + "</root>";
+        return gs_start_app(&server, &config, 7, false, false, 1);
+    };
+    const std::string launch = "<gamesession>1</gamesession><sessionUrl0>rtsp://host.test:48010</sessionUrl0>";
+    const std::string resume = "<resume>1</resume><sessionUrl0>rtsp://host.test:48100</sessionUrl0>";
+    const std::string features = "<SunshineVersion>Foundation</SunshineVersion>"
+                                 "<VddCapabilityVersion>1</VddCapabilityVersion>";
+    discover(features, false);
+    assert(!server.foundationCandidate && !server.displaySupport);
+    discover(features, true, false);
+    assert(!server.foundationCandidate && !server.displaySupport);
+    discover("<SunshineVersion>v1</SunshineVersion>");
+    assert(!server.foundationCandidate && !server.displaySupport);
+    assert(run(launch) == GS_OK && server.currentGame == 7);
+    assert(request.find("/launch?") != std::string::npos);
+    assert(request.find("&mode=1280x720x60") != std::string::npos);
+    auto copy = server;
+    for (int i = 0; i < 64; ++i) {
+        assert(run(resume) == GS_OK && probes == 0);
+        assert(request.find("/resume?") != std::string::npos);
+        assert(request.substr(request.size() - 11) == "&existing=1");
+        assert(request.find("&mode=") == std::string::npos && server.bitrateClient.empty());
+        assert(!strcmp(server.serverInfo.rtspSessionUrl, "rtsp://host.test:48100"));
+        assert(!strcmp(copy.serverInfo.rtspSessionUrl, "rtsp://host.test:48010"));
+    }
+    assert(run("<resume>1</resume>") == GS_OK && !server.serverInfo.rtspSessionUrl);
+    assert(!strcmp(copy.serverInfo.rtspSessionUrl, "rtsp://host.test:48010"));
+    discover(features);
+    assert(server.foundationCandidate && server.displaySupport);
+    server.displayQuery = "&useVdd=1";
+    assert(run(launch) == GS_OK && probes == 1 && server.bitrateClient.empty());
+    assert(request.find("&useVdd=1") != std::string::npos);
+    assert(run(resume) == GS_OK && probes == 2 && server.bitrateClient.empty());
+    assert(request.find("&mode=1280x720x60") != std::string::npos);
+    bitrate = true;
+    for (int i = 0; i < 64; ++i) {
+        auto previous = server.bitrateClient;
+        assert(run(resume) == GS_OK);
+        assert(!server.bitrateClient.empty() && server.bitrateClient != previous);
+        assert(request.find("&clientname=" + server.bitrateClient) != std::string::npos);
+    }
+}
+"""
+
+
+def main():
+    src = ROOT / "app/src"
+    client = (src / "libgamestream/client.cpp").read_text()
+    harness = STUBS + client[client.index("#define CHANNEL_COUNT_STEREO"):client.index("int extractVersionQuad")]
+    harness += method(client, "static int load_serverinfo(")
+    harness += method(client, "int gs_start_app(")
+    with tempfile.TemporaryDirectory() as tmp:
+        binary = Path(tmp) / "test"
+        (Path(tmp) / "borealis.hpp").write_text(
+            "namespace brls { struct Logger { static void error(const char*, ...) {} }; }\n")
+        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", *sys.argv[1:],
+                        "-DPLATFORM_SWITCH", "-I" + tmp, "-I" + str(src / "libgamestream"),
+                        "-I" + str(src / "foundation"), "-I" + str(src / "crypto"),
+                        "-I" + str(ROOT / "extern/moonlight-common-c/src"),
+                        "-x", "c++", "-", src / "libgamestream/xml.cpp",
+                        "-lexpat", "-o", binary], input=harness + SCENARIOS, text=True, check=True)
+        subprocess.run([binary], check=True)
+    print("PASS launch")
+
+
+if __name__ == "__main__":
+    main()

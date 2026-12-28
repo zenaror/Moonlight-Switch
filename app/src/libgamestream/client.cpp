@@ -642,12 +642,13 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
         goto exit;
     }
 
-    if (xml_search(data, "sessionUrl0", &result) == GS_OK) {
-        const std::string::size_type size = result.size();
-        server->serverInfo.rtspSessionUrl = new char[size + 1];
-        memcpy((void *) server->serverInfo.rtspSessionUrl, result.c_str(), size + 1);
+    if (xml_search(data, "sessionUrl0", &result) == GS_OK && !result.empty()) {
+        server->sessionUrl = std::make_shared<const std::string>(std::move(result));
+        server->serverInfo.rtspSessionUrl = server->sessionUrl->c_str();
     } else {
-        brls::Logger::error("sessionUrl0 not found");
+        // Optional on older hosts. Let common-c use its default port.
+        server->sessionUrl.reset();
+        server->serverInfo.rtspSessionUrl = nullptr;
     }
 
 exit:
