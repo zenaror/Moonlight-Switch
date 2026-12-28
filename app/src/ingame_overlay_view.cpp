@@ -218,16 +218,12 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
 // MARK: - Ingame Overlay View
 IngameOverlay::IngameOverlay(StreamingView* streamView)
     : streamView(streamView) {
-    brls::Application::registerXMLView(
-        "LogoutTab", [streamView]() { return new LogoutTab(streamView); });
-    brls::Application::registerXMLView(
-        "OptionsTab", [streamView]() { return new OptionsTab(streamView); });
-
     this->inflateFromXMLRes("xml/views/ingame_overlay/overlay.xml");
+    auto* tabs = static_cast<brls::TabFrame*>(getView("stream_tabs"));
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    // TabFrame creates only the focused tab. Keep the original options and
-    // disconnect shortcuts intact, without building extra cells on every open.
+    // TabFrame builds the first tab synchronously in pushActivity. Open the
+    // smaller controls first to avoid stalling the video queue on the Switch.
     const auto data = GameStreamClient::instance().server_data(streamView->getHost());
     if (data.foundationCandidate && data.paired) {
         const FoundationFeatures features{
@@ -235,13 +231,15 @@ IngameOverlay::IngameOverlay(StreamingView* streamView)
             (LiGetHostFeatureFlags() & FOUNDATION_PAD_FRAMES) != 0,
             !streamView->getApp().commands.empty()};
         if (features.any()) {
-            auto* tabs = static_cast<brls::TabFrame*>(getView("stream_tabs"));
             tabs->addTab("Foundation", [streamView, features] {
                 return new FoundationTab(streamView, features);
             });
         }
     }
 #endif
+    // Scope the factories to this overlay, never to a global session pointer.
+    tabs->addTab("streaming/options"_i18n, [streamView] { return new OptionsTab(streamView); });
+    tabs->addTab("streaming/logout"_i18n, [streamView] { return new LogoutTab(streamView); });
 
     addGestureRecognizer(
         new TapGestureRecognizer([this](TapGestureStatus status, Sound* sound) {

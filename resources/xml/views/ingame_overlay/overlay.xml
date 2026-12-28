@@ -10,17 +10,7 @@
         height="auto"
         backgroundColor="@theme/brls/background">
         
-        <brls:TabFrame id="stream_tabs">
-            
-            <brls:Tab label="@i18n/streaming/options" >
-                <OptionsTab />
-            </brls:Tab>
-            
-            <brls:Tab label="@i18n/streaming/logout" >
-                <LogoutTab />
-            </brls:Tab>
-            
-        </brls:TabFrame>
+        <brls:TabFrame id="stream_tabs"/>
     
     </brls:AppletFrame>
     
