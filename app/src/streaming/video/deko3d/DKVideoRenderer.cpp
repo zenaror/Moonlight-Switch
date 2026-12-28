@@ -2,6 +2,7 @@
 
 #define FF_API_AVPICTURE
 
+#include <borealis/core/application.hpp>
 #include "DKVideoRenderer.hpp"
 #include "Settings.hpp"
 #include <borealis/platforms/switch/switch_platform.hpp>
@@ -1123,6 +1124,13 @@ uint64_t timeCount = 0;
 
 void DKVideoRenderer::draw(NVGcontext* vg, int width, int height, AVFrame* frame,
                            int imageFormat) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // Borealis passes logical view units. The fullscreen Deko3D viewport and
+    // scissor use framebuffer pixels, including when docked at 1.5x UI scale.
+    width = static_cast<int>(brls::Application::windowWidth);
+    height = static_cast<int>(brls::Application::windowHeight);
+    if (width <= 0 || height <= 0) return;
+#endif
     checkAndInitialize(width, height, frame);
     if (!m_is_initialized) {
         return;
