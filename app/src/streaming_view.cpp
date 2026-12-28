@@ -413,9 +413,8 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
     session->draw(vg, (int) width, (int) height);
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (controlGeneration != session->generation()) {
-        auto& inputs = MoonlightInputManager::instance();
-        inputs.releasePad();
-        inputs.precision = false;
+        // Never forward a previous session's pending contacts to a new host.
+        MoonlightInputManager::instance().resetPad();
         controlGeneration = session->generation();
         if (abrChannel) abrChannel->cancelled = true;
         abrChannel.reset();

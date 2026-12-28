@@ -30,3 +30,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B30** — a resolução nativa só reconecta após um segundo com a mesma dimensão válida. Os atalhos de monitor e rede dependem das capacidades atuais do PC. A lista identifica a tela principal quando informada. Validação física pendente.
 - **B31** — intervalos de desenho e de entrada na fila, profundidade nas repetições programadas e descartes de ressincronização no painel detalhado. Validação física pendente.
 - **B32** — o microfone descarta blocos captados antes de sair do mudo, reinicia o estado do Opus e mostra o pico da entrada. Validação física pendente.
+- **B33** — o touchpad tenta cancelar contatos pendentes quando a fila volta a aceitar entradas. Ao reconectar, descarta o gesto anterior. Validação física pendente.

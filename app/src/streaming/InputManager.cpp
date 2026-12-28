@@ -17,50 +17,29 @@
 using namespace brls;
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-#include "../foundation/Touchpad.h"
+#include "../foundation/TouchpadState.hpp"
 namespace {
-FoundationContact held[FOUNDATION_PAD_MAX]{};
-unsigned heldCount = 0;
+// Physical size of the original 6.2-inch panel in millimetres.
+foundation::TouchpadState pad(137, 77);
 
 void sendPad(const std::vector<brls::RawTouchState>& touches) {
-    if (!heldCount && touches.empty()) return;
-    FoundationContact frame[FOUNDATION_PAD_MAX]{};
-    unsigned count = 0;
-    auto coordinate = [](float v, int span) {
-        return uint16_t(std::clamp(v / std::max(1, span), 0.f, 1.f) * 65535.f + 0.5f);
-    };
-    for (unsigned i = 0; i < heldCount; ++i) {
-        auto contact = held[i];
-        contact.event = LI_TOUCH_EVENT_UP;
-        for (const auto& t : touches) {
-            if (!t.pressed || uint32_t(t.fingerId) != contact.id) continue;
-            contact.event = LI_TOUCH_EVENT_MOVE;
-            contact.x = coordinate(t.position.x, Application::contentWidth);
-            contact.y = coordinate(t.position.y, Application::contentHeight);
-            break;
-        }
-        frame[count++] = contact;
+    if (Application::contentWidth <= 0 || Application::contentHeight <= 0) {
+        pad.cancel();
+        return;
     }
+    pad.begin();
     for (const auto& t : touches) {
-        if (count == FOUNDATION_PAD_MAX) break;
-        if (!t.pressed || std::any_of(frame, frame + count,
-            [&](const auto& c) { return c.id == uint32_t(t.fingerId); })) continue;
-        frame[count++] = {uint32_t(t.fingerId), coordinate(t.position.x, Application::contentWidth),
-                          coordinate(t.position.y, Application::contentHeight), LI_TOUCH_EVENT_DOWN};
+        if (t.pressed)
+            pad.contact(uint32_t(t.fingerId), t.position.x / Application::contentWidth,
+                        t.position.y / Application::contentHeight);
     }
-    // Nominal 6.2-inch Switch panel. Send lifts before reusing a slot.
-    if (foundationSendTouchpad(frame, count, 137, 77) == 0) {
-        heldCount = 0;
-        for (unsigned i = 0; i < count; ++i)
-            if (frame[i].event != LI_TOUCH_EVENT_UP) held[heldCount++] = frame[i];
-    }
+    pad.submit();
 }
 }
-void MoonlightInputManager::releasePad() {
-    if (!heldCount) return;
-    for (unsigned i = 0; i < heldCount; ++i) held[i].event = LI_TOUCH_EVENT_CANCEL;
-    foundationSendTouchpad(held, heldCount, 137, 77);
-    heldCount = 0;
+void MoonlightInputManager::releasePad() { pad.cancel(); }
+void MoonlightInputManager::resetPad() {
+    pad.reset();
+    precision = false;
 }
 #endif
 
@@ -365,6 +344,9 @@ void MoonlightInputManager::setRumbleEnabled(bool enabled) {
 }
 
 void MoonlightInputManager::dropInput() {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    releasePad();
+#endif
     if (inputDropped)
         return;
 
@@ -394,9 +376,6 @@ void MoonlightInputManager::dropInput() {
     // Drop touchscreen mouse state
     LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE,BUTTON_MOUSE_LEFT);
 
-#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    releasePad();
-#endif
     // Drop touchscreen state
     for (auto id: activeTouchIDs) {
         LiSendTouchEvent(LI_TOUCH_EVENT_CANCEL, id.first, 0, 0, 0, 0, 0, LI_ROT_UNKNOWN);
@@ -781,6 +760,7 @@ void MoonlightInputManager::handleInput(bool ignoreTouch) {
         else sendPad(states);
         return;
     }
+    if (pad.cancelling()) pad.cancel();
 #endif
     if (!Settings::instance().touchscreen_mouse_mode()) {
         // Do not process touch events, useful if onscreen keyboard is presented

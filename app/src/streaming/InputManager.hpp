@@ -71,6 +71,7 @@ class MoonlightInputManager : public Singleton<MoonlightInputManager> {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     bool precision = false;
     void releasePad();
+    void resetPad();
 #endif
     MoonlightInputManager();
     void dropInput();
