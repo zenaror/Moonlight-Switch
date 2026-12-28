@@ -15,3 +15,5 @@ Comparação com 5a53717d, somente Switch original.
 - **B15** — preservação da escolha de monitor durante a consulta de servidor que precede a conexão. O modo de vídeo também segue na retomada de hosts Foundation que anunciam suporte a monitor virtual sem o endpoint de bitrate.
 - **B16** — espera de 550 ms em trocas de perfil do Foundation com gerenciamento de monitores para dar tempo à liberação da sessão anterior. A espera é cancelável e não bloqueia o desenho. A mudança de bitrate continua sem espera ou reconexão.
 - **B17** — o microfone exige uma seção de áudio ativa que anuncie o formato Opus e os parâmetros esperados no mesmo payload. Ajustado o nome do touchpad no menu para caber ao lado de **Desligado**.
+- **B18** — controles do Foundation em uma aba própria, construída apenas quando recebe foco. O conteúdo de **Opções** voltou a ser o do cliente original.
+- **B19** — a aba **Foundation** abre primeiro quando há recursos disponíveis. As abas são criadas no menu da sessão, sem registrar funções globais com ponteiros para a transmissão. A ordem original é preservada nos demais servidores.
