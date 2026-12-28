@@ -199,6 +199,8 @@
         "abr": "Bitrate adaptativo",
         "abr_off": "Desligado",
         "abr_base": "Bitrate inicial",
+        "abr_saved": "Valor salvo",
+        "abr_apply": "Aplicar",
         "abr_balanced": "Equilibrado",
         "abr_quality": "Qualidade",
         "abr_latency": "Baixa latência",

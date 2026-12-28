@@ -20,6 +20,8 @@ Testamos o Foundation em um Switch de primeira geração, no portátil e no dock
 
 ### Escolher o bitrate adaptativo
 
+Abra a barra da sessão em **Foundation → Bitrate alvo** ou **Bitrate inicial**. Arraste o marcador ou use o direcional para ajustar em passos de 0,1 Mbps. **L/R** mudam 1 Mbps e **X** recupera o valor salvo. Confira a prévia da faixa e pressione **A** para aplicar ou **B** para cancelar. O PC só recebe o valor confirmado.
+
 Com ABR ligado, o valor selecionado vira o **Bitrate inicial**. Alterá-lo durante o jogo recalcula a faixa no mesmo modo. Desligar o ABR restaura o último valor inicial. Nada disso move a barra salva nas configurações.
 
 | Modo | Faixa com base de 10 Mbps | Limite superior |

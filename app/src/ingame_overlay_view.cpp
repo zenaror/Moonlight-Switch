@@ -19,6 +19,7 @@
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "foundation/FoundationFec.h"
+#include "bitrate_dialog.hpp"
 #include "foundation/Microphone.h"
 #include "foundation/Touchpad.h"
 #include "InputManager.hpp"
@@ -246,23 +247,9 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
         bitrate->registerClickAction([valid, streamView, refresh](View*) {
             if (!valid() || streamView->bitratePending) return true;
             const auto state = streamView->bitrateState();
-            std::vector<int> rates{500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000,
-                12000, 15000, 20000, 25000, 30000, 40000, 50000, 75000,
-                state.limit, state.base, Settings::instance().bitrate()};
-            std::sort(rates.begin(), rates.end());
-            rates.erase(std::unique(rates.begin(), rates.end()), rates.end());
-            rates.erase(std::upper_bound(rates.begin(), rates.end(), state.limit), rates.end());
-            std::vector<std::string> options;
-            for (int rate : rates) options.push_back(fmt::format("{:.1f} Mbps", rate / 1000.));
-            const int current = int(std::lower_bound(rates.begin(), rates.end(), state.base) - rates.begin());
-            auto* picker = new Dropdown(state.mode == AbrMode::Off ? "settings/bitrate_target"_i18n :
-                "settings/abr_base"_i18n, options, [](int) {}, current,
-                [valid, streamView, refresh, rates, state](int selected) {
-                    if (!valid() || selected < 0 || size_t(selected) >= rates.size() ||
-                        rates[selected] == state.base) return;
-                    streamView->changeBitrate(state.mode, rates[selected], refresh);
-                });
-            Application::pushActivity(new Activity(picker));
+            showBitrateDialog(state, Settings::instance().bitrate(), [valid, streamView, refresh, state](int value) {
+                if (valid() && state.base != value) streamView->changeBitrate(state.mode, value, refresh);
+            });
             return true;
         });
     } else {

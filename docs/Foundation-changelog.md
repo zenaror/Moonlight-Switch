@@ -24,3 +24,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B24** — o cliente abre o serviço de brilho sob demanda e o libera após cada uso. Evite a B23 devido a um PANIC durante um ajuste de bitrate com ABR. A causa inicial permanece em investigação.
 - **B25** — **R** na lista de aplicativos testa a conexão com o Foundation antes da transmissão. Mostra download, resposta HTTPS, variação e sugestões para 720p60 e 1080p60. Nenhuma preferência é alterada.
 - **B26** — faixas de ABR do Android V+ nos modos Equilibrado, Qualidade e Baixa latência. A seleção manual atualiza a base sem desligar o modo. O painel identifica o controle local ou do Foundation e a faixa ativa.
+- **B27** — barra para ajustar o bitrate da sessão, com prévia da faixa do ABR, confirmação, cancelamento e atalho para recuperar o valor salvo.
