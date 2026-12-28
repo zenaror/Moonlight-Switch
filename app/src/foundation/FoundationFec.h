@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+void foundationFecConfigure(bool supported);
+bool foundationFecActive(void);
+void foundationFecBlock(uint32_t frame, unsigned block, unsigned data, unsigned received, unsigned percentage);
+bool foundationFecSummary(uint64_t nowMs, uint32_t words[3]);
+unsigned foundationFecPercentage(void);
+uint64_t foundationFecWindow(void);
+#ifdef __cplusplus
+}
+#endif

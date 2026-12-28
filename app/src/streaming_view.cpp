@@ -366,6 +366,9 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
     }
 
     session->draw(vg, (int) width, (int) height);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (adaptiveEnabled() && blocked && session->is_active() && !bitratePending) sampleAdaptive();
+#endif
 #ifdef __SWITCH2__
     updateClocks();
 #endif
@@ -461,6 +464,47 @@ static int videoFormatMask(VideoCodec codec) {
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "foundation/Bitrate.hpp"
+#include "foundation/FoundationFec.h"
+
+void StreamingView::enableAdaptive(bool enabled) {
+    adaptive.reset();
+    adaptiveCeiling = enabled ? (bitrateTarget ? bitrateTarget : session->requested_config().bitrate) : 0;
+    const auto& stats = session->session_stats()->video_decode_stats;
+    lastReceived = stats.total_received_frames;
+    lastLost = stats.network_dropped_frames;
+    nextWindow = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+}
+
+void StreamingView::sampleAdaptive() {
+    const auto now = std::chrono::steady_clock::now();
+    if (now < nextWindow) return;
+    const auto& stats = session->session_stats()->video_decode_stats;
+    if (now - nextWindow > std::chrono::seconds(2)) {
+        int ceiling = adaptiveCeiling;
+        enableAdaptive(true);
+        adaptiveCeiling = ceiling;
+        return;
+    }
+    if (
+        stats.total_received_frames < lastReceived || stats.network_dropped_frames < lastLost) {
+        enableAdaptive(false);
+        return;
+    }
+    const auto fec = foundationFecActive() ? foundationFecWindow() : 0;
+    const foundation::Window window{stats.total_received_frames - lastReceived,
+        stats.network_dropped_frames - lastLost, stats.current_received_fps,
+        stats.current_decoded_fps, stats.current_decoding_time, session->connection_status_is_poor(),
+        uint64_t(uint32_t(fec)) * 200 > (fec >> 32)};
+    lastReceived = stats.total_received_frames;
+    lastLost = stats.network_dropped_frames;
+    nextWindow = now + std::chrono::seconds(1);
+    const int current = bitrateTarget ? bitrateTarget : adaptiveCeiling;
+    const int target = adaptive.next(current, adaptiveCeiling, session->stream_fps(), window);
+    if (target != current)
+        changeBitrate(target, [this, target](int accepted) {
+            if (accepted != target) enableAdaptive(false);
+        });
+}
 
 void StreamingView::changeBitrate(int kbps, std::function<void(int)> finished) {
     if (bitratePending || terminated || !session->is_active() || kbps < 500 || kbps > 100000)
@@ -478,7 +522,7 @@ void StreamingView::changeBitrate(int kbps, std::function<void(int)> finished) {
             bitratePending = false;
             if (terminated || !session->is_active()) return;
             if (accepted) bitrateTarget = kbps;
-            brls::Application::notify(accepted ? "settings/bitrate_accepted"_i18n :
+            if (!adaptiveEnabled() || !accepted) brls::Application::notify(accepted ? "settings/bitrate_accepted"_i18n :
                                                 "settings/bitrate_failed"_i18n);
             finished(bitrateTarget);
         });
@@ -617,6 +661,15 @@ std::string StreamingView::buildStatsText() {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     const auto payload = session->payloadKbps.load(std::memory_order_relaxed);
     statistics += fmt::format("\n{} | Video payload: {:.2f} Mbps", buildCompactStatsText(), payload / 1000.0);
+    uint32_t rtt = 0, variance = 0;
+    if (session->is_active() && LiGetEstimatedRttInfo(&rtt, &variance))
+        statistics += fmt::format(" | RTT {} ± {} ms", rtt, variance);
+    if (adaptiveEnabled()) statistics += " | ABR";
+    if (foundationFecActive()) {
+        const auto counts = foundationFecWindow();
+        statistics += fmt::format("\nFEC auto {}% | Missing data before recovery: {}/{}",
+            foundationFecPercentage(), uint32_t(counts), uint32_t(counts >> 32));
+    }
 #endif
     return statistics;
 }

@@ -182,6 +182,7 @@
         "bitrate_target": "Session bitrate target",
         "bitrate_accepted": "Host accepted the bitrate request",
         "bitrate_failed": "The host did not confirm the bitrate request",
+        "abr": "Adaptive bitrate",
         "stream_stats": "Stream statistics",
         "stream_stats_compact": "Compact",
         "stream_stats_detailed": "Detailed",

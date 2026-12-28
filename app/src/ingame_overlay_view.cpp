@@ -118,23 +118,32 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     this->inflateFromXMLRes("xml/views/ingame_overlay/options_tab.xml");
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    auto* bitrate = (brls::SelectorCell*)getView("runtime_bitrate");
+    auto* adaptive = static_cast<brls::BooleanCell*>(getView("adaptive_bitrate"));
+    auto* bitrate = static_cast<brls::SelectorCell*>(getView("runtime_bitrate"));
     const auto data = GameStreamClient::instance().server_data(streamView->getHost());
     if (!data.bitrateClient.empty()) {
+        adaptive->init("settings/abr"_i18n, streamView->adaptiveEnabled(), [streamView](bool enabled) {
+            streamView->enableAdaptive(enabled);
+        });
         const int initial = Settings::instance().bitrate();
         const int current = streamView->bitrateTarget ? streamView->bitrateTarget : initial;
         std::vector<int> rates{500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000,
-                               12000, 15000, 20000, 25000, 30000, 40000, 50000, 75000, 100000, initial};
+                               12000, 15000, 20000, 25000, 30000, 40000, 50000, 75000, 100000, initial, current};
         std::sort(rates.begin(), rates.end());
         rates.erase(std::unique(rates.begin(), rates.end()), rates.end());
         std::vector<std::string> options;
         for (int rate : rates) options.push_back(fmt::format("{:.1f} Mbps", rate / 1000.0));
         auto index = [rates](int value) {
-            return int(std::find(rates.begin(), rates.end(), value) - rates.begin());
+            auto pos = std::lower_bound(rates.begin(), rates.end(), value);
+            return int(std::min(pos, rates.end() - 1) - rates.begin());
         };
         bitrate->init("settings/bitrate_target"_i18n, options, index(current),
-            [this, bitrate, rates, index, initial](int selected) {
+            [this, bitrate, adaptive, rates, index, initial](int selected) {
                 int previous = this->streamView->bitrateTarget;
+                if (this->streamView->adaptiveEnabled()) {
+                    this->streamView->enableAdaptive(false);
+                    adaptive->setOn(false);
+                }
                 bitrate->setSelection(index(previous ? previous : initial), true);
                 if (this->streamView->bitratePending || selected == index(previous ? previous : initial)) return;
                 auto weak = std::weak_ptr<int>(bitrateLifetime);
@@ -142,9 +151,13 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
                     if (!weak.expired()) bitrate->setSelection(index(target ? target : initial), true);
                 });
             });
-    } else bitrate->removeFromSuperView(true);
+    } else {
+        bitrate->removeFromSuperView(true);
+        adaptive->removeFromSuperView(true);
+    }
 #else
     getView("runtime_bitrate")->removeFromSuperView(true);
+    getView("adaptive_bitrate")->removeFromSuperView(true);
 #endif
 
     guideKeyButtons->setText("settings/guide_key_buttons"_i18n);

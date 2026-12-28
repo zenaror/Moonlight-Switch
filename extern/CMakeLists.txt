@@ -9,6 +9,9 @@ if (USE_MBEDTLS_CRYPTO)
 endif ()
 
 add_subdirectory(moonlight-common-c)
+if (PLATFORM_SWITCH AND NOT PLATFORM_SWITCH2)
+    include(../app/src/foundation/common-c.cmake)
+endif ()
 
 if (NOT MULTICAST_DISABLED)
     set(MDNS_BUILD_EXAMPLE OFF)

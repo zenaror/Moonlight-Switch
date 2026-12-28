@@ -15,6 +15,9 @@
 #include <chrono>
 #include <optional>
 #include "GameStreamClient.hpp"
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "../src/foundation/AdaptiveBitrate.hpp"
+#endif
 #include "MoonlightSession.hpp"
 #include "two_finger_scroll_recognizer.hpp"
 #ifdef __SWITCH2__
@@ -37,6 +40,8 @@ class StreamingView : public brls::Box {
     void terminate(bool terminateApp);
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    void enableAdaptive(bool enabled);
+    bool adaptiveEnabled() const { return adaptiveCeiling != 0; }
     int bitrateTarget = 0;
     bool bitratePending = false;
     void changeBitrate(int kbps, std::function<void(int)> finished);
@@ -46,6 +51,13 @@ class StreamingView : public brls::Box {
     AppInfo getApp() { return app; }
 
   private:
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    void sampleAdaptive();
+    foundation::AdaptiveBitrate adaptive;
+    int adaptiveCeiling = 0;
+    uint32_t lastReceived = 0, lastLost = 0;
+    std::chrono::steady_clock::time_point nextWindow;
+#endif
     Host host;
     AppInfo app;
     MoonlightSession* session = nullptr;

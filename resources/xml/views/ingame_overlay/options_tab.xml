@@ -20,6 +20,7 @@
             paddingLeft="@style/brls/tab_details/padding_left">
             
             <brls:SelectorCell id="runtime_bitrate"/>
+            <brls:BooleanCell id="adaptive_bitrate"/>
 
             <brls:Header
                 title="@i18n/streaming/input"/>

@@ -1,0 +1,75 @@
+--- a/ControlStream.c
++++ b/ControlStream.c
+@@ -1,3 +1,4 @@
+ #include "Limelight-internal.h"
++#include "FoundationFec.h"
+
+ // This is a private header, but it just contains some time macros
+@@ -1615,4 +1616,11 @@
+
+         while (!PltIsThreadInterrupted(&lossStatsThread)) {
++            if (foundationFecActive()) {
++                uint32_t summary[3];
++                if (foundationFecSummary(PltGetMillis(), summary)) {
++                    for (int i = 0; i < 3; i++) summary[i] = BE32(summary[i]);
++                    sendMessageEnet(0x5510, sizeof(summary), summary, CTRL_CHANNEL_GENERIC, 0, false);
++                }
++            }
+             // For Sunshine servers, send the more detailed per-frame FEC messages
+             if (IS_SUNSHINE()) {
+--- a/RtspConnection.c
++++ b/RtspConnection.c
+@@ -1,3 +1,4 @@
+ #include "Limelight-internal.h"
++#include "FoundationFec.h"
+ #include "Rtsp.h"
+
+@@ -1148,4 +1149,9 @@
+         }
+
++        uint32_t fecVersion = 0;
++        foundationFecConfigure(IS_SUNSHINE() && APP_VERSION_AT_LEAST(7, 1, 431) &&
++            parseSdpAttributeToUInt(response.payload, "x-ss-video[0].fecControlVersion", &fecVersion) &&
++            fecVersion == 1);
++
+         // Look for the Sunshine encryption flags in the SDP attributes
+         if (!parseSdpAttributeToUInt(response.payload, "x-ss-general.encryptionSupported", &EncryptionFeaturesSupported)) {
+--- a/SdpGenerator.c
++++ b/SdpGenerator.c
+@@ -1,3 +1,4 @@
+ #include "Limelight-internal.h"
++#include "FoundationFec.h"
+ #include <inttypes.h>
+
+@@ -336,4 +337,8 @@
+     snprintf(payloadStr, sizeof(payloadStr), "%d", StreamConfig.packetSize);
+     err |= addAttributeString(&optionHead, "x-nv-video[0].packetSize", payloadStr);
++    if (foundationFecActive()) {
++        err |= addAttributeString(&optionHead, "x-ml-video.fecPercentage", "-1");
++        err |= addAttributeString(&optionHead, "x-ml-video.fecSummaryVersion", "1");
++    }
+
+     err |= addAttributeString(&optionHead, "x-nv-video[0].rateControlMode", "4");
+--- a/RtpVideoQueue.c
++++ b/RtpVideoQueue.c
+@@ -1,3 +1,4 @@
+ #include "Limelight-internal.h"
++#include "FoundationFec.h"
+
+ #include <rs.h>
+@@ -92,4 +93,7 @@
+
+ static void reportFinalFrameFecStatus(PRTP_VIDEO_QUEUE queue) {
++    if (foundationFecActive())
++        foundationFecBlock(queue->currentFrameNumber, queue->multiFecCurrentBlockNumber,
++                           queue->bufferDataPackets, queue->receivedDataPackets, queue->fecPercentage);
+     SS_FRAME_FEC_STATUS fecStatus;
+
+@@ -248,4 +252,7 @@
+     if (queue->receivedDataPackets == queue->bufferDataPackets) {
+ #endif
++        if (foundationFecActive())
++            foundationFecBlock(queue->currentFrameNumber, queue->multiFecCurrentBlockNumber,
++                               queue->bufferDataPackets, queue->receivedDataPackets, queue->fecPercentage);
+         // We've received a full frame with no need for FEC.
+         return 0;
