@@ -116,3 +116,18 @@
 +                               queue->bufferDataPackets, queue->receivedDataPackets, queue->fecPercentage);
          // We've received a full frame with no need for FEC.
          return 0;
+--- a/InputStream.c
++++ b/InputStream.c
+@@ -72,4 +72,5 @@
+         NV_HAPTICS_PACKET haptics;
+         SS_TOUCH_PACKET touch;
++        uint8_t foundationPad[76];
+         SS_PEN_PACKET pen;
+         SS_CONTROLLER_ARRIVAL_PACKET controllerArrival;
+@@ -1416,4 +1417,6 @@
+ }
+
++#include "Touchpad.inc"
++
+ int LiSendTouchEvent(uint8_t eventType, uint32_t pointerId, float x, float y, float pressureOrDistance,
+                      float contactAreaMajor, float contactAreaMinor, uint16_t rotation) {

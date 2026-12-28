@@ -20,6 +20,8 @@
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "foundation/FoundationFec.h"
 #include "foundation/Microphone.h"
+#include "foundation/Touchpad.h"
+#include "InputManager.hpp"
 #include "streaming/switch/Headset.hpp"
 #endif
 #include <algorithm>
@@ -126,6 +128,14 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     auto* adaptive = static_cast<brls::BooleanCell*>(getView("adaptive_bitrate"));
     auto* bitrate = static_cast<brls::SelectorCell*>(getView("runtime_bitrate"));
     const auto data = GameStreamClient::instance().server_data(streamView->getHost());
+    auto* pad = static_cast<brls::BooleanCell*>(getView("precision_pad"));
+    if (data.foundationCandidate && (LiGetHostFeatureFlags() & FOUNDATION_PAD_FRAMES)) {
+        pad->init("Windows Precision Touchpad", MoonlightInputManager::instance().precision, [](bool enabled) {
+            auto& inputs = MoonlightInputManager::instance();
+            inputs.releasePad();
+            inputs.precision = enabled;
+        });
+    } else pad->removeFromSuperView(true);
     auto* mic = static_cast<brls::SelectorCell*>(getView("runtime_mic"));
     if (data.foundationCandidate && foundationMicAvailable()) {
         const bool ready = foundationMicReady();
@@ -199,6 +209,7 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     getView("runtime_fps")->removeFromSuperView(true);
     getView("runtime_resolution")->removeFromSuperView(true);
     getView("runtime_mic")->removeFromSuperView(true);
+    getView("precision_pad")->removeFromSuperView(true);
 #endif
 
     guideKeyButtons->setText("settings/guide_key_buttons"_i18n);

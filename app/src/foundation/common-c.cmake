@@ -1,11 +1,11 @@
-# Keep the pinned XITRIX submodule clean. Compile only the four affected
+# Keep the pinned XITRIX submodule clean. Compile only the affected
 # translation units from a patched copy in the Switch 1 build tree.
 set(extension "${CMAKE_CURRENT_LIST_DIR}")
 set(work "${CMAKE_CURRENT_BINARY_DIR}/foundation-common")
 set(original "${CMAKE_CURRENT_SOURCE_DIR}/moonlight-common-c/src")
 file(MAKE_DIRECTORY "${work}/stage")
 get_target_property(common_sources moonlight-common-c SOURCES)
-set(units ControlStream RtspConnection SdpGenerator RtpVideoQueue)
+set(units InputStream ControlStream RtspConnection SdpGenerator RtpVideoQueue)
 foreach(unit IN LISTS units)
     configure_file("${original}/${unit}.c" "${work}/stage/${unit}.c" COPYONLY)
 endforeach()

@@ -68,6 +68,10 @@ struct RumbleValues {
 
 class MoonlightInputManager : public Singleton<MoonlightInputManager> {
   public:
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    bool precision = false;
+    void releasePad();
+#endif
     MoonlightInputManager();
     void dropInput();
     void resetControllerState() { resetControllers = true; }

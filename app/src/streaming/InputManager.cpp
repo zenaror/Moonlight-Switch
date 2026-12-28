@@ -16,6 +16,54 @@
 
 using namespace brls;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "../foundation/Touchpad.h"
+namespace {
+FoundationContact held[FOUNDATION_PAD_MAX]{};
+unsigned heldCount = 0;
+
+void sendPad(const std::vector<brls::RawTouchState>& touches) {
+    if (!heldCount && touches.empty()) return;
+    FoundationContact frame[FOUNDATION_PAD_MAX]{};
+    unsigned count = 0;
+    auto coordinate = [](float v, int span) {
+        return uint16_t(std::clamp(v / std::max(1, span), 0.f, 1.f) * 65535.f + 0.5f);
+    };
+    for (unsigned i = 0; i < heldCount; ++i) {
+        auto contact = held[i];
+        contact.event = LI_TOUCH_EVENT_UP;
+        for (const auto& t : touches) {
+            if (!t.pressed || uint32_t(t.fingerId) != contact.id) continue;
+            contact.event = LI_TOUCH_EVENT_MOVE;
+            contact.x = coordinate(t.position.x, Application::contentWidth);
+            contact.y = coordinate(t.position.y, Application::contentHeight);
+            break;
+        }
+        frame[count++] = contact;
+    }
+    for (const auto& t : touches) {
+        if (count == FOUNDATION_PAD_MAX) break;
+        if (!t.pressed || std::any_of(frame, frame + count,
+            [&](const auto& c) { return c.id == uint32_t(t.fingerId); })) continue;
+        frame[count++] = {uint32_t(t.fingerId), coordinate(t.position.x, Application::contentWidth),
+                          coordinate(t.position.y, Application::contentHeight), LI_TOUCH_EVENT_DOWN};
+    }
+    // Nominal 6.2-inch Switch panel. Send lifts before reusing a slot.
+    if (foundationSendTouchpad(frame, count, 137, 77) == 0) {
+        heldCount = 0;
+        for (unsigned i = 0; i < count; ++i)
+            if (frame[i].event != LI_TOUCH_EVENT_UP) held[heldCount++] = frame[i];
+    }
+}
+}
+void MoonlightInputManager::releasePad() {
+    if (!heldCount) return;
+    for (unsigned i = 0; i < heldCount; ++i) held[i].event = LI_TOUCH_EVENT_CANCEL;
+    foundationSendTouchpad(held, heldCount, 137, 77);
+    heldCount = 0;
+}
+#endif
+
 namespace {
 constexpr float STICK_SCROLL_DEADZONE = 0.2f;
 constexpr float MOONLIGHT_WHEEL_DELTA = 120.0f;
@@ -346,6 +394,9 @@ void MoonlightInputManager::dropInput() {
     // Drop touchscreen mouse state
     LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE,BUTTON_MOUSE_LEFT);
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    releasePad();
+#endif
     // Drop touchscreen state
     for (auto id: activeTouchIDs) {
         LiSendTouchEvent(LI_TOUCH_EVENT_CANCEL, id.first, 0, 0, 0, 0, 0, LI_ROT_UNKNOWN);
@@ -646,6 +697,9 @@ void MoonlightInputManager::handleInput(bool ignoreTouch) {
     //Do not use gamepad for mouse controll assist if touchscreen mode enabled
     bool specialKey = !ignoreTouch && !Settings::instance().touchscreen_mouse_mode() && states.size() == 1;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (precision) specialKey = false;
+#endif
     handleControllers(specialKey);
 
     float stickScrolling = 0;
@@ -721,6 +775,13 @@ void MoonlightInputManager::handleInput(bool ignoreTouch) {
         sendMouseScroll({0, mouseState.scroll_y > 0 ? 1.0f : -1.0f});
     }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (precision) {
+        if (ignoreTouch) releasePad();
+        else sendPad(states);
+        return;
+    }
+#endif
     if (!Settings::instance().touchscreen_mouse_mode()) {
         // Do not process touch events, useful if onscreen keyboard is presented
         if (ignoreTouch) { return; }

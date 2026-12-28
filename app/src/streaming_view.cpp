@@ -149,12 +149,19 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
     static bool lMouseKeyGate = false;
     static bool lMouseKeyUsed = false;
     addGestureRecognizer(new FingersGestureRecognizer([](){
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                             if (MoonlightInputManager::instance().precision) return -1;
+#endif
                              return Settings::instance().get_keyboard_fingers();
                          }, [this] { addKeyboard(); }));
 
     addGestureRecognizer(
         new ClickGestureRecognizer(1, [](TapGestureStatus status) {
-            if (Settings::instance().touchscreen_mouse_mode()) return;
+            if (Settings::instance().touchscreen_mouse_mode()
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                || MoonlightInputManager::instance().precision
+#endif
+            ) return;
 
             if (status.state == brls::GestureState::END) {
                 Logger::debug("Left mouse click");
@@ -166,7 +173,11 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
 
     addGestureRecognizer(
         new ClickGestureRecognizer(2, [](TapGestureStatus status) {
-            if (Settings::instance().touchscreen_mouse_mode()) return;
+            if (Settings::instance().touchscreen_mouse_mode()
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                || MoonlightInputManager::instance().precision
+#endif
+            ) return;
 
             if (status.state == brls::GestureState::END) {
                 Logger::debug("Right mouse click");
@@ -192,7 +203,11 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
                 Application::pushActivity(new Activity(overlay));
             }
 
-            if (Settings::instance().touchscreen_mouse_mode()) return;
+            if (Settings::instance().touchscreen_mouse_mode()
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                || MoonlightInputManager::instance().precision
+#endif
+            ) return;
 
             if (status.state == brls::GestureState::UNSURE && lMouseKeyGate) {
                 lMouseKeyGate = false;
@@ -223,7 +238,11 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
 
     scrollTouchRecognizer = new TwoFingerScrollGestureRecognizer(
             [this](TwoFingerScrollState state) {
-                if (Settings::instance().touchscreen_mouse_mode()) return;
+                if (Settings::instance().touchscreen_mouse_mode()
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                || MoonlightInputManager::instance().precision
+#endif
+            ) return;
 
                 if (state.state == brls::GestureState::START)
                     this->touchScrollCounter = 0;
@@ -368,6 +387,9 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
     session->draw(vg, (int) width, (int) height);
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (controlGeneration != session->generation()) {
+        auto& inputs = MoonlightInputManager::instance();
+        inputs.releasePad();
+        inputs.precision = false;
         controlGeneration = session->generation();
         bitrateTarget = 0;
         adaptiveCeiling = 0;
