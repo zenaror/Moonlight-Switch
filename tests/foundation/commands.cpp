@@ -8,6 +8,16 @@ int main() {
     auto list = parseCommands(R"([{"name":"Test","id":"abc-1","cmd":"ignored"}])");
     assert(list.size() == 1 && commandPath(list, 0) == "/supercmd?cmdId=abc-1");
     assert(commandPath(list, 1).empty());
+    const auto selected = list[0];
+    assert(matchCommand(list, selected) == 0);
+    list.insert(list.begin(), {"other", "Test"});
+    assert(matchCommand(list, selected) == 1);
+    list[1].label = "Renamed";
+    assert(matchCommand(list, selected) == list.size());
+    list[1].id = "replaced";
+    assert(matchCommand(list, selected) == list.size());
+    list = {selected, selected};
+    assert(matchCommand(list, selected) == list.size());
     assert(parseCommands(R"([{"name":"a\u001b","id":"x"}])").empty());
     const std::string ack = R"(<root status_code="200"><supercmd>1</supercmd></root>)";
     assert(commandAcknowledged(ack));

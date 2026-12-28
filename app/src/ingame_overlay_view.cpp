@@ -101,30 +101,27 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
     auto* bitrate = static_cast<brls::DetailCell*>(getView("runtime_bitrate"));
     auto* commands = static_cast<brls::DetailCell*>(getView("super_commands"));
     if (features.commands) {
-        const auto list = streamView->getApp().commands;
-        const auto data = GameStreamClient::instance().server_data(streamView->getHost());
         commands->setText("Super Commands");
-        foundation::Endpoint endpoint{"https://" + data.address + ":" +
-            std::to_string(data.httpsPort), data.pinnedKey, {}};
-        commands->registerClickAction([endpoint, list](View*) {
+        auto valid = [weak = std::weak_ptr<int>(bitrateLifetime), generation = streamView->controlGeneration] {
             auto* session = MoonlightSession::activeSession();
-            if (!session || !session->is_active()) return true;
+            return !weak.expired() && session && session->is_active() && session->generation() == generation;
+        };
+        commands->registerClickAction([valid, streamView](View*) {
+            if (!valid()) return true;
+            const auto list = streamView->getApp().commands;
+            if (list.empty()) {
+                Application::notify("settings/cmd_unavailable"_i18n);
+                return true;
+            }
             std::vector<std::string> labels;
             for (const auto& item : list) labels.push_back(item.label);
             auto* dropdown = new Dropdown("Super Commands", labels, [](int) {}, 0,
-                [endpoint, list, generation = session->generation()](int index) {
-                    if (index < 0 || size_t(index) >= list.size()) return;
+                [valid, list, streamView](int index) {
+                    if (!valid() || index < 0 || size_t(index) >= list.size()) return;
                     auto* dialog = new Dialog("settings/cmd_confirm"_i18n + list[index].label + " [" + list[index].id + "]?");
                     dialog->addButton("common/cancel"_i18n, [] {});
-                    dialog->addButton("settings/cmd_run"_i18n, [endpoint, list, index, generation] {
-                        auto* active = MoonlightSession::activeSession();
-                        if (!active || !active->is_active() || generation != active->generation()) return;
-                        brls::async([endpoint, list, index] {
-                            const bool ack = foundation::submitCommand(endpoint, list, index);
-                            brls::sync([ack] {
-                                brls::Application::notify(ack ? "settings/cmd_sent"_i18n : "settings/cmd_unknown"_i18n);
-                            });
-                        });
+                    dialog->addButton("settings/cmd_run"_i18n, [valid, streamView, command = list[index]] {
+                        if (valid()) streamView->checkCommands(command);
                     });
                     dialog->open();
                 });

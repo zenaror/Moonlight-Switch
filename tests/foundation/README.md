@@ -14,6 +14,8 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 `contacts.cpp` checks that the touchpad tracks at most five contacts, sends lifts before slot reuse and retries failed cancellations within the active session. `touchpad.c` checks the wire format and the ordered queue.
 
+`applist.cpp` and `command_session.py` test per-app menu discovery, changed IDs and labels, duplicate confirmation, cancellation, view destruction and lost acknowledgements. The command sender is a stub.
+
 Run the same fixtures with AddressSanitizer and UndefinedBehaviorSanitizer on Linux. For a separate ThreadSanitizer pass on the statistics producer and reader, use Clang with its compiler runtime installed.
 
 ```bash

@@ -58,6 +58,7 @@ struct AppInfo {
     int app_id;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     std::vector<foundation::Command> commands;
+    bool menuKnown = false;
 #endif
 };
 

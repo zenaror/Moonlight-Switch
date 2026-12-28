@@ -727,6 +727,7 @@ void GameStreamClient::applist(const std::string& address,
                 info.name = name;
                 info.app_id = id;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                info.menuKnown = true;
                 if (list->commands) {
                     info.commands = foundation::parseCommands(list->commands);
                     free(list->commands);

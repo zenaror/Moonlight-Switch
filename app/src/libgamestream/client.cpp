@@ -530,7 +530,7 @@ int gs_applist(PSERVER_DATA server, PAPP_LIST* list) {
     if (http_request(url, &data, HTTPRequestTimeoutMedium, nullptr,
                      server->pinnedKey) != GS_OK)
         ret = GS_IO_ERROR;
-    else if (xml_status(data) == GS_ERROR)
+    else if (xml_status(data) != GS_OK)
         ret = GS_ERROR;
     else if (xml_applist(data, list) != GS_OK)
         ret = GS_INVALID;

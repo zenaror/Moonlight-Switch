@@ -33,6 +33,16 @@ std::vector<Command> parseCommands(const std::string& json) {
     return result;
 }
 
+size_t matchCommand(const std::vector<Command>& current, const Command& confirmed) {
+    size_t match = current.size();
+    for (size_t i = 0; i < current.size(); ++i) {
+        if (current[i].id != confirmed.id) continue;
+        if (match != current.size() || current[i].label != confirmed.label) return current.size();
+        match = i;
+    }
+    return match;
+}
+
 std::string commandPath(const std::vector<Command>& list, size_t index) {
     if (index >= list.size() || !validId(list[index].id)) return {};
     return "/supercmd?cmdId=" + list[index].id;

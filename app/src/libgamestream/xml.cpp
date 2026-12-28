@@ -35,6 +35,10 @@ struct xml_query {
     int start;
     void* data;
     bool failed = false;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    int depth = 0;
+    bool inApp = false, hasId = false, ambiguous = false;
+#endif
 };
 
 static void XMLCALL _xml_start_element(void* userData, const char* name,
@@ -56,6 +60,20 @@ static void XMLCALL _xml_start_applist_element(void* userData, const char* name,
                                                const char** atts) {
     struct xml_query* search = (struct xml_query*)userData;
     if (search->failed) return;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // Only direct children of the current App can describe its menu.
+    ++search->depth;
+    if (search->depth == 2 && !strcmp("App", name)) {
+        search->inApp = true;
+        search->hasId = search->ambiguous = false;
+    } else if (!search->inApp || search->depth != 3) {
+        if (search->start) search->ambiguous = true;
+        return;
+    } else if (!strcmp("App", name)) {
+        search->ambiguous = true;
+        return;
+    }
+#endif
     if (strcmp("App", name) == 0) {
         PAPP_LIST app = (PAPP_LIST)malloc(sizeof(APP_LIST));
         if (app == NULL) {
@@ -85,19 +103,46 @@ static void XMLCALL _xml_start_applist_element(void* userData, const char* name,
 
 static void XMLCALL _xml_end_applist_element(void* userData, const char* name) {
     struct xml_query* search = (struct xml_query*)userData;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (search->failed) return;
+    const int depth = search->depth--;
+    if (depth == 2 && search->inApp) {
+        auto* app = static_cast<PAPP_LIST>(search->data);
+        if (search->ambiguous || !search->hasId) {
+            free(app->commands);
+            app->commands = nullptr;
+        }
+        search->inApp = false;
+    }
+    if (depth != 3 || !search->inApp) return;
+#endif
     if (search->start && !search->failed) {
         PAPP_LIST list = (PAPP_LIST)search->data;
         if (list == NULL)
             return;
 
         if (strcmp("ID", name) == 0) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            char* end = nullptr;
+            errno = 0;
+            const long id = std::strtol(search->memory, &end, 10);
+            if (search->hasId || errno == ERANGE || id < INT_MIN || id > INT_MAX ||
+                end == search->memory || end[strspn(end, " \t\r\n")] != '\0') {
+                search->ambiguous = true;
+            } else {
+                list->id = static_cast<int>(id);
+                search->hasId = true;
+            }
+#else
             list->id = atoi(search->memory);
+#endif
             free(search->memory);
         } else if (strcmp("AppTitle", name) == 0) {
             free(list->name);
             list->name = search->memory;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
         } else if (strcmp("SuperCmds", name) == 0) {
+            if (list->commands) search->ambiguous = true;
             free(list->commands);
             list->commands = search->memory;
 #endif

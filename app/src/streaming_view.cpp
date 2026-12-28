@@ -23,6 +23,7 @@
 #include "streaming/switch/Headset.hpp"
 #include "foundation/Microphone.h"
 #include "foundation/FoundationFec.h"
+#include "libgamestream/AppCommands.hpp"
 #include <malloc.h>
 #include <switch.h>
 #endif
@@ -140,7 +141,13 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
                 GameStreamClient::instance().active_address(this->host));
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
             const auto server = result.value();
-            if (server.foundationCandidate && server.paired && !server.profileId.empty()) {
+            if (server.currentGame && server.currentGame != this->app.app_id) {
+                // A shortcut may have resumed a different game. Its menu and
+                // per-app choices must never be applied to the requested ID.
+                this->app.commands.clear();
+                this->app.menuKnown = true;
+                launch = {};
+            } else if (server.foundationCandidate && server.paired && !server.profileId.empty()) {
                 // Recheck after connecting. A cached favorite may resolve to
                 // another endpoint or an app may have started in the meantime.
                 const auto initial = launch.resolve(server.profileId, server.route(),
@@ -379,6 +386,9 @@ void StreamingView::onWindowFocusChanged(bool focused) {
         return;
 
     windowFocused = focused;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (!focused) cancelCommands();
+#endif
     Logger::info("StreamingView: window focus {}", focused ? "gained" : "lost");
 
     if (!focused) {
@@ -416,6 +426,7 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
         // Never forward a previous session's pending contacts to a new host.
         MoonlightInputManager::instance().resetPad();
         controlGeneration = session->generation();
+        cancelCommands();
         if (abrChannel) abrChannel->cancelled = true;
         abrChannel.reset();
         abr = {};
@@ -423,6 +434,8 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
     }
     if (!abr.base && session->is_active()) {
         const auto data = GameStreamClient::instance().server_data(host);
+        // Favorites and direct launches have no app-list metadata.
+        if (!app.menuKnown && foundation::canReadMenu(data, app.app_id)) checkCommands();
         abr = foundation::AbrState(session->requested_config().bitrate, 100000, data.abrCapabilities);
         const auto mode = session->initialProfile().mode;
         if (mode != foundation::AbrMode::Off && !data.bitrateClient.empty())
@@ -546,6 +559,62 @@ static int videoFormatMask(VideoCodec codec) {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "foundation/Bitrate.hpp"
 #include "foundation/FoundationFec.h"
+
+void StreamingView::cancelCommands() {
+    if (commandTask) *commandTask = true;
+    commandTask.reset();
+}
+
+void StreamingView::checkCommands(std::optional<foundation::Command> confirmed) {
+    if (terminated || commandTask || !windowFocused || !session->is_active()) return;
+    const auto data = GameStreamClient::instance().server_data(host);
+    if (!foundation::canReadMenu(data, app.app_id)) return;
+    const auto generation = session->generation();
+    commandTask = std::make_shared<std::atomic_bool>(false);
+    ASYNC_RETAIN
+    brls::async([ASYNC_TOKEN, generation, data, id = app.app_id, confirmed, task = commandTask] {
+        auto menu = *task ? std::nullopt : foundation::readAppMenu(data, id);
+        brls::sync([ASYNC_TOKEN, generation, data, confirmed, task, menu = std::move(menu)]() mutable {
+            ASYNC_RELEASE
+            if (*task || session->generation() != generation) return;
+            commandTask.reset();
+            if (terminated || !session->is_active()) return;
+            const auto* current = GameStreamClient::instance().cachedServer(host);
+            if (!current || !foundation::sameMenu(data, *current, app.app_id)) return;
+            if (!menu) {
+                if (confirmed) Application::notify("settings/cmd_unavailable"_i18n);
+                return;
+            }
+            app.commands = std::move(*menu);
+            app.menuKnown = true;
+            if (!confirmed) return;
+            const auto index = foundation::matchCommand(app.commands, *confirmed);
+            if (index == app.commands.size()) {
+                Application::notify("settings/cmd_unavailable"_i18n);
+                return;
+            }
+            // Resolve the confirmed name and ID against the latest list,
+            // never against an old index. No retry on an uncertain reply.
+            sendCommand({data.route(), data.pinnedKey, {}}, index);
+        });
+    });
+}
+
+void StreamingView::sendCommand(const foundation::Endpoint& endpoint, size_t index) {
+    const auto generation = session->generation();
+    commandTask = std::make_shared<std::atomic_bool>(false);
+    ASYNC_RETAIN
+    brls::async([ASYNC_TOKEN, generation, endpoint, index, task = commandTask, list = app.commands] {
+        const bool ack = !*task && foundation::submitCommand(endpoint, list, index);
+        brls::sync([ASYNC_TOKEN, generation, task, ack] {
+            ASYNC_RELEASE
+            if (*task || session->generation() != generation) return;
+            commandTask.reset();
+            if (!terminated && session->is_active())
+                Application::notify(ack ? "settings/cmd_sent"_i18n : "settings/cmd_unknown"_i18n);
+        });
+    });
+}
 
 void StreamingView::resetAdaptiveWindow() {
     adaptive.reset();
@@ -870,6 +939,7 @@ void StreamingView::terminate(bool terminateApp) {
         return;
     terminated = true;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    cancelCommands();
     if (abrChannel) abrChannel->cancelled = true;
     // Only user choices from a working stream persist. Never save a moving
     // ABR target, a one-shot network suggestion or a failed connection.
@@ -1085,8 +1155,7 @@ void StreamingView::onLayout() {
 StreamingView::~StreamingView() {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (collectingTiming) AVFrameHolder::instance().collectTiming(false);
-#endif
-#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    cancelCommands();
     if (abrChannel) abrChannel->cancelled = true;
 #endif
 #ifdef __SWITCH2__

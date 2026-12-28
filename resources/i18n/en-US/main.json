@@ -230,6 +230,7 @@
         "cmd_run": "Run",
         "cmd_sent": "Request acknowledged by host",
         "cmd_unknown": "Command receipt unconfirmed",
+        "cmd_unavailable": "Could not verify this command. Nothing was sent.",
         "fps_request": "FPS (reconnect)",
         "res_request": "Resolution (reconnect)",
         "restore_profile": "Restore profile (reconnect)",

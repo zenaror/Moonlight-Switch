@@ -31,3 +31,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B31** — intervalos de desenho e de entrada na fila, profundidade nas repetições programadas e descartes de ressincronização no painel detalhado. Validação física pendente.
 - **B32** — o microfone descarta blocos captados antes de sair do mudo, reinicia o estado do Opus e mostra o pico da entrada. Validação física pendente.
 - **B33** — o touchpad tenta cancelar contatos pendentes quando a fila volta a aceitar entradas. Ao reconectar, descarta o gesto anterior. Validação física pendente.
+- **B34** — consulta de Super Commands ao abrir pelos Favoritos e conferência do jogo, nome e ID antes de enviar um comando confirmado. Validação física pendente.

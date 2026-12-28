@@ -47,6 +47,7 @@ class StreamingView : public brls::Box {
     bool adaptiveEnabled() const { return abr.mode != foundation::AbrMode::Off; }
     const foundation::AbrState& bitrateState() const { return abr; }
     void changeBitrate(foundation::AbrMode mode, int base, std::function<void()> refresh);
+    void checkCommands(std::optional<foundation::Command> confirmed = {});
     void prepareHeadset() { if (session->is_active()) session->prepareHeadset(); }
     bool automaticFec() const { return session->automaticFec(); }
     void reconnectFec(bool automatic) {
@@ -74,6 +75,9 @@ class StreamingView : public brls::Box {
   private:
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     void sampleAdaptive();
+    std::shared_ptr<std::atomic_bool> commandTask;
+    void cancelCommands();
+    void sendCommand(const foundation::Endpoint& endpoint, size_t index);
     game::Launch launch;
     bool rememberProfile = false;
     bool collectingTiming = false;
