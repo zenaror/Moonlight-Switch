@@ -8,7 +8,7 @@ cd "$client"
 test -f build/switch/Moonlight.nro
 git diff --exit-code HEAD --
 if grep -q '++arrivals' build/switch/extern/foundation-common/RtpVideoQueue.c ||
-   test -e build/switch/TEST-ONLY-loss.nro; then
+   compgen -G 'build/switch/TEST-ONLY-*.nro' >/dev/null; then
     echo "Use uma árvore de distribuição separada dos ensaios de perda." >&2
     exit 1
 fi
