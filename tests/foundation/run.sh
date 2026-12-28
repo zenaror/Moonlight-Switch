@@ -15,7 +15,9 @@ done
 "${cxx[@]}" -DPLATFORM_SWITCH -Iapp/src/crypto -Iextern/moonlight-common-c/src \
     "$tests/applist.cpp" app/src/libgamestream/xml.cpp "$src/Commands.cpp" \
     -l:libjansson.so.4 -lexpat -o "$out/applist"
-for test in bitrate adaptive fec displays commands applist; do
+"${cxx[@]}" -DPLATFORM_SWITCH -Iapp/src/crypto -Iextern/moonlight-common-c/src \
+    "$tests/session.cpp" -o "$out/session"
+for test in bitrate adaptive fec displays commands applist session; do
     "$out/$test"
     echo "PASS $test"
 done

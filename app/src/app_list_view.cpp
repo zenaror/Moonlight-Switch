@@ -172,6 +172,9 @@ void AppListView::updateAppList() {
 
             if (result.isSuccess()) {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                // A new list starts at the server default. Profile reconnects
+                // within the same stream keep the chosen display.
+                GameStreamClient::instance().selectDisplay(this->host, {});
                 setActionAvailable(BUTTON_LB, result.value().foundationCandidate && result.value().displaySupport);
 #endif
                 int currentGame = result.value().currentGame;

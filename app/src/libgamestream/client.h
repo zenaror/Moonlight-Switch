@@ -50,6 +50,17 @@ typedef struct _SERVER_DATA {
     std::string displayQuery;
     bool foundationCandidate = false;
     std::string bitrateClient;
+
+    // StreamingView refreshes /serverinfo after the user picks a display.
+    // Only the display choice may survive that refresh, never a session ID.
+    void inheritDisplay(const _SERVER_DATA& previous) {
+        if (paired && foundationCandidate && displaySupport &&
+            previous.paired && previous.foundationCandidate && previous.displaySupport &&
+            !address.empty() && address == previous.address &&
+            httpsPort == previous.httpsPort && pinnedKey == previous.pinnedKey &&
+            mac == previous.mac && hostname == previous.hostname)
+            displayQuery = previous.displayQuery;
+    }
 #endif
     bool isSunshine();
 } SERVER_DATA, *PSERVER_DATA;

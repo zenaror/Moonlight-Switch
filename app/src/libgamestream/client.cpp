@@ -606,15 +606,21 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
             if (nonce.size() == 8) {
                 const auto hex = nonce.hex();
                 const std::string name = "Moonlight-" + std::string((const char*)hex.bytes(), hex.size());
-                auto suffix = "&clientname=" + name;
-                if (server->currentGame != 0)
-                    suffix += "&mode=" + std::to_string(config->width) + "x" +
-                        std::to_string(config->height) + "x" + std::to_string(config->fps);
+                const auto suffix = "&clientname=" + name;
                 if (strlen(url) + suffix.size() < sizeof(url)) {
                     strcat(url, suffix.c_str());
                     server->bitrateClient = name;
                 }
             }
+        }
+        // Display negotiation also needs a mode on /resume when the host
+        // exposes VDD support independently of the bitrate endpoint.
+        if (server->currentGame != 0 &&
+            (server->displaySupport || !server->bitrateClient.empty())) {
+            const auto mode = "&mode=" + std::to_string(config->width) + "x" +
+                std::to_string(config->height) + "x" + std::to_string(config->fps);
+            if (strlen(url) + mode.size() < sizeof(url))
+                strcat(url, mode.c_str());
         }
     }
 #endif

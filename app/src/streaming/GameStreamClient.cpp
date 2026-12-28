@@ -582,8 +582,15 @@ void GameStreamClient::wake_up_host(const Host& host,
 
 void GameStreamClient::cache_server_data(const std::string& address,
                                          const SERVER_DATA& data) {
-    m_server_data[address] = data;
-    rebind_server_info(m_server_data[address]);
+    auto& cached = m_server_data[address];
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    SERVER_DATA refreshed = data;
+    refreshed.inheritDisplay(cached);
+    cached = std::move(refreshed);
+#else
+    cached = data;
+#endif
+    rebind_server_info(cached);
     if (!data.mac.empty()) {
         m_active_addresses["mac:" + data.mac] = address;
     }
