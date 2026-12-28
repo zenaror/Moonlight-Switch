@@ -390,6 +390,13 @@ int FFmpegVideoDecoder::prepare_android_h264_extradata(PDECODE_UNIT decode_unit)
 
 int FFmpegVideoDecoder::setup(int video_format, int width, int height,
                               int redraw_rate, void* context, int dr_flags) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // A resumed stream starts a new frame sequence even when the decoder
+    // object is reused. Never subtract its first ID from the previous stream.
+    m_last_frame = 0;
+    m_video_decode_stats_progress = {};
+    m_video_decode_stats_cache = {};
+#endif
     m_stream_fps = redraw_rate;
 #if defined(PLATFORM_ANDROID)
     ffmpeg::decoder::cleanupAndroidMediaCodecState(m_android_mediacodec);
