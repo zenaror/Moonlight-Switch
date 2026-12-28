@@ -112,6 +112,18 @@ int main() {
         assert(!server.bitrateClient.empty() && server.bitrateClient != previous);
         assert(request.find("&clientname=" + server.bitrateClient) != std::string::npos);
     }
+    // A rejection must not pick a session name or change the next request
+    // from launch to resume. Older hosts use gamesession for both paths.
+    discover(features);
+    assert(run("<gamesession>0</gamesession>") == GS_FAILED);
+    assert(!server.currentGame && server.bitrateClient.empty());
+    response = "<root status_code=\"403\" status_message=\"denied\"/>";
+    assert(gs_start_app(&server, &config, 7, false, false, 1) == GS_ERROR);
+    assert(!server.currentGame && server.bitrateClient.empty());
+    assert(run(launch) == GS_OK && request.find("/launch?") != std::string::npos);
+    assert(run("<resume>0</resume>") == GS_FAILED && server.bitrateClient.empty());
+    assert(run(launch) == GS_OK && request.find("/resume?") != std::string::npos);
+    assert(run("<resume>0</resume><gamesession>1</gamesession>") == GS_FAILED);
 }
 """
 

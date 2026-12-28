@@ -548,6 +548,10 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
                  bool sops, bool localaudio, int gamepad_mask) {
     int ret = GS_OK;
     std::string result;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    std::string bitrateClient;
+    server->bitrateClient.clear();
+#endif
 
     if (config->height >= 2160 && !server->supports4K) {
         gs_set_error("4K not supported");
@@ -592,7 +596,6 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
     }
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    server->bitrateClient.clear();
     if (server->foundationCandidate) {
         if (server->displaySupport && !server->displayQuery.empty() &&
             strlen(url) + server->displayQuery.size() < sizeof(url))
@@ -609,14 +612,14 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
                 const auto suffix = "&clientname=" + name;
                 if (strlen(url) + suffix.size() < sizeof(url)) {
                     strcat(url, suffix.c_str());
-                    server->bitrateClient = name;
+                    bitrateClient = name;
                 }
             }
         }
         // Display negotiation also needs a mode on /resume when the host
         // exposes VDD support independently of the bitrate endpoint.
         if (server->currentGame != 0 &&
-            (server->displaySupport || !server->bitrateClient.empty())) {
+            (server->displaySupport || !bitrateClient.empty())) {
             const auto mode = "&mode=" + std::to_string(config->width) + "x" +
                 std::to_string(config->height) + "x" + std::to_string(config->fps);
             if (strlen(url) + mode.size() < sizeof(url))
@@ -624,24 +627,27 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
         }
     }
 #endif
-    if ((ret = http_request(url, &data, HTTPRequestTimeoutLong, nullptr,
-                            server->pinnedKey)) == GS_OK) {
-        server->currentGame = appId;
-    } else {
-        goto exit;
-    }
+    ret = http_request(url, &data, HTTPRequestTimeoutLong, nullptr, server->pinnedKey);
+    if (ret != GS_OK) return ret;
+    ret = xml_status(data);
+    if (ret != GS_OK) return ret;
 
-    if ((ret = xml_status(data) != GS_OK)) {
-        goto exit;
-    } else if ((ret = xml_search(data, "gamesession", &result)) != GS_OK) {
-        goto exit;
+    // A successful HTTP transfer can still carry a rejected launch or
+    // resume. Commit the session only when the host accepts the request.
+    if (server->currentGame != 0) {
+        ret = xml_search(data, "resume", &result);
+        if (ret != GS_OK) return ret;
     }
-
-    if (result == "0") {
-        ret = GS_FAILED;
-        goto exit;
+    if (result.empty()) {
+        ret = xml_search(data, "gamesession", &result);
+        if (ret != GS_OK) return ret;
     }
+    if (result == "0") return GS_FAILED;
 
+    server->currentGame = appId;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    server->bitrateClient = std::move(bitrateClient);
+#endif
     if (xml_search(data, "sessionUrl0", &result) == GS_OK && !result.empty()) {
         server->sessionUrl = std::make_shared<const std::string>(std::move(result));
         server->serverInfo.rtspSessionUrl = server->sessionUrl->c_str();
@@ -651,8 +657,7 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
         server->serverInfo.rtspSessionUrl = nullptr;
     }
 
-exit:
-    return ret;
+    return GS_OK;
 }
 
 int gs_quit_app(PSERVER_DATA server) {
