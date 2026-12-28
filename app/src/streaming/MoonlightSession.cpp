@@ -517,6 +517,12 @@ void MoonlightSession::restart() {
     LiStopConnection();
     m_generation = ++m_session_generation;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // common-c resets to OK and only reports transitions. After the old
+    // workers have stopped, discard their warning and the sampled counters
+    // before the UI or ABR can observe the replacement connection.
+    m_connection_status_is_poor = false;
+    m_session_stats = {};
+    m_last_stats_update_ms = 0;
     if (prepareMic) {
         prepareMic = false;
         foundationMicRequest(true);

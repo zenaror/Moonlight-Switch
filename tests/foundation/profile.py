@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from test_stream_lifecycle import FIXTURE, ROOT, method, stripped_header
 
 stubs = r"""
+constexpr int CONN_STATUS_POOR = 1;
 namespace headset { void stop() {} }
 void foundationMicRequest(bool) {}
 namespace brls {
@@ -33,11 +34,19 @@ int main() {
     {
         MoonlightSession s("host",1);
         s.connection_started();
+        // common-c starts the new connection in OK and only reports changes.
+        // A clean reconnect need never receive an explicit OK callback.
+        s.connection_status_update(CONN_STATUS_POOR);
+        assert(s.connection_status_is_poor());
+        s.m_last_stats_update_ms = 4321;
+        s.m_session_stats.video_decode_stats.network_dropped_frames = 123;
         s.reconnectProfile(720,60);
         assert(!s.is_active() && !starts && brls::pending);
         brls::expire();
         brls::drain();
         assert(starts == 1 && s.is_active());
+        assert(!s.connection_status_is_poor());
+        assert(!s.m_last_stats_update_ms && !s.session_stats()->video_decode_stats.network_dropped_frames);
         s.reconnectProfile(1080,0);
         s.set_suspended(true);
         brls::expire();
@@ -78,6 +87,8 @@ def main():
         bool foundationCandidate=true, displaySupport=true;
         GameStreamClient server_data(const std::string&) const {return *this;}
     """)
+    support = support.replace("struct VideoDecodeStats {};",
+                              "struct VideoDecodeStats {unsigned network_dropped_frames = 0;};")
     harness = support + stubs + "\n#define private public\n" + header + "\n#undef private\n"
     harness += source[source.index("int m_video_format;"):source.index("MoonlightSession* MoonlightSession::activeSession()")]
     harness += "\n".join(method(source, signature) for signature in (
@@ -85,6 +96,7 @@ def main():
         "MoonlightSession::MoonlightSession(",
         "MoonlightSession::~MoonlightSession()",
         "void MoonlightSession::connection_started()",
+        "void MoonlightSession::connection_status_update(",
         "void MoonlightSession::stop(",
         "void MoonlightSession::restart()",
         "void MoonlightSession::reconnectProfile(",

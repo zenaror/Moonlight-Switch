@@ -115,7 +115,12 @@ class MoonlightSession {
 #endif
     uint64_t m_generation = 0;
     int m_termination_error = 0;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // Written by the common-c callback and sampled on the render thread.
+    std::atomic<bool> m_connection_status_is_poor{false};
+#else
     bool m_connection_status_is_poor = false;
+#endif
     bool m_suspended = false;
     bool m_invalidate_renderer_pending = false;
     bool m_restart_pending = false;
