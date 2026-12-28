@@ -1,0 +1,50 @@
+# Foundation Sunshine on the original Nintendo Switch
+
+This branch is in hardware testing. It builds on XITRIX/Moonlight-Switch `5a53717d` and retains the Switch hardware decoder, Deko3D, Audren and the existing input modes. Standard Sunshine testing on a physical console is deferred. Performance parity across all conditions is still under evaluation.
+
+## Quick start
+
+1. Back up the existing NRO, settings and pairings. Extract the package at the SD card root. Keep `switch/Moonlight-Foundation/Moonlight-Foundation.nro` separate from the original client. Both builds may share settings. Use application mode in the homebrew launcher. To roll back, launch the original and restore the settings you recorded.
+2. Pair with the host as usual. Start with hardware H.264 or HEVC, 60 FPS and **Native 1×** for automatic 720p handheld and 1080p docked profiles. The tests used a target of 10.1 Mbps without changing console clocks. Fixed resolutions and custom settings remain available.
+3. In the app list, use **L** to select a monitor if offered. The host applies the requested mode when starting or resuming an app. Refreshing the app list resets the monitor choice. In Windows 11, check **Settings → System → Display → Advanced display → Active signal mode**.
+4. During streaming press **− and +** together with the default bindings. Open **Foundation** for negotiated features. **Options** retains the existing settings and detailed statistics. When the Foundation tab is absent the menu opens on Options.
+
+Changing the bitrate keeps the stream open. Enable ABR to use the current target as a ceiling. A manual selection turns ABR off. Video payload can be much lower than the ceiling in a simple scene. The FEC value describes the latest video block. Small blocks can require more parity packets than data packets. Check the separate missing packet counter for losses before recovery.
+
+**FPS and resolution changes reconnect.** Audio and video pause while the game stays open on the host. A manual resolution overrides Native until disconnect. The experimental live resize path was removed after a system panic. Never use build B4 or any `TEST-ONLY` NRO for normal play.
+
+## Input and host actions
+
+- **Microphone** — Connect a 3.5 mm TRRS headset. Choose **Prepare**, wait for the reconnect and reopen the menu. Capture stays off until you select **Transmit**. A red MIC indicator shows when sending. Mute stops transmission and Off closes capture. On Windows, open `mmsys.cpl` and check the Recording meter for the active Foundation destination. Automatic may use Sunshine Virtual Microphone even when the Windows default is CABLE Output. For VB-CABLE, check CABLE Output. The client does not switch the Windows default device.
+- **Precision Touchpad** — Enable it to send up to five contacts to a compatible Windows host. Try two-finger scrolling or pinch zoom. Windows interprets the gestures. Disable it to restore local touch and keyboard shortcuts.
+- **Super Commands** — Configure a named command on a specific app in the host's **Applications → Menu Commands**. The Switch only lists commands supplied for that app. Refresh with **X**, then select the app. Check both the label and ID before confirming in the streaming menu. Acknowledgement confirms receipt only. Check the result on the PC before retrying. Only use a trusted host. Older pairings may lack a saved public key pin.
+
+## Protocol and implementation
+
+The Switch 1 build uses the pinned common-c submodule. CMake patches copies of five translation units in the build directory. The portable code in `app/src/foundation/` contains no Borealis views or libnx capture logic. The common-c hooks use its existing control channel, RTP queue, input queue and session state.
+
+| Feature | Availability and message | Integration point |
+|---|---|---|
+| Host detection | Paired HTTPS server information with Foundation version or capability markers. Individual checks below decide which controls appear. | `libgamestream/client.cpp`, `FoundationHttp.cpp` |
+| Bitrate | Probe the empty `/bitrate` request for the expected missing-parameter response. Assign a fresh client name on launch or resume. Check the echoed name and kbps in the acknowledgement. | `Bitrate.cpp`, `ControlReply.hpp` |
+| ABR | Use the live bitrate path. Sample received and lost frames, decode load, connection quality and packets missing before FEC recovery. Hold increases while the loss window is elevated. | `AdaptiveBitrate.hpp`, `streaming_view.cpp` |
+| Adaptive FEC | Require SDP `x-ss-video[0].fecControlVersion` 1. Request automatic parity and report version 1. Send block totals in control message `0x5510` at most once a second. | `FoundationFec.c`, `common-c.patch` |
+| FPS and resolution | Offer profile choices when bitrate and FEC are available. Resume with the requested mode. Wait for host cleanup on supported display changes. | `streaming/MoonlightSession.cpp` |
+| Displays | Require `VddCapabilityVersion` 1. Read `/displays` and offer a virtual display when ready. Apply the selection on launch or resume. | `Displays.cpp`, `app_list_view.cpp` |
+| Microphone | Check the advertised Opus payload and encryption support. Opt in to RTSP `streamid=mic/0/0` and send encrypted UDP only after a valid SETUP and user activation. | `Microphone.c`, `streaming/switch/Headset.cpp` |
+| Touchpad | Host feature bit `0x20`. Send a frame of up to five contacts with reliable contact transitions. | `Touchpad.inc`, `streaming/InputManager.cpp` |
+| Super Commands | Parse each app's `SuperCmds` list. Send only a confirmed ID from that list via `/supercmd`. | `Commands.cpp`, `ingame_overlay_view.cpp` |
+
+## Build and verify
+
+Use Linux x86-64 with Git, CMake, Make, patch, Python 3, curl, GNU tar, zip and unzip. Run from the root of a clean checkout of `dev/foundation-switch`. The SDK script prints the export command after verifying the pinned layer. Run that command in the current shell. The build uses committed sources in a temporary directory and prints the NRO and ELF hashes.
+
+```bash
+bash scripts/foundation-sdk.sh
+# Run the printed export DEVKITPRO command.
+JOBS=6 bash scripts/foundation-build.sh
+# Use the printed client directory and a new output directory.
+bash scripts/foundation-package.sh /path/to/client /new/package
+```
+
+In the extracted package, run `sha256sum -c SHA256SUMS`. The `REVISION` file identifies the source revision and `submodules.txt` lists dependencies. See [the test procedure](https://github.com/zenaror/Moonlight-Switch/tree/dev/foundation-switch/tests/foundation), [changelog](Foundation-changelog.md) and [source references and licenses](Foundation-Switch.md#manutenção-e-licenças). Keep existing copyright and license notices with redistributed work.
