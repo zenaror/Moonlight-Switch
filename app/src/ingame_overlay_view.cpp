@@ -139,7 +139,7 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
             if (!session || !session->is_active()) return true;
             std::vector<std::string> labels;
             for (const auto& item : list) labels.push_back(item.label);
-            auto* dropdown = new Dropdown("Super Commands", labels,
+            auto* dropdown = new Dropdown("Super Commands", labels, [](int) {}, 0,
                 [endpoint, list, generation = session->generation()](int index) {
                     if (index < 0 || size_t(index) >= list.size()) return;
                     auto* dialog = new Dialog("settings/cmd_confirm"_i18n + list[index].label + " [" + list[index].id + "]?");
@@ -155,7 +155,7 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
                         });
                     });
                     dialog->open();
-                }, 0);
+                });
             Application::pushActivity(new Activity(dropdown));
             return true;
         });
@@ -176,7 +176,7 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
             modes.push_back("settings/mic_muted"_i18n);
             modes.push_back("settings/mic_live"_i18n);
         } else modes.push_back("settings/mic_prepare"_i18n);
-        mic->init("settings/mic"_i18n, modes, ready ? int(headset::state()) : 0,
+        mic->init("settings/mic"_i18n, modes, ready ? int(headset::state()) : 0, [](int) {},
             [this, streamView, ready](int selected) {
                 auto* active = MoonlightSession::activeSession();
                 if (!active || !active->is_active()) return;
@@ -190,14 +190,14 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     auto* resolution = static_cast<brls::SelectorCell*>(getView("runtime_resolution"));
     // Restrict controls to Foundation sessions with modern control negotiation.
     if (!data.bitrateClient.empty() && foundationFecActive()) {
-        fps->init("settings/fps_request"_i18n, {"30", "60"}, streamView->activeFps() == 30 ? 0 : 1,
+        fps->init("settings/fps_request"_i18n, {"30", "60"}, streamView->activeFps() == 30 ? 0 : 1, [](int) {},
             [this, streamView](int selected) {
                 const int value = selected == 0 ? 30 : 60;
                 if (streamView->activeFps() != value)
                     this->dismiss([streamView, value] { streamView->reconnectProfile(0, value); });
             });
         resolution->init("settings/res_request"_i18n, {"720p", "1080p"},
-            streamView->activeHeight() == 720 ? 0 : 1, [this, streamView](int selected) {
+            streamView->activeHeight() == 720 ? 0 : 1, [](int) {}, [this, streamView](int selected) {
                 const int height = selected == 0 ? 720 : 1080;
                 if (streamView->activeHeight() != height)
                     this->dismiss([streamView, height] { streamView->reconnectProfile(height, 0); });
