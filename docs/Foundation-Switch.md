@@ -32,6 +32,8 @@ O segundo script clona o HEAD local em diretório temporário, baixa os submódu
 
 Para os testes locais, use GCC/G++, libexpat e Jansson de desenvolvimento. Rode `bash tests/foundation/run.sh` e os scripts Python `scripts/test_*.py`. O gerador de perda é exclusivo de árvores descartáveis de laboratório. Nunca empacote sua saída.
 
+Para montar o ZIP com documentação, licenças e hashes, use `bash scripts/foundation-package.sh /caminho/temporario/client /caminho/novo/pacote`. O primeiro argumento aponta para o clone compilado pelo script de build. Use um diretório de saída novo e uma árvore que não tenha sido usada para injeção de perda. O empacotamento requer zip e unzip. Verifique o conteúdo extraído com `sha256sum -c SHA256SUMS`.
+
 ## Manutenção e licenças
 
 O protocolo fica em `app/src/foundation`. O adaptador HTTPS usa o cliente pareado em `libgamestream`. O adaptador de áudio do Switch fica em `streaming/switch/Headset.cpp`. O CMake aplica o patch em cópias de cinco unidades do common-c, sem mudar o gitlink. Em atualizações do upstream, verifique o patch, os números de recursos e os formatos de pacote antes de compilar. O suporte adicional é condicionado ao Switch original. Nenhum trabalho foi iniciado para outros consoles.
