@@ -687,13 +687,17 @@ void StreamingView::submitBitrate(
             bitratePending = false;
             if (!session->is_active()) return;
             const bool switchedToLocal = accepted && !refresh && abr.remote && !state.remote;
+            const bool stopped = adaptiveEnabled() && state.mode == foundation::AbrMode::Off;
             abr = state;
             if (refresh) {
-                if (accepted && session->initialProfile().height) {
+                if ((accepted || stopped) && session->initialProfile().height) {
                     const auto& initial = session->initialProfile();
-                    if (initial.kbps != abr.base || initial.mode != abr.mode)
+                    // A confirmed stop survives reconnect even if the host
+                    // failed to restore the rate. Never save a moving target.
+                    const int base = accepted ? abr.base : initial.kbps;
+                    if (initial.kbps != base || initial.mode != abr.mode)
                         rememberProfile = true;
-                    session->setBitrateBase(abr.base, abr.mode);
+                    session->setBitrateBase(base, abr.mode);
                 }
                 resetAdaptiveWindow();
                 refresh();

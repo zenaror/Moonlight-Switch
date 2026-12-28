@@ -73,11 +73,14 @@ AbrState::AbrState(int initial, int deviceLimit, AbrCapabilities capabilities) {
 
 bool AbrState::select(AbrChannel& channel, AbrMode choice, int newBase) {
     if (newBase < 500 || newBase > limit || channel.cancelled) return false;
-    if (choice == AbrMode::Off && remote) {
-        if (!acknowledged(object(channel.configure(R"({"enabled":false})")), false))
+    if (choice == AbrMode::Off && mode != AbrMode::Off) {
+        if (remote && !acknowledged(object(channel.configure(R"({"enabled":false})")), false))
             return false;
         remote = false;
         mode = AbrMode::Off;
+        // Disabling the controller and restoring the starting rate are two
+        // operations. Keep the last confirmed target visible if restore fails.
+        base = target;
     }
     if (newBase != target && !channel.setTarget(newBase)) return false;
     base = target = newBase;
@@ -104,8 +107,20 @@ bool AbrState::update(AbrChannel& channel, const Window& stats, unsigned rttMs, 
         ",\"decodeFps\":" + std::to_string(stats.decodedFps) +
         ",\"droppedFrames\":" + std::to_string(stats.lost) +
         ",\"currentBitrate\":" + std::to_string(target) + "}";
-    auto reply = object(channel.feedback(payload));
-    if (!reply || !json_is_true(json_object_get(reply.get(), "bitrateApplied"))) return false;
+    auto response = channel.feedback(payload);
+    if (channel.cancelled || (response.status != 200 && response.status != 400)) return false;
+    auto reply = object(response.body);
+    if (!reply) return false;
+    if (response.status == 400) {
+        // Foundation checks is_enabled before processing a feedback sample.
+        // Only this explicit refusal guarantees no bitrate change took place.
+        auto* error = json_string_value(json_object_get(reply.get(), "error"));
+        if (!error || std::strcmp(error, "ABR not enabled for this client") ||
+            json_object_size(reply.get()) != 1) return false;
+        remote = supported = false;
+        return true;
+    }
+    if (!json_is_true(json_object_get(reply.get(), "bitrateApplied"))) return false;
     auto* rate = json_object_get(reply.get(), "newBitrate");
     if (!rate) {
         // The server can discard ABR state while the video session survives.

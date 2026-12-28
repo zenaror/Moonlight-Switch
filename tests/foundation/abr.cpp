@@ -6,6 +6,7 @@ using namespace foundation;
 
 struct Host final : AbrChannel {
     int changes = 0, value = 0;
+    long feedbackStatus = 200;
     std::string config, sample, ack, action;
     bool setTarget(int kbps) override {
         ++changes;
@@ -16,9 +17,9 @@ struct Host final : AbrChannel {
         config = body;
         return ack;
     }
-    std::string feedback(const std::string& body) override {
+    HttpReply feedback(const std::string& body) override {
         sample = body;
-        return action;
+        return {feedbackStatus, action};
     }
 };
 
@@ -51,6 +52,27 @@ int main() {
     assert(reset.update(restarted, ok, 1, 0) && !reset.remote && !reset.supported);
     assert(reset.mode == AbrMode::Balanced && restarted.changes == 0);
     assert(reset.update(restarted, ok, 1, 10000) && restarted.changes == 1);
+    // A v1 host can also reject feedback before invoking its controller.
+    Host disabled;
+    disabled.action = R"({"error":"ABR not enabled for this client"})";
+    for (long status : {0, 200, 403, 500}) {
+        disabled.feedbackStatus = status;
+        assert(!state.update(disabled, ok, 1, 0));
+    }
+    disabled.feedbackStatus = 400;
+    for (auto body : {R"({"error":"No active streaming session for this client"})",
+                      R"({"error":"ABR not enabled for this client","newBitrate":9000})",
+                      R"({"error":"Invalid JSON body"})", R"({"bitrateApplied":true})", ""}) {
+        disabled.action = body;
+        assert(!state.update(disabled, ok, 1, 0));
+    }
+    assert(state.remote && state.supported && state.target == 10500);
+    auto fallback = state;
+    disabled.action = R"({"error":"ABR not enabled for this client"})";
+    assert(fallback.update(disabled, ok, 1, 0));
+    assert(!fallback.remote && !fallback.supported && fallback.mode == AbrMode::Balanced);
+    assert(fallback.target == 10500 && fallback.base == 10000 && disabled.changes == 0);
+    assert(fallback.update(disabled, loss, 20, 7350) && disabled.changes == 1);
     for (auto bad : {"{}", R"({"bitrateApplied":false})", R"({"bitrateApplied":true,"newBitrate":13001})",
                      R"({"bitrateApplied":true,"newBitrate":10})", R"({"bitrateApplied":true,"newBitrate":"8000"})"}) {
         host.action = bad;
@@ -70,6 +92,20 @@ int main() {
     assert(!state.remote && host.value == 6000 && state.target == 6000);
     assert(host.config == R"({"enabled":false})");
     assert(!state.update(host, ok, 8, 0));
+
+    for (bool remote : {false, true}) {
+        Host partial;
+        partial.ack = R"({"success":true,"enabled":true,"mode":"balanced","minBitrate":3000,"maxBitrate":15000})";
+        AbrState stopping(7500, 100000, {remote, 0});
+        assert(stopping.select(partial, AbrMode::Balanced, 7500) && stopping.remote == remote);
+        assert(stopping.update(partial, ok, 0, 9000));
+        partial.ack = R"({"success":true,"enabled":false})";
+        assert(!stopping.select(partial, AbrMode::Off, stopping.base));
+        assert(!stopping.remote && stopping.mode == AbrMode::Off);
+        assert(stopping.target == 9000 && stopping.base == 9000);
+        assert(!stopping.update(partial, ok, 0, 9500) && partial.changes == 2);
+        assert(stopping.select(partial, AbrMode::Off, 6000) && stopping.target == 6000);
+    }
 
     Host legacy;
     AbrState local(10000, 100000, {});

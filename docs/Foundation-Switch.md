@@ -6,6 +6,8 @@ Testamos o Foundation em um Switch de primeira geração, no portátil e no dock
 
 **Aviso de estabilidade.** Evite as versões B4, B23 e B35. Houve três PANICs durante os testes. Os relatórios registram uma falha do serviço de exibição de erros. A causa inicial permanece desconhecida. A troca de resolução ao vivo foi removida e o cliente só abre o serviço de brilho ao consultar ou ajustar a tela.
 
+O pacote B39 foi retirado após um encerramento inesperado do cliente durante o uso do teclado virtual. A falha continua em aberto na B40.
+
 Se ocorrer um PANIC, anote a versão do NRO, o horário, a última ação e a última resposta visível. Após reiniciar, preserve os arquivos novos em `atmosphere/fatal_errors`, `atmosphere/fatal_reports` e `atmosphere/crash_reports`, se houver. **Mostrar logs** exibe eventos na tela do Switch 1. Eles se perdem ao fechar o cliente. Mantenha os relatórios brutos, as configurações e os dados de pareamento em privado.
 
 ## Instalação e uso
@@ -44,7 +46,7 @@ Com ABR ligado, o valor selecionado vira o **Bitrate inicial**. Alterá-lo duran
 
 O teto do PC e o limite do cliente de 100 Mbps prevalecem. Um teto alto não garante que o console consiga sustentá-lo. Comece com um valor moderado. O painel detalhado mostra base, faixa, alvo, tráfego de vídeo e quem toma as decisões. **Foundation** usa o controle do servidor. **Local** usa o Switch quando a API é incompatível, falha na configuração ou não confirma que a IA do servidor está desligada. A recuperação considera a carga de decodificação e as perdas antes do FEC.
 
-Na B29, quando a rede permanece estável e o bitrate fica no teto, o cliente envia ao Foundation uma em cada cinco amostras saudáveis. Continua avaliando perdas e tempo de decodificação a cada segundo. Se o servidor disser que não está mais com ABR ativo, o controle passa a ser local.
+Na B29, quando a rede permanece estável e o bitrate fica no teto, o cliente envia ao Foundation uma em cada cinco amostras saudáveis. Continua avaliando perdas e tempo de decodificação a cada segundo. Na B40, a recusa específica do Foundation por ABR desativado também transfere o controle para o Switch. Uma resposta incerta ao feedback interrompe a adaptação para evitar aplicar a mesma alteração duas vezes. Se o PC confirmar que desligou o ABR e falhar ao restaurar o bitrate, o menu mostra o último alvo confirmado. A próxima conexão inicia com ABR desligado.
 
 ### Testar a rede
 

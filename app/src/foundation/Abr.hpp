@@ -6,6 +6,11 @@
 #include <memory>
 
 namespace foundation {
+struct HttpReply {
+    long status = 0;
+    std::string body;
+};
+
 // Per-stream, serialized transport. The caller cancels outstanding transfers
 // when the paired session changes. No references to the client UI or decoder.
 class AbrChannel {
@@ -14,7 +19,7 @@ public:
     virtual ~AbrChannel() = default;
     virtual bool setTarget(int kbps) = 0;
     virtual std::string configure(const std::string& body) = 0;
-    virtual std::string feedback(const std::string& body) = 0;
+    virtual HttpReply feedback(const std::string& body) = 0;
 };
 std::shared_ptr<AbrChannel> makeAbrChannel(const Endpoint& host);
 AbrCapabilities parseAbrCapabilities(const std::string& body);

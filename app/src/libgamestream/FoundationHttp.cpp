@@ -8,6 +8,7 @@
 #include <chrono>
 #include <curl/curl.h>
 #include <memory>
+#include <utility>
 #include "CurlHandle.hpp"
 
 namespace foundation {
@@ -34,19 +35,22 @@ Handle pairedHandle(const Endpoint& endpoint) {
     return handle;
 }
 
-std::string request(CURL* curl, const std::string& url, const std::string* json = nullptr) {
-    std::string body;
+HttpReply performRequest(CURL* curl, const std::string& url, const std::string* json) {
+    HttpReply reply;
     if (!curl || curl_easy_setopt(curl, CURLOPT_URL, url.c_str()) != CURLE_OK ||
         (json ? curl_easy_setopt(curl, CURLOPT_COPYPOSTFIELDS, json->c_str())
               : curl_easy_setopt(curl, CURLOPT_HTTPGET, 1L)) != CURLE_OK ||
         curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 1500L) != CURLE_OK ||
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, receive) != CURLE_OK ||
-        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body) != CURLE_OK ||
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &reply.body) != CURLE_OK ||
         curl_easy_perform(curl) != CURLE_OK) return {};
-    long status = 0;
-    if (curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status) != CURLE_OK || status != 200)
-        return {};
-    return body;
+    if (curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &reply.status) != CURLE_OK) return {};
+    return reply;
+}
+
+std::string request(CURL* curl, const std::string& url, const std::string* json = nullptr) {
+    auto reply = performRequest(curl, url, json);
+    return reply.status == 200 ? std::move(reply.body) : std::string{};
 }
 
 std::string get(const Endpoint& endpoint, const std::string& path) {
@@ -87,6 +91,9 @@ public:
     explicit AbrHttp(const Endpoint& endpoint) : host(endpoint), handle(pairedHandle(endpoint)) {
         CURL* curl = handle.get();
         if (!curl || !headers ||
+            // Feedback v1 distinguishes a disabled controller from a lost
+            // session in the body of HTTP 400. Other calls still require 200.
+            curl_easy_setopt(curl, CURLOPT_FAILONERROR, 0L) != CURLE_OK ||
             curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers.get()) != CURLE_OK ||
             curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancelled) != CURLE_OK ||
             curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, checkCancel) != CURLE_OK ||
@@ -101,9 +108,9 @@ public:
         if (cancelled) return {};
         return request(handle.get(), host.baseUrl + "/api/abr", &body);
     }
-    std::string feedback(const std::string& body) override {
+    HttpReply feedback(const std::string& body) override {
         if (cancelled) return {};
-        return request(handle.get(), host.baseUrl + "/api/abr/feedback", &body);
+        return performRequest(handle.get(), host.baseUrl + "/api/abr/feedback", &body);
     }
 };
 }
