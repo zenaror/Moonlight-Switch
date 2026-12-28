@@ -56,6 +56,11 @@ typedef struct _SERVER_DATA {
     bool displaySupport = false;
     std::string displayQuery;
     bool foundationCandidate = false;
+    std::string profileId;
+    bool probeAvailable = false;
+    std::string route() const {
+        return "https://" + address + ":" + std::to_string(httpsPort);
+    }
     std::string bitrateClient;
     foundation::AbrCapabilities abrCapabilities;
 

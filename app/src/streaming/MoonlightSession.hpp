@@ -4,6 +4,9 @@
 #include "MoonlightSessionDecoderAndRenderProvider.hpp"
 #include <atomic>
 #include <nanovg.h>
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "switch/GameProfiles.hpp"
+#endif
 
 struct SessionStats {
     VideoDecodeStats video_decode_stats;
@@ -53,6 +56,22 @@ class MoonlightSession {
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     uint64_t generation() const { return m_generation; }
+    void setInitialProfile(const game::Profile& value) {
+        initial = value;
+        m_automatic_fec = value.automaticFec;
+    }
+    const game::Profile& initialProfile() const { return initial; }
+    void setBitrateBase(int kbps, foundation::AbrMode mode) {
+        initial.kbps = kbps;
+        initial.mode = mode;
+    }
+    game::Profile currentProfile() const {
+        auto value = initial;
+        if (profileHeight) value.height = profileHeight;
+        if (profileFps) value.fps = profileFps;
+        value.automaticFec = m_automatic_fec;
+        return value;
+    }
     void prepareHeadset() { prepareMic = true; restart(); }
     bool automaticFec() const { return m_automatic_fec; }
     void reconnectFec(bool automatic);
@@ -113,6 +132,7 @@ class MoonlightSession {
     std::atomic<bool> m_stop_requested{false};
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     bool prepareMic = false;
+    game::Profile initial;
     bool m_automatic_fec = false;
     bool changingProfile = false;
     int profileHeight = 0;

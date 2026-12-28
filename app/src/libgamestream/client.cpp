@@ -152,6 +152,8 @@ static int load_serverinfo(PSERVER_DATA server, bool https) {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     server->displaySupport = false;
     server->foundationCandidate = false;
+    server->profileId.clear();
+    server->probeAvailable = false;
     if (https && server->paired) {
         std::string version, ai, vdd;
         xml_search(data, "VddCapabilityVersion", &vdd);
@@ -161,6 +163,13 @@ static int load_serverinfo(PSERVER_DATA server, bool https) {
         server->foundationCandidate = !version.empty() &&
             (ai == "0" || ai == "1" || version.find("杂鱼") != std::string::npos ||
              version.find("Foundation") != std::string::npos);
+        if (server->foundationCandidate) {
+            xml_search(data, "uniqueid", &server->profileId);
+            // Legacy hosts may omit their UUID. The paired public-key
+            // fingerprint is stable across local and remote addresses.
+            if (server->profileId.empty() || server->profileId.size() > 128)
+                server->profileId = server->pinnedKey;
+        }
     }
 #endif
     server->currentGame =

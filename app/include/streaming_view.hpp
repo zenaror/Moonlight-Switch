@@ -28,7 +28,11 @@ class Switch2Clocks;
 
 class StreamingView : public brls::Box {
   public:
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    StreamingView(const Host& host, const AppInfo& app, const game::Launch& choice = {});
+#else
     StreamingView(const Host& host, const AppInfo& app);
+#endif
     ~StreamingView();
 
     void draw(NVGcontext* vg, float x, float y, float width, float height,
@@ -46,10 +50,16 @@ class StreamingView : public brls::Box {
     void prepareHeadset() { if (session->is_active()) session->prepareHeadset(); }
     bool automaticFec() const { return session->automaticFec(); }
     void reconnectFec(bool automatic) {
-        if (!bitratePending) session->reconnectFec(automatic);
+        if (!bitratePending) {
+            rememberProfile = true;
+            session->reconnectFec(automatic);
+        }
     }
     void reconnectProfile(int height, int fps) {
-        if (!bitratePending) session->reconnectProfile(height, fps);
+        if (!bitratePending) {
+            rememberProfile = true;
+            session->reconnectProfile(height, fps);
+        }
     }
     bool hasProfileOverride() const { return session->hasProfileOverride(); }
     int activeHeight() const { return session->stream_height(); }
@@ -64,6 +74,8 @@ class StreamingView : public brls::Box {
   private:
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     void sampleAdaptive();
+    game::Launch launch;
+    bool rememberProfile = false;
     void resetAdaptiveWindow();
     void submitBitrate(std::function<bool(foundation::AbrChannel&, foundation::AbrState&)> task,
                        std::function<void()> refresh = {});

@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "GameProfiles.hpp"
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <jansson.h>
+
+namespace game {
+namespace {
+using Json = std::unique_ptr<json_t, decltype(&json_decref)>;
+constexpr size_t maxBytes = 128 * 1024;
+constexpr size_t maxGames = 512, maxHosts = 32;
+
+bool identifier(const std::string& value) {
+    return !value.empty() && value.size() <= 128 && value.find('\0') == std::string::npos;
+}
+
+std::string key(const std::string& pc, int app) {
+    return pc + ":" + std::to_string(app);
+}
+
+bool fileExists(const std::string& path) {
+    std::error_code error;
+    return std::filesystem::exists(path, error) || error;
+}
+}
+
+bool Profile::valid() const {
+    return (height == -1 || height == 360 || height == 480 || height == 540 ||
+            height == 720 || height == 1080) &&
+           (scale == 50 || scale == 75 || scale == 100) &&
+           (fps == 30 || fps == 40 || fps == 60) && kbps >= 500 && kbps <= 100000 &&
+           mode >= foundation::AbrMode::Off && mode <= foundation::AbrMode::LowLatency;
+}
+
+int Profile::displayHeight(int nativeHeight) const {
+    return height == -1 ? (nativeHeight * scale + 50) / 100 : height;
+}
+
+Profile Launch::resolve(const std::string& connectedPC, const std::string& route,
+                        bool resuming, const Profile& global) {
+    if (pc != connectedPC || resuming || !profile.valid()) {
+        profile = global;
+        suggestedKbps = 0;
+    }
+    pc = connectedPC;
+    if (endpoint != route || suggestedKbps < 500 || suggestedKbps >= profile.kbps)
+        suggestedKbps = 0;
+    Profile initial = profile;
+    if (suggestedKbps) initial.kbps = suggestedKbps;
+    return initial;
+}
+
+struct Profiles::Data {
+    const std::string path, previous, temporary;
+    Json root{nullptr, json_decref};
+    explicit Data(const std::string& directory)
+        : path((std::filesystem::path(directory) / "foundation-profiles.json").string()),
+          previous(path + ".bak"), temporary(path + ".tmp") {
+        if (directory.empty()) return;
+        if (!fileExists(path)) {
+            if (!fileExists(previous)) {
+                root.reset(json_pack("{s:i,s:{},s:{}}", "version", 1, "games", "links"));
+                return;
+            }
+            if (std::rename(previous.c_str(), path.c_str()) != 0) return;
+        }
+        std::error_code error;
+        if (std::filesystem::file_size(path, error) > maxBytes || error) return;
+        root.reset(json_load_file(path.c_str(), JSON_REJECT_DUPLICATES, nullptr));
+        if (json_integer_value(json_object_get(root.get(), "version")) != 1 ||
+            !json_is_object(section("games")) || !json_is_object(section("links")))
+            root.reset();
+    }
+    json_t* section(const char* name) const { return json_object_get(root.get(), name); }
+
+    bool update(const char* name, const std::string& id, json_t* value) {
+        Json entry(value, json_decref);
+        auto* old = json_object_get(section(name), id.c_str());
+        if (!root || !entry) return false;
+        if (json_equal(old, entry.get())) return true;
+        Json copy(json_copy(root.get()), json_decref);
+        if (!copy) return false;
+        auto* items = json_copy(section(name));
+        if (!items || json_object_set_new(copy.get(), name, items) != 0) return false;
+        if (json_is_null(entry.get())) {
+            if (json_object_del(items, id.c_str()) != 0) return false;
+        } else if (json_object_set(items, id.c_str(), entry.get()) != 0) return false;
+        if (json_object_size(json_object_get(copy.get(), "games")) > maxGames ||
+            json_object_size(json_object_get(copy.get(), "links")) > maxHosts ||
+            json_dumpb(copy.get(), nullptr, 0, JSON_COMPACT) > maxBytes ||
+            fileExists(temporary) || fileExists(previous)) return false;
+
+        // FAT cannot always rename over an existing file. Recover the previous
+        // complete document if power is lost between these two renames.
+        auto* output = std::fopen(temporary.c_str(), "wb");
+        if (!output) return false;
+        const int status = json_dumpf(copy.get(), output, JSON_COMPACT);
+        const bool existed = fileExists(path);
+        if (std::fclose(output) != 0 || status != 0 ||
+            (existed && std::rename(path.c_str(), previous.c_str()) != 0)) {
+            std::remove(temporary.c_str());
+            return false;
+        }
+        if (std::rename(temporary.c_str(), path.c_str()) != 0) {
+            if (existed) std::rename(previous.c_str(), path.c_str());
+            std::remove(temporary.c_str());
+            return false;
+        }
+        root = std::move(copy);
+        if (existed) std::remove(previous.c_str());
+        return true;
+    }
+};
+
+Profiles::Profiles(const std::string& directory) : data(new Data(directory)) {}
+Profiles::~Profiles() = default;
+
+std::optional<Profile> Profiles::find(const std::string& pc, int app) const {
+    if (!identifier(pc) || app <= 0) return {};
+    auto* row = json_object_get(data->section("games"), key(pc, app).c_str());
+    json_int_t height, scale, fps, kbps, mode;
+    int hevc, fec;
+    if (json_unpack(row, "{s:I,s:I,s:I,s:I,s:b,s:I,s:b}", "height", &height, "scale", &scale,
+                    "fps", &fps, "kbps", &kbps, "hevc", &hevc, "abr", &mode, "fec", &fec) ||
+        height < -1 || height > 1080 || scale < 50 || scale > 100 || fps < 30 || fps > 60 ||
+        kbps < 500 || kbps > 100000 || mode < 0 || mode > int(foundation::AbrMode::LowLatency))
+        return {};
+    Profile profile{int(height), int(scale), int(fps), int(kbps), bool(hevc),
+                    foundation::AbrMode(mode), bool(fec)};
+    if (!profile.valid()) return {};
+    return profile;
+}
+
+bool Profiles::save(const std::string& pc, int app, const Profile& p) {
+    if (!identifier(pc) || app <= 0 || !p.valid()) return false;
+    return data->update("games", key(pc, app),
+        json_pack("{s:i,s:i,s:i,s:i,s:b,s:i,s:b}", "height", p.height, "scale", p.scale,
+                  "fps", p.fps, "kbps", p.kbps, "hevc", p.hevc, "abr", int(p.mode),
+                  "fec", p.automaticFec));
+}
+
+bool Profiles::forget(const std::string& pc, int app) {
+    return identifier(pc) && app > 0 && data->update("games", key(pc, app), json_null());
+}
+
+bool Profiles::measured(const std::string& pc, const std::string& endpoint,
+                        const foundation::ProbeResult& result, int64_t now) {
+    if (!identifier(pc) || !identifier(endpoint) || now <= 0 ||
+        result.status != foundation::ProbeStatus::Complete ||
+        !std::isfinite(result.mbps) || result.mbps <= 0) return false;
+    return data->update("links", pc, json_pack("{s:s,s:I,s:f}", "endpoint", endpoint.c_str(),
+                                             "time", json_int_t(now), "mbps", result.mbps));
+}
+
+int Profiles::suggestion(const std::string& pc, const std::string& endpoint,
+                         int height, int kbps, int64_t now) const {
+    if (!identifier(pc) || !identifier(endpoint) || height <= 0 || height > 1080) return 0;
+    auto* row = json_object_get(data->section("links"), pc.c_str());
+    const char* route = nullptr;
+    json_int_t when;
+    double mbps;
+    // V+ ignores stale tests, clock reversals and differences of 15% or less.
+    if (json_unpack(row, "{s:s,s:I,s:F}", "endpoint", &route, "time", &when, "mbps", &mbps) ||
+        endpoint != route || when <= 0 || now < when || now - when > 1800 ||
+        !std::isfinite(mbps) || mbps <= 0) return 0;
+    const foundation::ProbeResult result{foundation::ProbeStatus::Complete, mbps};
+    const int suggested = int(result.startingMbps(height <= 720 ? 10 : 20) * 1000);
+    return suggested >= 500 && kbps * 100LL > suggested * 115LL ? suggested : 0;
+}
+}
+#endif

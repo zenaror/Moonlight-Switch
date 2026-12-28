@@ -9,6 +9,9 @@
 #include "BoxArtManager.hpp"
 #include "Settings.hpp"
 #include "streaming_view.hpp"
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "game_profile.hpp"
+#endif
 
 static const int BOXART_FETCH_ATTEMPTS = 3;
 static const long BOXART_RETRY_DELAY_MS = 2000;
@@ -27,14 +30,24 @@ AppCell::AppCell(const Host& host, const AppInfo& app, int currentApp) {
         currentApp == app.app_id ? Visibility::VISIBLE : Visibility::GONE);
 
     this->addGestureRecognizer(new TapGestureRecognizer(this));
-    this->registerClickAction([host, app](View* view) {
-        auto* frame = new AppletFrame(new StreamingView(host, app));
+    auto open = [](StreamingView* stream) {
+        auto* frame = new AppletFrame(stream);
         frame->setBackground(ViewBackground::NONE);
         frame->setHeaderVisibility(brls::Visibility::GONE);
         frame->setFooterVisibility(brls::Visibility::GONE);
         Application::pushActivity(new Activity(frame));
+    };
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    auto pc = std::make_shared<const Host>(host);
+    game::addActions(*this, pc, app.app_id, currentApp, [pc, app, open](const game::Launch& choice) {
+        open(new StreamingView(*pc, app, choice));
+    });
+#else
+    this->registerClickAction([host, app, open](View*) {
+        open(new StreamingView(host, app));
         return true;
     });
+#endif
     this->setActionAvailable(BUTTON_A, !isUnactive);
 
     if (BoxArtManager::instance().has_boxart(host, app.app_id))

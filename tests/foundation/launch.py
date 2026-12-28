@@ -79,12 +79,17 @@ int main() {
     const std::string resume = "<resume>1</resume><sessionUrl0>rtsp://host.test:48100</sessionUrl0>";
     const std::string features = "<SunshineVersion>Foundation</SunshineVersion>"
                                  "<VddCapabilityVersion>1</VddCapabilityVersion>";
+    discover(features + "<uniqueid>desktop</uniqueid>");
+    assert(server.profileId == "desktop" && !server.probeAvailable);
+    server.probeAvailable = true;
     discover(features, false);
+    assert(server.profileId.empty() && !server.probeAvailable);
     assert(!server.foundationCandidate && !server.displaySupport);
     discover(features, true, false);
     assert(!server.foundationCandidate && !server.displaySupport);
     discover("<SunshineVersion>v1</SunshineVersion>");
     assert(!server.foundationCandidate && !server.displaySupport);
+    assert(server.profileId.empty() && !server.probeAvailable);
     assert(run(launch) == GS_OK && server.currentGame == 7);
     assert(request.find("/launch?") != std::string::npos);
     assert(request.find("&mode=1280x720x60") != std::string::npos);
@@ -101,6 +106,7 @@ int main() {
     assert(!strcmp(copy.serverInfo.rtspSessionUrl, "rtsp://host.test:48010"));
     discover(features);
     assert(server.foundationCandidate && server.displaySupport);
+    assert(server.profileId == server.pinnedKey);
     server.displayQuery = "&useVdd=1";
     assert(run(launch) == GS_OK && probes == 1 && server.bitrateClient.empty());
     assert(request.find("&useVdd=1") != std::string::npos);

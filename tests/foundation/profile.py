@@ -36,6 +36,9 @@ int main() {
     MoonlightSession::set_provider(&provider);
     {
         MoonlightSession s("host",1);
+        s.setInitialProfile({-1, 75, 40, 6300, true, foundation::AbrMode::Quality, false});
+        assert(!s.hasProfileOverride() && s.currentProfile().height == -1);
+        s.setBitrateBase(7100, foundation::AbrMode::Balanced);
         s.connection_started();
         s.reconnectProfile(0,0);
         s.reconnectProfile(720,120);
@@ -53,6 +56,9 @@ int main() {
         brls::drain();
         assert(starts == 1 && s.is_active());
         assert(s.hasProfileOverride() && s.profileHeight == 720 && s.profileFps == 60);
+        assert(s.currentProfile().height == 720 && s.currentProfile().fps == 60);
+        assert(s.currentProfile().kbps == 7100 && s.currentProfile().mode == foundation::AbrMode::Balanced);
+        assert(s.initialProfile().height == -1 && s.initialProfile().fps == 40);
         assert(!s.connection_status_is_poor());
         assert(!s.m_last_stats_update_ms && !s.session_stats()->video_decode_stats.network_dropped_frames);
         s.reconnectProfile(1080,0);
@@ -125,7 +131,8 @@ def main():
     """)
     support = support.replace("struct VideoDecodeStats {};",
                               "struct VideoDecodeStats {unsigned network_dropped_frames = 0;};")
-    harness = support + stubs + "\n#define private public\n" + header + "\n#undef private\n"
+    profiles = ROOT / "app/src/streaming/switch/GameProfiles.hpp"
+    harness = support + stubs + f'\n#include "{profiles}"\n#define private public\n' + header + "\n#undef private\n"
     harness += source[source.index("int m_video_format;"):source.index("MoonlightSession* MoonlightSession::activeSession()")]
     harness += "\n".join(method(source, signature) for signature in (
         "void MoonlightSession::set_provider(",

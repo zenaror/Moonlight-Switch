@@ -16,6 +16,10 @@ cc=("${CC:-gcc}" "${flags[@]}")
 "${cxx[@]}" "$tests/adaptive.cpp" -o "$out/adaptive"
 "${cxx[@]}" "$tests/abr.cpp" "$src/Abr.cpp" -l:libjansson.so.4 -o "$out/abr"
 "${cxx[@]}" "$tests/network.cpp" "$src/NetworkProbe.cpp" -l:libjansson.so.4 -o "$out/network"
+"${cxx[@]}" -DPLATFORM_SWITCH "$tests/games.cpp" app/src/streaming/switch/GameProfiles.cpp \
+    "$src/NetworkProbe.cpp" -l:libjansson.so.4 -o "$out/games"
+"$out/games" "$out"
+echo "PASS games"
 "${cc[@]}" -std=c11 "$tests/fec.c" "$src/FoundationFec.c" -o "$out/fec"
 for name in displays commands; do
     "${cxx[@]}" "$tests/$name.cpp" "$src/${name^}.cpp" -l:libjansson.so.4 -lexpat -o "$out/$name"

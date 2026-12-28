@@ -75,10 +75,22 @@ class GameStreamClient : public Singleton<GameStreamClient> {
     [[nodiscard]] std::string active_address(const Host& host) const;
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // Browsing favorites must not insert an empty server into the cache.
+    const SERVER_DATA* cachedServer(const Host& host) const {
+        auto it = m_server_data.find(active_address(host));
+        return it == m_server_data.end() ? nullptr : &it->second;
+    }
     void selectDisplay(const Host& host, const std::string& query) {
         auto it = m_server_data.find(active_address(host));
         if (it != m_server_data.end() && it->second.displaySupport)
             it->second.displayQuery = query;
+    }
+    void setProbeAvailable(const Host& host, const std::string& pc,
+                           const std::string& route, bool available) {
+        auto it = m_server_data.find(active_address(host));
+        if (it != m_server_data.end() && it->second.foundationCandidate &&
+            it->second.profileId == pc && it->second.route() == route)
+            it->second.probeAvailable = available;
     }
 #endif
     GameStreamClient();

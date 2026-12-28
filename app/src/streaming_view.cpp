@@ -22,6 +22,7 @@
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "streaming/switch/Headset.hpp"
 #include "foundation/Microphone.h"
+#include "foundation/FoundationFec.h"
 #include <malloc.h>
 #include <switch.h>
 #endif
@@ -99,7 +100,12 @@ void overrideButtonsIfNeeded(bool value)
 #endif
 }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+StreamingView::StreamingView(const Host& host, const AppInfo& app, const game::Launch& choice)
+    : launch(choice), host(host), app(app) {
+#else
 StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host), app(app) {
+#endif
     Application::getPlatform()->disableScreenDimming(true);
 #ifdef __SWITCH2__
     clocks = std::make_unique<Switch2Clocks>();
@@ -132,6 +138,20 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
 
             session->set_address(
                 GameStreamClient::instance().active_address(this->host));
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            const auto server = result.value();
+            if (server.foundationCandidate && server.paired && !server.profileId.empty()) {
+                // Recheck after connecting. A cached favorite may resolve to
+                // another endpoint or an app may have started in the meantime.
+                const auto initial = launch.resolve(server.profileId, server.route(),
+                                                    server.currentGame != 0, game::defaults());
+                if (initial.valid()) {
+                    session->setInitialProfile(initial);
+                    rememberProfile = !server.currentGame &&
+                        !game::profiles().find(launch.pc, this->app.app_id);
+                }
+            } else launch = {};
+#endif
 
             ASYNC_RETAIN
             session->start([ASYNC_TOKEN](GSResult<bool> result) {
@@ -405,6 +425,9 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
     if (!abr.base && session->is_active()) {
         const auto data = GameStreamClient::instance().server_data(host);
         abr = foundation::AbrState(session->requested_config().bitrate, 100000, data.abrCapabilities);
+        const auto mode = session->initialProfile().mode;
+        if (mode != foundation::AbrMode::Off && !data.bitrateClient.empty())
+            changeBitrate(mode, abr.base, [] {});
     }
     if (headset::state() == headset::Live) {
         nvgSave(vg);
@@ -585,6 +608,12 @@ void StreamingView::submitBitrate(
             if (!session->is_active()) return;
             abr = state;
             if (refresh) {
+                if (accepted && session->initialProfile().height) {
+                    const auto& initial = session->initialProfile();
+                    if (initial.kbps != abr.base || initial.mode != abr.mode)
+                        rememberProfile = true;
+                    session->setBitrateBase(abr.base, abr.mode);
+                }
                 resetAdaptiveWindow();
                 refresh();
             } else if (!accepted) {
@@ -593,6 +622,7 @@ void StreamingView::submitBitrate(
                 abr.mode = foundation::AbrMode::Off;
                 abr.remote = false;
                 abr.base = abr.target;
+                session->setBitrateBase(session->initialProfile().kbps, abr.mode);
             }
             if (!accepted) brls::Application::notify("settings/bitrate_failed"_i18n);
             else if (refresh) brls::Application::notify(adaptiveEnabled()
@@ -605,7 +635,12 @@ void StreamingView::submitBitrate(
 
 std::string StreamingView::buildCompactStatsText() {
     const auto& requested = session->requested_config();
-    const int requestedCodec = videoFormatMask(Settings::instance().video_codec());
+    auto codec = Settings::instance().video_codec();
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    const auto& initial = session->initialProfile();
+    if (initial.height) codec = initial.hevc ? H265 : H264;
+#endif
+    const int requestedCodec = videoFormatMask(codec);
 
     auto text = fmt::format("{}p{} | {} | {:.1f} Mbps", session->stream_height(),
                             session->stream_fps(),
@@ -810,10 +845,21 @@ void StreamingView::terminate(bool terminateApp) {
     terminated = true;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (abrChannel) abrChannel->cancelled = true;
+    // Only user choices from a working stream persist. Never save a moving
+    // ABR target, a one-shot network suggestion or a failed connection.
+    auto profile = session->currentProfile();
+    profile.kbps = launch.rememberedBitrate(profile.kbps);
+    profile.automaticFec = profile.automaticFec && foundationFecActive();
+    const bool save = rememberProfile && session->is_active() && !session->is_terminated() &&
+                      profile.valid() && !launch.pc.empty();
 #endif
 
     MoonlightInputManager::instance().setRumbleEnabled(false);
     session->stop(terminateApp);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (save && !game::profiles().save(launch.pc, app.app_id, profile))
+        brls::Application::notify("app_list/save_failed"_i18n);
+#endif
 
     bool hasOverlays =
         Application::getActivitiesStack().back() != this->getParentActivity();

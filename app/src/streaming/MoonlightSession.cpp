@@ -319,8 +319,8 @@ void MoonlightSession::audio_renderer_decode_and_play_sample(
 
 // MARK: MoonlightSession
 
-static void stream_size(int& w, int& h) {
-    int resolution = Settings::instance().resolution();
+static void stream_size(int& w, int& h, int resolution = Settings::instance().resolution(),
+                        int nativeResolutionScale = Settings::instance().native_resolution_scale()) {
     h = resolution;
     w = h * 16 / 9;
     if (resolution == -1) {
@@ -336,7 +336,6 @@ static void stream_size(int& w, int& h) {
         w = Application::windowWidth;
 #endif
 
-        int nativeResolutionScale = Settings::instance().native_resolution_scale();
         if (nativeResolutionScale != 100 && w > 0 && h > 0) {
             w = (w * nativeResolutionScale + 50) / 100;
             h = (h * nativeResolutionScale + 50) / 100;
@@ -362,9 +361,18 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
 
     LiInitializeStreamConfiguration(&m_config);
 
-    stream_size(m_config.width, m_config.height);
+    auto codec = Settings::instance().video_codec();
+    m_config.bitrate = Settings::instance().bitrate();
     m_config.fps = Settings::instance().fps();
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (initial.height) {
+        stream_size(m_config.width, m_config.height, initial.height, initial.scale);
+        m_config.fps = initial.fps;
+        m_config.bitrate = initial.kbps;
+        codec = initial.hevc ? H265 : H264;
+    } else {
+        stream_size(m_config.width, m_config.height);
+    }
     if (profileHeight) {
         m_config.width = profileHeight * 16 / 9;
         m_config.height = profileHeight;
@@ -373,6 +381,8 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
     foundationFecRequest(m_automatic_fec);
     payloadBytes = payloadStartUs = 0;
     payloadKbps = 0;
+#else
+    stream_size(m_config.width, m_config.height);
 #endif
 #ifdef __SWITCH2__
     if (auto* context = Switch2VulkanContext::current())
@@ -383,10 +393,9 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
     m_config.audioConfiguration = AUDIO_CONFIGURATION_STEREO;
     m_config.packetSize = 1392;
     m_config.streamingRemotely = STREAM_CFG_AUTO;
-    m_config.bitrate = Settings::instance().bitrate();
     m_config.encryptionFlags = m_is_sunshine ? ENCFLG_ALL : ENCFLG_VIDEO;
 
-    switch (Settings::instance().video_codec()) {
+    switch (codec) {
     case H264:
         m_config.supportedVideoFormats = VIDEO_FORMAT_H264;
         break;
@@ -592,17 +601,23 @@ void MoonlightSession::reconnectProfile(int height, int fps) {
 #endif
 
 void MoonlightSession::follow_display_size() {
+    int resolution = Settings::instance().resolution();
+    int scale = Settings::instance().native_resolution_scale();
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     // Follow Native again when the temporary session profile is cleared.
     if (profileHeight) return;
+    if (initial.height) {
+        resolution = initial.height;
+        scale = initial.scale;
+    }
 #endif
     // With the Native resolution the stream follows the display, so docking
     // or undocking reconnects at the new size once it has settled.
-    if (Settings::instance().resolution() != -1)
+    if (resolution != -1)
         return;
 
     int width, height;
-    stream_size(width, height);
+    stream_size(width, height, resolution, scale);
     if (width == m_config.width && height == m_config.height) {
         m_display_size_changed_ms = 0;
         return;

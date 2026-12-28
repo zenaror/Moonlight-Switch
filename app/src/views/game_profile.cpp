@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "game_profile.hpp"
+#include <ctime>
+#include <fmt/core.h>
+
+namespace game {
+Profiles& profiles() {
+    static Profiles store(Settings::instance().working_dir());
+    return store;
+}
+
+Profile defaults() {
+    const auto& settings = Settings::instance();
+    if (settings.video_codec() != H264 && settings.video_codec() != H265) return {};
+    return {settings.resolution(), settings.resolution() == -1 ? settings.native_resolution_scale() : 100, settings.fps(),
+            settings.bitrate(), settings.video_codec() == H265};
+}
+
+namespace {
+std::string description(const Profile& p) {
+    const std::string modes[] = {"settings/abr_off"_i18n, "settings/abr_balanced"_i18n,
+                                 "settings/abr_quality"_i18n, "settings/abr_latency"_i18n};
+    const auto resolution = p.height < 0 ? fmt::format("{} {}%", "settings/resolution_native"_i18n, p.scale)
+                                         : fmt::format("{}p", p.height);
+    return fmt::format("{}\n{}   {} FPS   {}   {:.1f} Mbps\nABR   {}      FEC   {}",
+                       "app_list/last"_i18n, resolution, p.fps, p.hevc ? "HEVC" : "H.264",
+                       p.kbps / 1000., modes[int(p.mode)],
+                       p.automaticFec ? "settings/fec_auto"_i18n : "settings/fec_host"_i18n);
+}
+
+void prepare(const Host& host, const Start& start, const Profile& profile,
+             const std::string& expectedPC = {}) {
+    const auto* server = GameStreamClient::instance().cachedServer(host);
+    if (!server || !server->foundationCandidate || !server->paired || server->currentGame != 0 ||
+        server->profileId.empty() || !profile.valid() ||
+        (!expectedPC.empty() && expectedPC != server->profileId)) {
+        start({});
+        return;
+    }
+    Launch choice{server->profileId, server->route(), profile};
+    const int suggestion = server->probeAvailable ? profiles().suggestion(choice.pc, choice.endpoint,
+        profile.displayHeight(Application::windowHeight), profile.kbps, std::time(nullptr)) : 0;
+    if (!suggestion) {
+        start(choice);
+        return;
+    }
+    auto* warning = new Dialog(fmt::format(fmt::runtime("probe/warning"_i18n),
+                                           profile.kbps / 1000., suggestion / 1000.));
+    warning->addButton("probe/continue"_i18n, [start, choice] { start(choice); });
+    choice.suggestedKbps = suggestion;
+    warning->addButton("probe/use"_i18n, [start, choice] { start(choice); });
+    warning->open();
+}
+}
+
+void addActions(AppCell& cell, const std::shared_ptr<const Host>& host, int app, int currentApp,
+                const Start& start) {
+    cell.registerClickAction([host, start](View*) {
+        prepare(*host, start, defaults());
+        return true;
+    });
+    if (currentApp) return;
+    const auto* server = GameStreamClient::instance().cachedServer(*host);
+    if (!server || server->profileId.empty() || server->currentGame != 0) return;
+    const auto pc = server->profileId;
+    if (!profiles().find(pc, app)) return;
+    cell.registerAction("app_list/last"_i18n, BUTTON_RT, [pc, app, host, start](View* view) {
+        auto saved = profiles().find(pc, app);
+        if (!saved) return true;
+        auto* dialog = new Dialog(description(*saved));
+        dialog->addButton("app_list/use_last"_i18n, [pc, host, start, saved] {
+            prepare(*host, start, *saved, pc);
+        });
+        dialog->addButton("app_list/forget"_i18n, [pc, app, view] {
+            if (profiles().forget(pc, app)) {
+                if (Application::getCurrentFocus() == view) view->setActionAvailable(BUTTON_RT, false);
+                Application::notify("app_list/forgotten"_i18n);
+            } else Application::notify("app_list/save_failed"_i18n);
+        });
+        dialog->open();
+        return true;
+    });
+}
+}
+#endif

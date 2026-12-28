@@ -2,6 +2,8 @@
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "app_list_view.hpp"
 #include "../foundation/NetworkProbe.hpp"
+#include "switch/GameProfiles.hpp"
+#include <ctime>
 #include <fmt/core.h>
 
 namespace {
@@ -10,7 +12,7 @@ bool canTest(const SERVER_DATA& data) {
 }
 
 foundation::Endpoint endpointFor(const SERVER_DATA& data) {
-    return {"https://" + data.address + ":" + std::to_string(data.httpsPort), data.pinnedKey, {}};
+    return {data.route(), data.pinnedKey, {}};
 }
 
 std::string summary(const foundation::ProbeResult& result) {
@@ -31,7 +33,8 @@ std::string summary(const foundation::ProbeResult& result) {
 class ProbeDialog final : public brls::Dialog {
     std::shared_ptr<std::atomic_bool> cancelled = std::make_shared<std::atomic_bool>(false);
 public:
-    explicit ProbeDialog(const foundation::Endpoint& endpoint, Box* content = new Box(Axis::COLUMN))
+    ProbeDialog(const foundation::Endpoint& endpoint, const std::string& pc,
+                Box* content = new Box(Axis::COLUMN))
         : Dialog(content) {
         auto* label = new Label();
         label->setText("probe/running"_i18n);
@@ -43,11 +46,14 @@ public:
         addButton("common/cancel"_i18n, [] {});
 
         ASYNC_RETAIN
-        brls::async([ASYNC_TOKEN, endpoint, label, stop = cancelled] {
+        brls::async([ASYNC_TOKEN, pc, endpoint, label, stop = cancelled] {
             auto result = foundation::runNetworkProbe(endpoint, *stop);
-            brls::sync([ASYNC_TOKEN, label, result, stop] {
+            brls::sync([ASYNC_TOKEN, pc, route = endpoint.baseUrl, label, result, stop] {
                 ASYNC_RELEASE
                 if (stop->load()) return;
+                if (!pc.empty() && result.status == foundation::ProbeStatus::Complete &&
+                    !game::profiles().measured(pc, route, result, std::time(nullptr)))
+                    brls::Application::notify("app_list/save_failed"_i18n);
                 label->setText(summary(result));
                 button1->setText("common/close"_i18n);
             });
@@ -64,18 +70,21 @@ public:
 void AppListView::checkNetworkProbe(const SERVER_DATA& data) {
     if (!canTest(data)) return;
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, endpoint = endpointFor(data), generation = listGeneration] {
+    brls::async([ASYNC_TOKEN, endpoint = endpointFor(data), pc = data.profileId, generation = listGeneration] {
         // Capability metadata only. The download always requires a button press.
         const bool available = foundation::supportsNetworkProbe(endpoint);
-        brls::sync([ASYNC_TOKEN, generation, available] {
+        brls::sync([ASYNC_TOKEN, generation, pc, available, route = endpoint.baseUrl] {
             ASYNC_RELEASE
-            if (generation == listGeneration) setActionAvailable(BUTTON_RB, available);
+            if (generation != listGeneration) return;
+            GameStreamClient::instance().setProbeAvailable(host, pc, route, available);
+            setActionAvailable(BUTTON_RB, available);
         });
     });
 }
 
 void AppListView::testNetwork() {
     const auto data = GameStreamClient::instance().server_data(host);
-    if (canTest(data)) (new ProbeDialog(endpointFor(data)))->open();
+    if (canTest(data) && data.probeAvailable)
+        (new ProbeDialog(endpointFor(data), data.profileId))->open();
 }
 #endif

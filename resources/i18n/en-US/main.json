@@ -42,6 +42,9 @@
         "try_connect": "Trying to connect to the host"
     },
     "probe": {
+        "warning": "The starting bitrate of {:.1f} Mbps exceeds the suggestion from the last test on this PC.\nUse {:.1f} Mbps for this session only?",
+        "continue": "Keep bitrate",
+        "use": "Use suggestion",
         "running": "Testing the connection to the PC…\nDownloading up to 4 MiB",
         "streaming": "End the active stream before testing the network.",
         "limited": "Please wait a moment before testing again.",
@@ -52,6 +55,11 @@
         "low": "Insufficient bandwidth for a suggestion."
     },
     "app_list": {
+        "last": "Last settings",
+        "use_last": "Start with these settings",
+        "forget": "Forget",
+        "forgotten": "Settings for this game removed",
+        "save_failed": "Could not save local settings.",
         "test_network": "Test network",
         "monitor": "Monitor",
         "no_monitor": "Displays unavailable",

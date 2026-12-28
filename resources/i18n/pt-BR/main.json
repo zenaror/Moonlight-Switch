@@ -42,6 +42,9 @@
         "try_connect": "Tentando conectar ao host"
     },
     "probe": {
+        "warning": "O bitrate inicial de {:.1f} Mbps está acima do sugerido pelo último teste deste PC.\nUsar {:.1f} Mbps só nesta sessão?",
+        "continue": "Manter bitrate",
+        "use": "Usar sugestão",
         "running": "Testando a conexão com o PC…\nDownload de até 4 MiB",
         "streaming": "Encerre a transmissão ativa antes de testar a rede.",
         "limited": "Aguarde um pouco antes de repetir o teste.",
@@ -52,6 +55,11 @@
         "low": "Banda insuficiente para sugerir um bitrate."
     },
     "app_list": {
+        "last": "Últimos ajustes",
+        "use_last": "Iniciar com estes ajustes",
+        "forget": "Esquecer",
+        "forgotten": "Ajustes deste jogo removidos",
+        "save_failed": "Não foi possível salvar os ajustes locais.",
         "test_network": "Testar rede",
         "monitor": "Monitor",
         "no_monitor": "Monitores indisponíveis",
