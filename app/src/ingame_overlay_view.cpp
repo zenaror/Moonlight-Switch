@@ -162,7 +162,7 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     } else commands->removeFromSuperView(true);
     auto* pad = static_cast<brls::BooleanCell*>(getView("precision_pad"));
     if (data.foundationCandidate && (LiGetHostFeatureFlags() & FOUNDATION_PAD_FRAMES)) {
-        pad->init("Windows Precision Touchpad", MoonlightInputManager::instance().precision, [](bool enabled) {
+        pad->init("settings/precision_pad"_i18n, MoonlightInputManager::instance().precision, [](bool enabled) {
             auto& inputs = MoonlightInputManager::instance();
             inputs.releasePad();
             inputs.precision = enabled;

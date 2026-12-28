@@ -186,6 +186,7 @@
         "bitrate_accepted": "Pedido de bitrate aceito pelo host",
         "bitrate_failed": "O host não confirmou o pedido de bitrate",
         "abr": "Bitrate adaptativo",
+        "precision_pad": "Touchpad de precisão",
         "mic": "Microfone TRRS",
         "mic_off": "Desligado",
         "mic_muted": "Silenciado",
