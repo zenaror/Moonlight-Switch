@@ -109,6 +109,7 @@ class MoonlightSession {
     std::atomic<bool> m_stop_requested{false};
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     bool prepareMic = false;
+    bool changingProfile = false;
     int profileHeight = 0;
     int profileFps = 0;
 #endif

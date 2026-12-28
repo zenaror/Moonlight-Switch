@@ -522,7 +522,7 @@ void MoonlightSession::restart() {
         foundationMicRequest(true);
     }
 #endif
-    start([generation = m_generation](const GSResult<bool>& result) {
+    auto onRestart = [generation = m_generation](const GSResult<bool>& result) {
         brls::sync([generation, result] {
             if (!m_active_session || m_active_session->m_generation != generation)
                 return;
@@ -534,7 +534,30 @@ void MoonlightSession::restart() {
                 m_active_session->m_is_terminated = true;
             }
         });
-    }, m_is_sunshine);
+    };
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (changingProfile) {
+        changingProfile = false;
+        const auto host = GameStreamClient::instance().server_data(m_address);
+        if (host.foundationCandidate && host.displaySupport) {
+            // Foundation prepares the display on /resume only when no other
+            // stream is active. Give its 500 ms RTSP cleanup loop one pass
+            // after disconnect. Never sleep the render thread.
+            brls::delay(550, [generation = m_generation, onRestart] {
+                auto* session = m_active_session;
+                if (!session || session->m_generation != generation ||
+                    session->m_stop_requested || session->m_is_terminated) return;
+                if (session->m_suspended) {
+                    session->m_restart_pending = true;
+                    return;
+                }
+                session->start(onRestart, session->m_is_sunshine);
+            });
+            return;
+        }
+    }
+#endif
+    start(onRestart, m_is_sunshine);
 }
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
@@ -544,6 +567,7 @@ void MoonlightSession::reconnectProfile(int height, int fps) {
     if (fps && fps != 30 && fps != 60) return;
     if (height) profileHeight = height;
     if (fps) profileFps = fps;
+    changingProfile = true;
     restart();
 }
 #endif
@@ -573,6 +597,9 @@ void MoonlightSession::follow_display_size() {
 
     brls::Logger::info("MoonlightSession: display changed from {}x{} to {}x{}, reconnecting",
                        m_config.width, m_config.height, width, height);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    changingProfile = true;
+#endif
     restart();
 }
 
@@ -610,6 +637,9 @@ void MoonlightSession::draw(NVGcontext* vg, int width, int height) {
 
 #ifdef PLATFORM_SWITCH
     follow_display_size();
+#if !defined(PLATFORM_SWITCH2)
+    if (!m_is_active) return;
+#endif
 #endif
 
     if (m_video_decoder && m_video_renderer) {

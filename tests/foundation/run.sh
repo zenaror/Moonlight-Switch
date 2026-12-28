@@ -21,3 +21,4 @@ for test in bitrate adaptive fec displays commands applist session; do
     "$out/$test"
     echo "PASS $test"
 done
+python3 -B "$tests/profile.py"

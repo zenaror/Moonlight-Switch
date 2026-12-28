@@ -1,0 +1,102 @@
+"""Run the Switch-specific profile restart path with the upstream session fixture."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from test_stream_lifecycle import FIXTURE, ROOT, method, stripped_header
+
+stubs = r"""
+namespace headset { void stop() {} }
+void foundationMicRequest(bool) {}
+namespace brls {
+std::function<void()> pending;
+void delay(long ms, const std::function<void()>& callback) {
+    assert(ms >= 500 && ms < 1000 && !pending);
+    pending = callback;
+}
+void expire() { auto f=pending; pending={}; f(); }
+}
+"""
+
+scenarios = r"""
+void MoonlightSession::start(ServerCallback<bool> cb, bool sunshine) {
+    ++starts;
+    m_is_sunshine = sunshine;
+    connection_started();
+    cb(GSResult<bool>::success(true));
+}
+int main() {
+    MoonlightSessionDecoderAndRenderProvider provider;
+    MoonlightSession::set_provider(&provider);
+    {
+        MoonlightSession s("host",1);
+        s.connection_started();
+        s.reconnectProfile(720,60);
+        assert(!s.is_active() && !starts && brls::pending);
+        brls::expire();
+        brls::drain();
+        assert(starts == 1 && s.is_active());
+        s.reconnectProfile(1080,0);
+        s.set_suspended(true);
+        brls::expire();
+        assert(starts == 1 && s.m_restart_pending);
+        s.set_suspended(false);
+        s.restart();
+        brls::drain();
+        assert(starts == 2 && s.is_active());
+        s.reconnectProfile(0,30);
+        s.stop(false);
+        brls::expire();
+        assert(starts == 2 && !s.is_active());
+    }
+    {
+        MoonlightSession old("host",1);
+        old.connection_started();
+        old.reconnectProfile(720,0);
+    }
+    MoonlightSession next("host",1);
+    brls::expire();
+    assert(starts == 2 && !next.is_active());
+    next.connection_started();
+    GameStreamClient::instance().displaySupport = false;
+    next.reconnectProfile(720,0);
+    assert(starts == 3 && !brls::pending);
+    GameStreamClient::instance().displaySupport = true;
+    GameStreamClient::instance().foundationCandidate = false;
+    next.reconnectProfile(1080,0);
+    assert(starts == 4 && !brls::pending);
+    brls::drain();
+}
+"""
+
+def main():
+    source = (ROOT / "app/src/streaming/MoonlightSession.cpp").read_text()
+    header = stripped_header(ROOT / "app/src/streaming/MoonlightSession.hpp")
+    support = FIXTURE.replace("struct GameStreamClient {", """struct GameStreamClient {
+        bool foundationCandidate=true, displaySupport=true;
+        GameStreamClient server_data(const std::string&) const {return *this;}
+    """)
+    harness = support + stubs + "\n#define private public\n" + header + "\n#undef private\n"
+    harness += source[source.index("int m_video_format;"):source.index("MoonlightSession* MoonlightSession::activeSession()")]
+    harness += "\n".join(method(source, signature) for signature in (
+        "void MoonlightSession::set_provider(",
+        "MoonlightSession::MoonlightSession(",
+        "MoonlightSession::~MoonlightSession()",
+        "void MoonlightSession::connection_started()",
+        "void MoonlightSession::stop(",
+        "void MoonlightSession::restart()",
+        "void MoonlightSession::reconnectProfile(",
+        "void MoonlightSession::set_suspended(",
+    ))
+    with tempfile.TemporaryDirectory() as directory:
+        binary = Path(directory) / "test"
+        subprocess.run(["c++", "-std=c++17", "-Wall", "-Werror", "-pthread",
+                        "-DPLATFORM_SWITCH", "-x", "c++", "-", "-o", str(binary)],
+                       input=harness + scenarios, text=True, check=True)
+        subprocess.run([str(binary)], check=True)
+    print("PASS profile")
+
+if __name__ == "__main__":
+    main()
