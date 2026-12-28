@@ -6,10 +6,19 @@
 #include <stdatomic.h>
 
 static atomic_bool active;
+static atomic_bool requestAutomatic;
 static atomic_uint percentage;
 static _Atomic uint64_t pending, window;
 static uint64_t lastBlock, lastTime;
 static uint32_t sequence;
+
+void foundationFecRequest(bool automatic) { requestAutomatic = automatic; }
+
+const char* foundationFecPreference(void) {
+    // Foundation v1 and Moonlight V+ use -2 to respect the host setting
+    // and -1 to request automatic protection independently of that setting.
+    return requestAutomatic ? "-1" : "-2";
+}
 
 void foundationFecConfigure(bool supported) {
     lastBlock = UINT64_MAX;

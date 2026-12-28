@@ -5,6 +5,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+// Set before each handshake. Only include the preference in SDP when active.
+void foundationFecRequest(bool automatic);
+const char* foundationFecPreference(void);
 void foundationFecConfigure(bool supported);
 bool foundationFecActive(void);
 void foundationFecBlock(uint32_t frame, unsigned block, unsigned data, unsigned received, unsigned percentage);

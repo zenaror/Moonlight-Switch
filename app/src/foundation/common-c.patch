@@ -88,7 +88,7 @@
      snprintf(payloadStr, sizeof(payloadStr), "%d", StreamConfig.packetSize);
      err |= addAttributeString(&optionHead, "x-nv-video[0].packetSize", payloadStr);
 +    if (foundationFecActive()) {
-+        err |= addAttributeString(&optionHead, "x-ml-video.fecPercentage", "-1");
++        err |= addAttributeString(&optionHead, "x-ml-video.fecPercentage", foundationFecPreference());
 +        err |= addAttributeString(&optionHead, "x-ml-video.fecSummaryVersion", "1");
 +    }
 

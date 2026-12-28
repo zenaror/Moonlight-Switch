@@ -1,6 +1,7 @@
 #include "MoonlightSession.hpp"
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "switch/Headset.hpp"
+#include "../foundation/FoundationFec.h"
 #include "../foundation/Microphone.h"
 #endif
 #include "AVFrameHolder.hpp"
@@ -369,6 +370,7 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
         m_config.height = profileHeight;
     }
     if (profileFps) m_config.fps = profileFps;
+    foundationFecRequest(m_automatic_fec);
     payloadBytes = payloadStartUs = 0;
     payloadKbps = 0;
 #endif
@@ -567,6 +569,13 @@ void MoonlightSession::restart() {
 }
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void MoonlightSession::reconnectFec(bool automatic) {
+    if (!m_is_active || m_suspended || m_stop_requested || m_is_terminated ||
+        !foundationFecActive() || m_automatic_fec == automatic) return;
+    m_automatic_fec = automatic;
+    restart();
+}
+
 void MoonlightSession::reconnectProfile(int height, int fps) {
     if (!m_is_active || m_suspended || m_stop_requested || m_is_terminated) return;
     if (height && height != 720 && height != 1080) return;

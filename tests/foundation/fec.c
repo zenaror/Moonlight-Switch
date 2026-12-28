@@ -1,8 +1,12 @@
 #include "../../app/src/foundation/FoundationFec.h"
 #include <assert.h>
+#include <string.h>
 int main(void) {
     uint32_t out[3];
+    assert(!strcmp(foundationFecPreference(), "-2"));
+    foundationFecRequest(true);
     foundationFecConfigure(true);
+    assert(!strcmp(foundationFecPreference(), "-1"));
     assert(foundationFecActive());
     assert(!foundationFecSummary(100, out));
     foundationFecBlock(1,0,12,10,20);
@@ -20,7 +24,9 @@ int main(void) {
     assert(out[0]==2 && out[1]==1 && out[2]==0);
     assert(foundationFecWindow()==((uint64_t)1 << 32));
     // No old sequence number, counters or duplicate block key on reconnect.
+    foundationFecRequest(false);
     foundationFecConfigure(true);
+    assert(!strcmp(foundationFecPreference(), "-2"));
     assert(!foundationFecPercentage() && !foundationFecWindow());
     assert(!foundationFecSummary(3101,out));
     foundationFecBlock(3,0,4,3,20);

@@ -12,6 +12,8 @@ stubs = r"""
 constexpr int CONN_STATUS_POOR = 1;
 namespace headset { void stop() {} }
 void foundationMicRequest(bool) {}
+bool offersFec = true;
+bool foundationFecActive() { return offersFec; }
 namespace brls {
 std::function<void()> pending;
 void delay(long ms, const std::function<void()>& callback) {
@@ -92,6 +94,25 @@ int main() {
     assert(starts == 5 && next.is_active() && !next.hasProfileOverride());
     next.reconnectProfile(0,0);
     assert(starts == 5 && !brls::pending);
+    assert(!next.automaticFec());
+    next.reconnectFec(false);
+    offersFec = false;
+    next.reconnectFec(true);
+    assert(!next.automaticFec() && starts == 5);
+    offersFec = true;
+    next.reconnectFec(true);
+    brls::drain();
+    assert(next.automaticFec() && starts == 6 && !next.hasProfileOverride());
+    next.reconnectProfile(720,30);
+    brls::expire();
+    brls::drain();
+    assert(next.automaticFec() && starts == 7 && next.hasProfileOverride());
+    next.reconnectFec(false);
+    brls::drain();
+    assert(!next.automaticFec() && starts == 8 && next.hasProfileOverride());
+    next.stop(false);
+    next.reconnectFec(true);
+    assert(starts == 8);
 }
 """
 
@@ -115,6 +136,7 @@ def main():
         "void MoonlightSession::stop(",
         "void MoonlightSession::restart()",
         "void MoonlightSession::reconnectProfile(",
+        "void MoonlightSession::reconnectFec(",
         "void MoonlightSession::set_suspended(",
     ))
     with tempfile.TemporaryDirectory() as directory:

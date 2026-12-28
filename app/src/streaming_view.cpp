@@ -722,8 +722,9 @@ std::string StreamingView::buildStatsText() {
     }
     if (foundationFecActive()) {
         const auto counts = foundationFecWindow();
-        statistics += fmt::format("\nFEC auto {}% | Missing data before recovery: {}/{}",
-            foundationFecPercentage(), uint32_t(counts), uint32_t(counts >> 32));
+        statistics += fmt::format("\nFEC {} {}% | Missing data before recovery: {}/{}",
+            session->automaticFec() ? "auto" : "host", foundationFecPercentage(),
+            uint32_t(counts), uint32_t(counts >> 32));
     }
     // libnx can reserve most available process memory up front. The newlib
     // allocator's in-use count is more useful when comparing reconnects.

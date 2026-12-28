@@ -21,6 +21,7 @@
 
             <brls:SelectorCell id="runtime_bitrate"/>
             <brls:BooleanCell id="adaptive_bitrate"/>
+            <brls:SelectorCell id="runtime_fec"/>
             <brls:SelectorCell id="runtime_fps"/>
             <brls:SelectorCell id="runtime_resolution"/>
             <brls:DetailCell id="restore_profile"/>

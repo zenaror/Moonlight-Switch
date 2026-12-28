@@ -80,9 +80,9 @@ bool debug = false;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 namespace {
 struct FoundationFeatures {
-    bool bitrate, microphone, touchpad, commands;
+    bool bitrate, fec, microphone, touchpad, commands;
 
-    bool any() const { return bitrate || microphone || touchpad || commands; }
+    bool any() const { return bitrate || fec || microphone || touchpad || commands; }
 };
 
 class FoundationTab final : public brls::Box {
@@ -157,11 +157,22 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
                     headset::select(static_cast<headset::State>(selected));
             });
     } else mic->removeFromSuperView(true);
+    auto* fec = static_cast<brls::SelectorCell*>(getView("runtime_fec"));
+    if (features.fec) {
+        std::vector<std::string> modes{"settings/fec_host"_i18n, "settings/fec_auto"_i18n};
+        fec->init("settings/fec_request"_i18n, modes, streamView->automaticFec() ? 1 : 0, [](int) {},
+            [this, streamView](int selected) {
+                if (selected < 0 || selected > 1) return;
+                const bool automatic = selected == 1;
+                if (streamView->automaticFec() != automatic)
+                    this->dismiss([streamView, automatic] { streamView->reconnectFec(automatic); });
+            });
+    } else fec->removeFromSuperView(true);
     auto* fps = static_cast<brls::SelectorCell*>(getView("runtime_fps"));
     auto* resolution = static_cast<brls::SelectorCell*>(getView("runtime_resolution"));
     auto* restore = static_cast<brls::DetailCell*>(getView("restore_profile"));
     // Restrict controls to Foundation sessions with modern control negotiation.
-    if (features.bitrate && foundationFecActive()) {
+    if (features.bitrate && features.fec) {
         // Keep custom startup modes visible without treating them as presets.
         const int rate = streamView->activeFps(), lines = streamView->activeHeight();
         std::vector<std::string> rates{"30", "60"}, sizes{"720p", "1080p"};
@@ -246,7 +257,7 @@ IngameOverlay::IngameOverlay(StreamingView* streamView)
     const auto data = GameStreamClient::instance().server_data(streamView->getHost());
     if (data.foundationCandidate && data.paired) {
         const FoundationFeatures features{
-            !data.bitrateClient.empty(), foundationMicAvailable(),
+            !data.bitrateClient.empty(), foundationFecActive(), foundationMicAvailable(),
             (LiGetHostFeatureFlags() & FOUNDATION_PAD_FRAMES) != 0,
             !streamView->getApp().commands.empty()};
         if (features.any()) {
