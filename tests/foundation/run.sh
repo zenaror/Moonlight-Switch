@@ -17,7 +17,8 @@ done
     -l:libjansson.so.4 -lexpat -o "$out/applist"
 "${cxx[@]}" -DPLATFORM_SWITCH -Iapp/src/crypto -Iextern/moonlight-common-c/src \
     "$tests/session.cpp" -o "$out/session"
-for test in bitrate adaptive fec displays commands applist session; do
+gcc -std=gnu11 -Wall -Werror -Iextern/moonlight-common-c/src "$tests/touchpad.c" -o "$out/touchpad"
+for test in bitrate adaptive fec displays commands applist session touchpad; do
     "$out/$test"
     echo "PASS $test"
 done
