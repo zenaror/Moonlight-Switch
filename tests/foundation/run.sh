@@ -12,7 +12,10 @@ gcc -std=c11 -Wall -Werror "$tests/fec.c" "$src/FoundationFec.c" -o "$out/fec"
 for name in displays commands; do
     "${cxx[@]}" "$tests/$name.cpp" "$src/${name^}.cpp" -l:libjansson.so.4 -lexpat -o "$out/$name"
 done
-for test in bitrate adaptive fec displays commands; do
+"${cxx[@]}" -DPLATFORM_SWITCH -Iapp/src/crypto -Iextern/moonlight-common-c/src \
+    "$tests/applist.cpp" app/src/libgamestream/xml.cpp "$src/Commands.cpp" \
+    -l:libjansson.so.4 -lexpat -o "$out/applist"
+for test in bitrate adaptive fec displays commands applist; do
     "$out/$test"
     echo "PASS $test"
 done
