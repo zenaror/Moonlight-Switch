@@ -6,6 +6,9 @@
 //
 
 #include "app_list_view.hpp"
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "foundation/Displays.hpp"
+#endif
 #include "helper.hpp"
 #include "main_tabs_view.hpp"
 
@@ -54,6 +57,42 @@ AppListView::AppListView(const Host& host) : host(host) {
     //     }, true);
     // #endif
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    registerAction("app_list/monitor"_i18n, BUTTON_LB, [this](View*) {
+        const auto data = GameStreamClient::instance().server_data(this->host);
+        if (loading || !data.displaySupport || !data.foundationCandidate) return true;
+        foundation::Endpoint endpoint{"https://" + data.address + ":" +
+            std::to_string(data.httpsPort), data.pinnedKey, {}};
+        blockInput(true);
+        ASYNC_RETAIN
+        brls::async([ASYNC_TOKEN, endpoint, selected = data.displayQuery] {
+            auto screens = foundation::listDisplays(endpoint);
+            brls::sync([ASYNC_TOKEN, screens, selected] {
+                ASYNC_RELEASE
+                blockInput(false);
+                if (screens.empty()) {
+                    brls::Application::notify("app_list/no_monitor"_i18n);
+                    return;
+                }
+                std::vector<std::string> labels{"app_list/monitor_default"_i18n};
+                int current = 0;
+                for (const auto& s : screens) {
+                    if (s.query == selected) current = int(labels.size());
+                    labels.push_back(s.label);
+                }
+                auto* dropdown = new Dropdown("app_list/monitor"_i18n, labels,
+                    [target = this->host, screens](int index) {
+                        if (index < 0 || size_t(index) > screens.size()) return;
+                        GameStreamClient::instance().selectDisplay(target,
+                            index ? screens[index - 1].query : std::string{});
+                    }, current);
+                Application::pushActivity(new Activity(dropdown));
+            });
+        });
+        return true;
+    });
+    setActionAvailable(BUTTON_LB, false);
+#endif
     registerAction("app_list/reload_app_list"_i18n, BUTTON_X,
                    [this](View* view) {
                        this->updateAppList();
@@ -132,6 +171,9 @@ void AppListView::updateAppList() {
             ASYNC_RELEASE
 
             if (result.isSuccess()) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                setActionAvailable(BUTTON_LB, result.value().foundationCandidate && result.value().displaySupport);
+#endif
                 int currentGame = result.value().currentGame;
                 Logger::info("HOST_DETAILS: currentGame={}", currentGame);
 

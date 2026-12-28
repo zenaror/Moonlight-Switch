@@ -42,6 +42,9 @@
         "try_connect": "Tentando conectar ao host"
     },
     "app_list": {
+        "monitor": "Monitor",
+        "no_monitor": "Monitores indisponíveis",
+        "monitor_default": "Padrão do servidor",
         "reload_app_list": "Recarregar",
         "run_current": "Executar aplicativo atual",
         "running": "Em execução",

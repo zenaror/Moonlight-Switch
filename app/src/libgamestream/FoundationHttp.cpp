@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-#include "../foundation/Bitrate.hpp"
+#include "../foundation/Displays.hpp"
 #include <curl/curl.h>
 #include <memory>
 #include "CurlHandle.hpp"
@@ -9,7 +9,7 @@ namespace foundation {
 namespace {
 size_t receive(char* bytes, size_t size, size_t count, void* context) {
     auto& body = *static_cast<std::string*>(context);
-    if (!size || count > (4096 - body.size()) / size) return 0;
+    if (!size || count > (32768 - body.size()) / size) return 0;
     body.append(bytes, size * count);
     return size * count;
 }
@@ -36,6 +36,9 @@ std::string get(const Endpoint& endpoint, const std::string& path) {
         return {};
     return body;
 }
+}
+std::vector<Display> listDisplays(const Endpoint& host) {
+    return parseDisplays(get(host, "/displays"));
 }
 bool supportsBitrate(const Endpoint& host) {
     return bitrateResponse(get(host, "/bitrate"));

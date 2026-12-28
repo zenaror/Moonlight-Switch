@@ -46,6 +46,8 @@ typedef struct _SERVER_DATA {
     std::string serverCert;
     std::string pinnedKey;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    bool displaySupport = false;
+    std::string displayQuery;
     bool foundationCandidate = false;
     std::string bitrateClient;
 #endif

@@ -68,6 +68,13 @@ class GameStreamClient : public Singleton<GameStreamClient> {
 
     [[nodiscard]] std::string active_address(const Host& host) const;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    void selectDisplay(const Host& host, const std::string& query) {
+        auto it = m_server_data.find(active_address(host));
+        if (it != m_server_data.end() && it->second.displaySupport)
+            it->second.displayQuery = query;
+    }
+#endif
     GameStreamClient();
 
     void start();

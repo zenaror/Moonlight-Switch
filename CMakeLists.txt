@@ -218,7 +218,7 @@ if (MOONLIGHT_APPLE_MOBILE_USE_MULTI_SDK)
 endif ()
 
 if (PLATFORM_SWITCH AND NOT PLATFORM_SWITCH2)
-    list(APPEND MAIN_SRC app/src/foundation/Bitrate.cpp)
+    list(APPEND MAIN_SRC app/src/foundation/Bitrate.cpp app/src/foundation/Displays.cpp)
 endif ()
 
 if (PLATFORM_SWITCH)

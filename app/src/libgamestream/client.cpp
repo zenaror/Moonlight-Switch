@@ -147,9 +147,12 @@ static int load_serverinfo(PSERVER_DATA server, bool https) {
 
     server->paired = pairedText == "1";
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    server->displaySupport = false;
     server->foundationCandidate = false;
     if (https && server->paired) {
-        std::string version, ai;
+        std::string version, ai, vdd;
+        xml_search(data, "VddCapabilityVersion", &vdd);
+        server->displaySupport = vdd == "1";
         xml_search(data, "SunshineVersion", &version);
         xml_search(data, "AiCapability", &ai);
         server->foundationCandidate = !version.empty() &&
@@ -591,6 +594,9 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     server->bitrateClient.clear();
     if (server->foundationCandidate) {
+        if (server->displaySupport && !server->displayQuery.empty() &&
+            strlen(url) + server->displayQuery.size() < sizeof(url))
+            strcat(url, server->displayQuery.c_str());
         foundation::Endpoint host{"https://" + server->address + ":" +
             std::to_string(server->httpsPort), server->pinnedKey, {}};
         // The server routes /bitrate by name. Never share "unknown" or reuse

@@ -42,6 +42,9 @@
         "try_connect": "Trying to connect to the host"
     },
     "app_list": {
+        "monitor": "Monitor",
+        "no_monitor": "Displays unavailable",
+        "monitor_default": "Host default",
         "reload_app_list": "Reload",
         "run_current": "Run current app",
         "running": "Running",
