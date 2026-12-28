@@ -26,3 +26,4 @@ for test in bitrate adaptive fec displays commands applist session touchpad micr
     echo "PASS $test"
 done
 python3 -B "$tests/profile.py"
+python3 -B "$tests/decoder.py"

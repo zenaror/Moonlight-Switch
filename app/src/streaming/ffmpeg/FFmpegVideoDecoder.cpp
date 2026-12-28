@@ -394,8 +394,13 @@ int FFmpegVideoDecoder::setup(int video_format, int width, int height,
     // A resumed stream starts a new frame sequence even when the decoder
     // object is reused. Never subtract its first ID from the previous stream.
     m_last_frame = 0;
+    m_frames_in = m_frames_out = 0;
     m_video_decode_stats_progress = {};
     m_video_decode_stats_cache = {};
+    {
+        std::lock_guard<std::mutex> lock(m_stats_mutex);
+        m_published_stats = {};
+    }
 #endif
     m_stream_fps = redraw_rate;
 #if defined(PLATFORM_ANDROID)
@@ -838,6 +843,20 @@ int FFmpegVideoDecoder::submit_decode_unit(PDECODE_UNIT decode_unit) {
 
                 m_video_decode_stats_progress.network_dropped_frames = m_video_decode_stats_cache.network_dropped_frames;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                // Losses already include this window. ABR needs the same
+                // interval for received frames, including the first window.
+                auto& sample = m_video_decode_stats_cache;
+                const auto& totals = m_video_decode_stats_progress;
+                sample.total_received_frames = totals.total_received_frames;
+                sample.total_decoded_frames = totals.total_decoded_frames;
+                sample.total_reassembly_time = totals.total_reassembly_time;
+                sample.total_decode_time = totals.total_decode_time;
+                sample.total_decoder_delay_time = totals.total_decoder_delay_time;
+                // Include idle time until the next frame. A single frame
+                // after a quiet desktop must not produce a zero denominator.
+                m_video_decode_stats_progress.measurement_start_timestamp = statsNow;
+#endif
                 uint64_t now = LiGetMillis();
                 m_video_decode_stats_cache.current_host_fps =
                     (float)m_video_decode_stats_cache.total_frames /
@@ -865,7 +884,10 @@ int FFmpegVideoDecoder::submit_decode_unit(PDECODE_UNIT decode_unit) {
                                                                    (float) m_video_decode_stats_cache.total_decoded_frames;
                 m_video_decode_stats_cache.session_decoder_delay = (float) m_video_decode_stats_cache.total_decoder_delay_time /
                                                                    (float) m_video_decode_stats_cache.total_decoded_frames;
-
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                std::lock_guard<std::mutex> lock(m_stats_mutex);
+                m_published_stats = sample;
+#endif
             }
 
         }
@@ -1117,5 +1139,12 @@ int FFmpegVideoDecoder::get_frame(bool native_frame, AVFrame** frame) {
 }
 
 VideoDecodeStats* FFmpegVideoDecoder::video_decode_stats() {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // MoonlightSession copies this on the render thread every 250 ms.
+    std::lock_guard<std::mutex> lock(m_stats_mutex);
+    m_stats_readout = m_published_stats;
+    return &m_stats_readout;
+#else
     return (VideoDecodeStats*)&m_video_decode_stats_cache;
+#endif
 }

@@ -13,6 +13,19 @@ int main(void) {
     assert(out[0]==1 && out[1]==20 && out[2]==2);
     assert(foundationFecPercentage()==15);
     assert(!foundationFecSummary(2100,out));
+    // Minimum parity on small blocks can put the wire field above 100.
+    foundationFecBlock(3,0,1,1,101);
+    assert(foundationFecPercentage()==101);
+    assert(foundationFecSummary(3100,out));
+    assert(out[0]==2 && out[1]==1 && out[2]==0);
+    assert(foundationFecWindow()==((uint64_t)1 << 32));
+    // No old sequence number, counters or duplicate block key on reconnect.
+    foundationFecConfigure(true);
+    assert(!foundationFecPercentage() && !foundationFecWindow());
+    assert(!foundationFecSummary(3101,out));
+    foundationFecBlock(3,0,4,3,20);
+    assert(foundationFecSummary(4101,out));
+    assert(out[0]==1 && out[1]==4 && out[2]==1);
     foundationFecConfigure(false);
     assert(!foundationFecActive() && !foundationFecWindow());
 }

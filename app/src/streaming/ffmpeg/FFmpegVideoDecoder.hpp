@@ -3,6 +3,9 @@
 #if defined(PLATFORM_ANDROID)
 #include <vector>
 #endif
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include <mutex>
+#endif
 
 #include "IFFmpegVideoDecoder.hpp"
 #include "AVFrameHolder.hpp"
@@ -70,6 +73,13 @@ class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
 
     VideoDecodeStats m_video_decode_stats_progress = {};
     VideoDecodeStats m_video_decode_stats_cache = {};
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // Decode owns the two working buffers above. Only complete windows are
+    // shared with the render thread, which owns the returned readout.
+    std::mutex m_stats_mutex;
+    VideoDecodeStats m_published_stats = {};
+    VideoDecodeStats m_stats_readout = {};
+#endif
     uint64_t m_stats_window_start = 0;
     int m_consecutive_decode_errors = 0;
     bool m_reconnect_requested = false;
