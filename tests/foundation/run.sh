@@ -18,7 +18,10 @@ done
 "${cxx[@]}" -DPLATFORM_SWITCH -Iapp/src/crypto -Iextern/moonlight-common-c/src \
     "$tests/session.cpp" -o "$out/session"
 gcc -std=gnu11 -Wall -Werror -Iextern/moonlight-common-c/src "$tests/touchpad.c" -o "$out/touchpad"
-for test in bitrate adaptive fec displays commands applist session touchpad; do
+gcc -std=gnu11 -Wall -Werror -ffunction-sections -fdata-sections \
+    -Iextern/moonlight-common-c/src -Iextern/moonlight-common-c/enet/include \
+    "$tests/microphone.c" "$src/Microphone.c" -Wl,--gc-sections -o "$out/microphone"
+for test in bitrate adaptive fec displays commands applist session touchpad microphone; do
     "$out/$test"
     echo "PASS $test"
 done

@@ -13,12 +13,56 @@ static atomic_bool requested, available;
 static atomic_uint micPort;
 static uint16_t micSequenceNumber;
 
+// Both Foundation attributes must describe payload 96 in the same active
+// audio section. Payload numbers can be reused in other SDP media sections.
+static bool micMedia(const char* line, size_t length) {
+    const char prefix[] = "m=audio ";
+    const char profile[] = " RTP/AVP ";
+    if (length < sizeof(prefix) || memcmp(line, prefix, sizeof(prefix) - 1)) return false;
+    size_t i = sizeof(prefix) - 1;
+    unsigned port = 0;
+    while (i < length && line[i] >= '0' && line[i] <= '9') {
+        port = port * 10 + (unsigned)(line[i++] - '0');
+        if (port > UINT16_MAX) return false;
+    }
+    if (!port || length - i < sizeof(profile) ||
+        memcmp(line + i, profile, sizeof(profile) - 1)) return false;
+    i += sizeof(profile) - 1;
+    while (i < length) {
+        size_t start = i;
+        while (i < length && line[i] != ' ') ++i;
+        if (i - start == 2 && !memcmp(line + start, "96", 2)) return true;
+        ++i;
+    }
+    return false;
+}
+
+static bool micOffered(const char* sdp) {
+    const char codec[] = "a=rtpmap:96 opus/48000/2";
+    const char format[] = "a=fmtp:96 minptime=20;useinbandfec=1";
+    bool audio = false, opus = false, fec = false;
+    while (sdp && *sdp) {
+        size_t length = strcspn(sdp, "\r\n");
+        if (length >= 2 && !memcmp(sdp, "m=", 2)) {
+            audio = micMedia(sdp, length);
+            opus = fec = false;
+        } else if (audio) {
+            if (length == sizeof(codec) - 1 && !memcmp(sdp, codec, length)) opus = true;
+            if (length >= sizeof(format) - 1 && !memcmp(sdp, format, sizeof(format) - 1) &&
+                (length == sizeof(format) - 1 || sdp[sizeof(format) - 1] == ';')) fec = true;
+            if (opus && fec) return true;
+        }
+        sdp += length;
+        sdp += strspn(sdp, "\r\n");
+    }
+    return false;
+}
+
 void foundationMicRequest(bool enable) { requested = enable; }
 bool foundationMicDescribe(const char* payload, bool encrypted) {
     micPort = 0;
     micSequenceNumber = 0;
-    available = encrypted && payload && strstr(payload, "a=rtpmap:96 opus/48000/2") &&
-                strstr(payload, "a=fmtp:96 minptime=20;useinbandfec=1");
+    available = encrypted && micOffered(payload);
     const bool prepare = atomic_exchange(&requested, false);
     if (available || prepare)
         Limelog("Foundation mic: SDP Opus/48k + encryption %s, SETUP %s",
