@@ -35,6 +35,10 @@ The Switch 1 build uses the pinned common-c submodule. CMake patches copies of f
 | Touchpad | Host feature bit `0x20`. Send a frame of up to five contacts with reliable contact transitions. | `Touchpad.inc`, `streaming/InputManager.cpp` |
 | Super Commands | Parse each app's `SuperCmds` list. Send only a confirmed ID from that list via `/supercmd`. | `Commands.cpp`, `ingame_overlay_view.cpp` |
 
+### Why a profile change reconnects
+
+The tested Foundation version rejects HTTP resolution changes in [the settings handler](https://github.com/qiin2333/Sunshine/blob/d1bf61510a20169f012deb1d8035ab9fe952696e/src/nvhttp/dynamic_params.cpp#L177-L194). Its [control handler](https://github.com/qiin2333/Sunshine/blob/d1bf61510a20169f012deb1d8035ab9fe952696e/src/stream.cpp#L2344-L2374) can adjust pacing for an FPS request. The [AVCodec](https://github.com/qiin2333/Sunshine/blob/d1bf61510a20169f012deb1d8035ab9fe952696e/src/video.cpp#L829-L834) and [NVENC](https://github.com/qiin2333/Sunshine/blob/d1bf61510a20169f012deb1d8035ab9fe952696e/src/video.cpp#L1013-L1018) handlers log that changing the frame rate requires reconfiguration. The Switch trial with an FPS-only request did not show the requested rate. A subsequent live resolution increase caused a system panic. The cause remains unknown. The client now stops the local stream, negotiates a new mode on resume and leaves the game running. Check the video readout and Windows active signal separately.
+
 ## Build and verify
 
 Use Linux x86-64 with Git, CMake, Make, patch, Python 3, curl, GNU tar, zip and unzip. Run from the root of a clean checkout of `dev/foundation-switch`. The SDK script prints the export command after verifying the pinned layer. Run that command in the current shell. The build uses committed sources in a temporary directory and prints the NRO and ELF hashes.
