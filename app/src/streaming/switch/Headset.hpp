@@ -10,4 +10,5 @@ void select(State state);
 void stop();
 bool failed();
 unsigned sentPackets();
+unsigned inputPeak();
 }

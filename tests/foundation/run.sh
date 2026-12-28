@@ -30,10 +30,13 @@ done
 "${cxx[@]}" -DPLATFORM_SWITCH -Iapp/src/crypto -Iextern/moonlight-common-c/src \
     "$tests/session.cpp" -o "$out/session"
 "${cc[@]}" -std=gnu11 -Iextern/moonlight-common-c/src "$tests/touchpad.c" -o "$out/touchpad"
+mkdir -p "$out/stubs/borealis/core" "$out/stubs/opus"
+touch "$out/stubs"/{switch.h,borealis/core/logger.hpp,opus/opus.h}
+"${cxx[@]}" -pthread -DPLATFORM_SWITCH -I"$out/stubs" "$tests/headset.cpp" -o "$out/headset"
 "${cc[@]}" -std=gnu11 -ffunction-sections -fdata-sections \
     -Iextern/moonlight-common-c/src -Iextern/moonlight-common-c/enet/include \
     "$tests/microphone.c" "$src/Microphone.c" -Wl,--gc-sections -o "$out/microphone"
-for test in bitrate adaptive abr network fec displays commands applist session touchpad microphone; do
+for test in bitrate adaptive abr network fec displays commands applist session touchpad microphone headset; do
     "$out/$test"
     echo "PASS $test"
 done

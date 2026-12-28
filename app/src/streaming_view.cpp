@@ -791,9 +791,9 @@ std::string StreamingView::buildStatsText() {
     }
     if (foundationMicReady()) {
         const auto state = headset::state();
-        statistics += fmt::format("\nTRRS {} | Opus UDP | {} packets sent | Output selected by host",
+        statistics += fmt::format("\nTRRS {} | Input peak {:.1f}% | Opus UDP | {} sent | Host selects output",
             state == headset::Live ? "ON" : state == headset::Muted ? "MUTE" : "OFF",
-            headset::sentPackets());
+            headset::inputPeak() * 100. / 32768., headset::sentPackets());
     }
     if (foundationFecActive()) {
         const auto counts = foundationFecWindow();

@@ -10,6 +10,8 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 `launch.py` passes synthetic server information and launch responses to the client's GameStream functions. The HTTP adapter, bitrate probe and random bytes are stubs. It checks the absence of extra query parameters without negotiated support, separate display and bitrate support, fresh session names, and the lifetime of the optional RTSP URL across repeated reconnects. No server is contacted.
 
+`headset.cpp` runs the actual capture thread with synthetic sample markers and stubs for audio input, Opus and transport. It checks pending buffers across mute, mute during an encode, capture format, setup failures, shutdown and retry. No audio device is opened.
+
 Run the same fixtures with AddressSanitizer and UndefinedBehaviorSanitizer on Linux. For a separate ThreadSanitizer pass on the statistics producer and reader, use Clang with its compiler runtime installed.
 
 ```bash
