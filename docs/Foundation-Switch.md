@@ -42,3 +42,9 @@ Preserve [a licença do cliente](../LICENSE) e os avisos originais. Referências
 ## Confirmar o microfone no Windows
 
 Abra `mmsys.cpl` no computador do Foundation e selecione **Gravação**. Observe o medidor de **Sunshine Virtual Microphone** quando o destino automático usar o dispositivo virtual do servidor, ou de **CABLE Output** se o backend ativo for VB-CABLE. O dispositivo padrão do Windows pode ser diferente da entrada ativa da sessão. A opção USB/IP exibida no painel do Foundation descreve o dispositivo virtual criado no PC. O console usa somente o conector TRRS. Não é necessário mudar o dispositivo padrão para medir o nível.
+
+### Log de conexão da B12
+
+Em Opções, ative **Mostrar logs** para ver os eventos do cliente. Se a negociação já passou, consulte também **Estatísticas da transmissão → Detalhadas**. Com o canal preparado, a linha TRRS mostra OFF, MUTE ou ON e o número de datagramas locais enviados desde o início da captura. O contador zera ao desligar. O log inclui o anúncio SDP, a porta UDP aceita no SETUP, a abertura de BuiltInHeadset, o primeiro envio criptografado e o total ao encerrar. O envio não confirma que o jogo recebeu a voz. A versão para Switch 1 não cria um arquivo startup.log dedicado a esses eventos.
+
+O campo Active backend no painel administrativo do Foundation identifica a rota do Windows. No modo Automatic o servidor tenta o dispositivo virtual próprio antes do cabo e preserva as entradas padrão do sistema. Se o jogo usar o padrão CABLE Output e o servidor indicar USB/IP microphone, selecione Sunshine Virtual Microphone no jogo ou configure o destino VB-CABLE no servidor, quando desejado. Cada escolha deve ser conferida no medidor do dispositivo correspondente. A API administrativa de estado não integra a sessão GameStream pareada.
