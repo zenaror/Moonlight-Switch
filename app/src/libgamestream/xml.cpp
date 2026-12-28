@@ -57,12 +57,19 @@ static void XMLCALL _xml_start_applist_element(void* userData, const char* name,
             return;
         }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        app->commands = nullptr;
+#endif
         app->id = 0;
         app->name = NULL;
         app->next = (PAPP_LIST)search->data;
         search->data = app;
-    } else if (strcmp("ID", name) == 0 || strcmp("AppTitle", name) == 0) {
-        search->memory = (char*)malloc(1);
+    } else if (strcmp("ID", name) == 0 || strcmp("AppTitle", name) == 0
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+               || strcmp("SuperCmds", name) == 0
+#endif
+    ) {
+        search->memory = (char*)calloc(1, 1);
         search->size = 0;
         search->start = 1;
     }
@@ -80,6 +87,11 @@ static void XMLCALL _xml_end_applist_element(void* userData, const char* name) {
             free(search->memory);
         } else if (strcmp("AppTitle", name) == 0) {
             list->name = search->memory;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        } else if (strcmp("SuperCmds", name) == 0) {
+            free(list->commands);
+            list->commands = search->memory;
+#endif
         }
         search->start = 0;
     }
@@ -156,7 +168,7 @@ int xml_search(const Data& data, const std::string node, std::string* result) {
 
 int xml_applist(const Data& data, PAPP_LIST* app_list) {
     struct xml_query query;
-    query.memory = (char*)calloc(1, 1);
+    query.memory = nullptr;
     query.size = 0;
     query.start = 0;
     query.data = NULL;

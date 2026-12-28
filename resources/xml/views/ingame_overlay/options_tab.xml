@@ -25,6 +25,7 @@
             <brls:SelectorCell id="runtime_resolution"/>
             <brls:SelectorCell id="runtime_mic"/>
             <brls:BooleanCell id="precision_pad"/>
+            <brls:DetailCell id="super_commands"/>
 
             <brls:Header
                 title="@i18n/streaming/input"/>

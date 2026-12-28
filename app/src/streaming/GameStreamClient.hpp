@@ -50,9 +50,15 @@ using ServerCallback = const std::function<void(GSResult<T>)>;
 
 //struct Host;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "../foundation/Commands.hpp"
+#endif
 struct AppInfo {
     std::string name;
     int app_id;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    std::vector<foundation::Command> commands;
+#endif
 };
 
 using AppInfoList = std::vector<AppInfo>;

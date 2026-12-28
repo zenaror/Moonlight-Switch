@@ -714,13 +714,22 @@ void GameStreamClient::applist(const std::string& address,
             AppInfoList app_list;
 
             while (list) {
-                std::string name = std::string(list->name);
+                std::string name = list->name ? list->name : "";
                 int id = list->id;
                 AppInfo info;
                 info.name = name;
                 info.app_id = id;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                if (list->commands) {
+                    info.commands = foundation::parseCommands(list->commands);
+                    free(list->commands);
+                }
+#endif
                 app_list.push_back(info);
+                auto* previous = list;
                 list = list->next;
+                free(previous->name);
+                free(previous);
             }
 
             std::sort(app_list.begin(), app_list.end(),

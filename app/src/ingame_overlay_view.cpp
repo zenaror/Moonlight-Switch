@@ -128,6 +128,38 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     auto* adaptive = static_cast<brls::BooleanCell*>(getView("adaptive_bitrate"));
     auto* bitrate = static_cast<brls::SelectorCell*>(getView("runtime_bitrate"));
     const auto data = GameStreamClient::instance().server_data(streamView->getHost());
+    auto* commands = static_cast<brls::DetailCell*>(getView("super_commands"));
+    const auto list = streamView->getApp().commands;
+    if (data.foundationCandidate && data.paired && !list.empty()) {
+        commands->setText("Super Commands");
+        foundation::Endpoint endpoint{"https://" + data.address + ":" +
+            std::to_string(data.httpsPort), data.pinnedKey, {}};
+        commands->registerClickAction([endpoint, list](View*) {
+            auto* session = MoonlightSession::activeSession();
+            if (!session || !session->is_active()) return true;
+            std::vector<std::string> labels;
+            for (const auto& item : list) labels.push_back(item.label);
+            auto* dropdown = new Dropdown("Super Commands", labels,
+                [endpoint, list, generation = session->generation()](int index) {
+                    if (index < 0 || size_t(index) >= list.size()) return;
+                    auto* dialog = new Dialog("settings/cmd_confirm"_i18n + list[index].label + " [" + list[index].id + "]?");
+                    dialog->addButton("common/cancel"_i18n, [] {});
+                    dialog->addButton("settings/cmd_run"_i18n, [endpoint, list, index, generation] {
+                        auto* active = MoonlightSession::activeSession();
+                        if (!active || !active->is_active() || generation != active->generation()) return;
+                        brls::async([endpoint, list, index] {
+                            const bool ack = foundation::submitCommand(endpoint, list, index);
+                            brls::sync([ack] {
+                                brls::Application::notify(ack ? "settings/cmd_sent"_i18n : "settings/cmd_unknown"_i18n);
+                            });
+                        });
+                    });
+                    dialog->open();
+                }, 0);
+            Application::pushActivity(new Activity(dropdown));
+            return true;
+        });
+    } else commands->removeFromSuperView(true);
     auto* pad = static_cast<brls::BooleanCell*>(getView("precision_pad"));
     if (data.foundationCandidate && (LiGetHostFeatureFlags() & FOUNDATION_PAD_FRAMES)) {
         pad->init("Windows Precision Touchpad", MoonlightInputManager::instance().precision, [](bool enabled) {
@@ -210,6 +242,7 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     getView("runtime_resolution")->removeFromSuperView(true);
     getView("runtime_mic")->removeFromSuperView(true);
     getView("precision_pad")->removeFromSuperView(true);
+    getView("super_commands")->removeFromSuperView(true);
 #endif
 
     guideKeyButtons->setText("settings/guide_key_buttons"_i18n);

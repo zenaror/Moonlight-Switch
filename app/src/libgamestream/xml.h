@@ -21,6 +21,9 @@
 #pragma once
 
 typedef struct _APP_LIST {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    char* commands;
+#endif
     char* name;
     int id;
     struct _APP_LIST* next;

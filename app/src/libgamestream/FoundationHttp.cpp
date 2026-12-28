@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "../foundation/Displays.hpp"
+#include "../foundation/Commands.hpp"
 #include <curl/curl.h>
 #include <memory>
 #include "CurlHandle.hpp"
@@ -40,6 +41,12 @@ std::string get(const Endpoint& endpoint, const std::string& path) {
 std::vector<Display> listDisplays(const Endpoint& host) {
     return parseDisplays(get(host, "/displays"));
 }
+bool submitCommand(const Endpoint& host, const std::vector<Command>& list, size_t index) {
+    const auto response = get(host, commandPath(list, index));
+    return response.find("status_code=\"200\"") != std::string::npos &&
+           response.find("<supercmd>1</supercmd>") != std::string::npos;
+}
+
 bool supportsBitrate(const Endpoint& host) {
     return bitrateResponse(get(host, "/bitrate"));
 }
