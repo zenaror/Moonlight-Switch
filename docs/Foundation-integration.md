@@ -11,6 +11,8 @@ This branch is in hardware testing. It builds on XITRIX/Moonlight-Switch `5a5371
 
 Changing the bitrate keeps the stream open. Enable ABR to use the current target as a ceiling. A manual selection turns ABR off. Video payload can be much lower than the ceiling in a simple scene. The FEC value describes the latest video block. Small blocks can require more parity packets than data packets. Check the separate missing packet counter for losses before recovery.
 
+**FEC** defaults to **Host**, which follows the PC's fixed or automatic policy. **Adaptive** asks Foundation to adjust protection based on the client's loss reports. Parity can reach zero on a clean link, leaving some frames exposed to sudden loss before protection ramps up. Changing FEC reconnects and keeps the app open. The preference survives profile changes until you leave the session. The HUD labels show the requested policy and the actual percentage in the last block. ABR is independent.
+
 **FPS and resolution changes reconnect.** Audio and video pause while the game stays open on the host. A manual resolution overrides Native. Use **Restore profile** to return to your configured resolution and FPS, including automatic dock switching if you started in Native mode. This option is available for startup profiles up to 1080p60 or Native up to 1× and 60 FPS. Disconnecting also clears the overrides. The experimental live resize path was removed after a system panic. Never use build B4 or any `TEST-ONLY` NRO for normal play.
 
 ## Input and host actions
@@ -28,12 +30,14 @@ The Switch 1 build uses the pinned common-c submodule. CMake patches copies of f
 | Host detection | Paired HTTPS server information with Foundation version or capability markers. Individual checks below decide which controls appear. | `libgamestream/client.cpp`, `FoundationHttp.cpp` |
 | Bitrate | Probe the empty `/bitrate` request for the expected missing-parameter response. Assign a fresh client name on launch or resume. Check the echoed name and kbps in the acknowledgement. | `Bitrate.cpp`, `ControlReply.hpp` |
 | ABR | Use the live bitrate path. Sample received and lost frames, decode load, connection quality and packets missing before FEC recovery. Hold increases while the loss window is elevated. | `AdaptiveBitrate.hpp`, `streaming_view.cpp` |
-| Adaptive FEC | Require SDP `x-ss-video[0].fecControlVersion` 1. Request automatic parity and report version 1. Send block totals in control message `0x5510` at most once a second. | `FoundationFec.c`, `common-c.patch` |
+| Adaptive FEC | Require SDP `x-ss-video[0].fecControlVersion` 1. Request host policy (`-2`) or adaptive parity (`-1`) with summary version 1. Send block totals in control message `0x5510` at most once a second. | `FoundationFec.c`, `common-c.patch` |
 | FPS and resolution | Offer profile choices when bitrate and FEC are available. Resume with the requested mode. Wait for host cleanup on supported display changes. | `streaming/MoonlightSession.cpp` |
 | Displays | Require `VddCapabilityVersion` 1. Read `/displays` and offer a virtual display when ready. Apply the selection on launch or resume. | `Displays.cpp`, `app_list_view.cpp` |
 | Microphone | Check the advertised Opus payload and encryption support. Opt in to RTSP `streamid=mic/0/0` and send encrypted UDP only after a valid SETUP and user activation. | `Microphone.c`, `streaming/switch/Headset.cpp` |
 | Touchpad | Host feature bit `0x20`. Send a frame of up to five contacts with reliable contact transitions. | `Touchpad.inc`, `streaming/InputManager.cpp` |
 | Super Commands | Parse each app's `SuperCmds` list. Send only a confirmed ID from that list via `/supercmd`. | `Commands.cpp`, `ingame_overlay_view.cpp` |
+
+The FEC menu follows the [Moonlight V+ default](https://github.com/qiin2333/moonlight-qt/blob/d3138f643a2bedc4a116e53fd1ca30e132ae1a36/app/settings/streamingpreferences.cpp#L309) and [Foundation v1 preference values](https://github.com/qiin2333/Sunshine/blob/d1bf61510a20169f012deb1d8035ab9fe952696e/src/streaming/fec.h#L14-L16). The server [resolves the policy at session setup](https://github.com/qiin2333/Sunshine/blob/d1bf61510a20169f012deb1d8035ab9fe952696e/src/rtsp.cpp#L2185-L2204).
 
 ### Why a profile change reconnects
 
