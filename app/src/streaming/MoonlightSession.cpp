@@ -1,4 +1,8 @@
 #include "MoonlightSession.hpp"
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "switch/Headset.hpp"
+#include "../foundation/Microphone.h"
+#endif
 #include "AVFrameHolder.hpp"
 #include "GameStreamClient.hpp"
 #include "InputManager.hpp"
@@ -55,6 +59,9 @@ MoonlightSession::MoonlightSession(const std::string& address, int app_id) {
 }
 
 MoonlightSession::~MoonlightSession() {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    headset::stop();
+#endif
     if (m_video_decoder) {
         delete m_video_decoder;
     }
@@ -471,6 +478,9 @@ void MoonlightSession::stop(int terminate_app) {
 
     m_is_active = false;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    headset::stop();
+#endif
     if (terminate_app) {
         GameStreamClient::instance().quit(m_address, [](auto _) {});
     }
@@ -494,13 +504,21 @@ void MoonlightSession::restart() {
     }
 
     m_restart_pending = false;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    headset::stop();
+#endif
     m_is_active = false;
     if (m_video_renderer)
         m_video_renderer->invalidateHardwareResources();
     m_invalidate_renderer_pending = false;
     LiStopConnection();
     m_generation = ++m_session_generation;
-
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (prepareMic) {
+        prepareMic = false;
+        foundationMicRequest(true);
+    }
+#endif
     start([generation = m_generation](const GSResult<bool>& result) {
         brls::sync([generation, result] {
             if (!m_active_session || m_active_session->m_generation != generation)
@@ -560,6 +578,9 @@ void MoonlightSession::set_suspended(bool suspended) {
         return;
 
     m_suspended = suspended;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (suspended) headset::stop();
+#endif
     brls::Logger::info("MoonlightSession: rendering {}",
                        suspended ? "suspended" : "resumed");
 
@@ -575,6 +596,9 @@ void MoonlightSession::draw(NVGcontext* vg, int width, int height) {
     if (m_suspended)
         return;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (headset::failed()) brls::Application::notify("settings/mic_failed"_i18n);
+#endif
     if (m_restart_pending)
         restart();
 

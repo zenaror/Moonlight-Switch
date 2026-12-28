@@ -42,6 +42,7 @@ class StreamingView : public brls::Box {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     void enableAdaptive(bool enabled);
     bool adaptiveEnabled() const { return adaptiveCeiling != 0; }
+    void prepareHeadset() { if (session->is_active()) session->prepareHeadset(); }
     void reconnectProfile(int height, int fps) {
         if (!bitratePending) session->reconnectProfile(height, fps);
     }

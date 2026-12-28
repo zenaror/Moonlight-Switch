@@ -19,12 +19,19 @@
              if (IS_SUNSHINE()) {
 --- a/RtspConnection.c
 +++ b/RtspConnection.c
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
  #include "Limelight-internal.h"
 +#include "FoundationFec.h"
++#include "Microphone.h"
  #include "Rtsp.h"
 
-@@ -1148,4 +1149,9 @@
+@@ -1046,4 +1048,5 @@
+     }
+
++    bool setupMic = false;
+     {
+         RTSP_MESSAGE response;
+@@ -1148,4 +1151,9 @@
          }
 
 +        uint32_t fecVersion = 0;
@@ -34,14 +41,50 @@
 +
          // Look for the Sunshine encryption flags in the SDP attributes
          if (!parseSdpAttributeToUInt(response.payload, "x-ss-general.encryptionSupported", &EncryptionFeaturesSupported)) {
+@@ -1156,4 +1164,7 @@
+         }
+         EncryptionFeaturesEnabled = 0;
++
++        setupMic = foundationMicDescribe(response.payload,
++            IS_SUNSHINE() && (EncryptionFeaturesSupported & FOUNDATION_MIC_ENCRYPTION));
+
+         // Parse the Opus surround parameters out of the RTSP DESCRIBE response.
+@@ -1288,4 +1299,18 @@
+     }
+
++    if (setupMic) {
++        RTSP_MESSAGE micResponse;
++        int error = -1;
++        if (!setupStream(&micResponse, "streamid=mic/0/0", &error)) {
++            ret = error;
++            goto Exit;
++        }
++        uint16_t port = 0;
++        if (micResponse.message.response.statusCode == 200 &&
++            parseServerPortFromTransport(&micResponse, &port))
++            foundationMicSetPort(port);
++        freeMessage(&micResponse);
++    }
++
+     if (AppVersionQuad[0] >= 5) {
+         RTSP_MESSAGE response;
 --- a/SdpGenerator.c
 +++ b/SdpGenerator.c
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
  #include "Limelight-internal.h"
 +#include "FoundationFec.h"
++#include "Microphone.h"
  #include <inttypes.h>
 
-@@ -336,4 +337,8 @@
+@@ -301,4 +303,7 @@
+         }
+
++        if (foundationMicReady() && (EncryptionFeaturesSupported & FOUNDATION_MIC_ENCRYPTION))
++            EncryptionFeaturesEnabled |= FOUNDATION_MIC_ENCRYPTION;
++
+         snprintf(payloadStr, sizeof(payloadStr), "%" PRIu32, EncryptionFeaturesEnabled);
+         err |= addAttributeString(&optionHead, "x-ss-general.encryptionEnabled", payloadStr);
+@@ -336,4 +341,8 @@
      snprintf(payloadStr, sizeof(payloadStr), "%d", StreamConfig.packetSize);
      err |= addAttributeString(&optionHead, "x-nv-video[0].packetSize", payloadStr);
 +    if (foundationFecActive()) {

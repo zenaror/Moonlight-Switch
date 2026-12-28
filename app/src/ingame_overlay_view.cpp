@@ -19,6 +19,8 @@
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "foundation/FoundationFec.h"
+#include "foundation/Microphone.h"
+#include "streaming/switch/Headset.hpp"
 #endif
 #include <algorithm>
 #include <cmath>
@@ -124,6 +126,21 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     auto* adaptive = static_cast<brls::BooleanCell*>(getView("adaptive_bitrate"));
     auto* bitrate = static_cast<brls::SelectorCell*>(getView("runtime_bitrate"));
     const auto data = GameStreamClient::instance().server_data(streamView->getHost());
+    auto* mic = static_cast<brls::SelectorCell*>(getView("runtime_mic"));
+    if (data.foundationCandidate && foundationMicAvailable()) {
+        const bool ready = foundationMicReady();
+        std::vector<std::string> modes{"settings/mic_off"_i18n};
+        if (ready) {
+            modes.push_back("settings/mic_muted"_i18n);
+            modes.push_back("settings/mic_live"_i18n);
+        } else modes.push_back("settings/mic_prepare"_i18n);
+        mic->init("settings/mic"_i18n, modes, ready ? int(headset::state()) : 0,
+            [streamView, ready](int selected) {
+                if (!ready && selected == 1) streamView->prepareHeadset();
+                else if (ready && selected >= 0 && selected <= 2)
+                    headset::select(static_cast<headset::State>(selected));
+            });
+    } else mic->removeFromSuperView(true);
     auto* fps = static_cast<brls::SelectorCell*>(getView("runtime_fps"));
     auto* resolution = static_cast<brls::SelectorCell*>(getView("runtime_resolution"));
     // Restrict controls to Foundation sessions with modern control negotiation.
@@ -181,6 +198,7 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     getView("adaptive_bitrate")->removeFromSuperView(true);
     getView("runtime_fps")->removeFromSuperView(true);
     getView("runtime_resolution")->removeFromSuperView(true);
+    getView("runtime_mic")->removeFromSuperView(true);
 #endif
 
     guideKeyButtons->setText("settings/guide_key_buttons"_i18n);

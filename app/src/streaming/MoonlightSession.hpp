@@ -53,6 +53,7 @@ class MoonlightSession {
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     uint64_t generation() const { return m_generation; }
+    void prepareHeadset() { prepareMic = true; restart(); }
     void reconnectProfile(int height, int fps);
     std::atomic<unsigned> payloadKbps{0};
     uint64_t payloadStartUs = 0;
@@ -107,6 +108,7 @@ class MoonlightSession {
     std::atomic<bool> m_is_terminated{false};
     std::atomic<bool> m_stop_requested{false};
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    bool prepareMic = false;
     int profileHeight = 0;
     int profileFps = 0;
 #endif
