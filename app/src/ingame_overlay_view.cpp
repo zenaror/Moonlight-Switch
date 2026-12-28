@@ -177,8 +177,11 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
             modes.push_back("settings/mic_live"_i18n);
         } else modes.push_back("settings/mic_prepare"_i18n);
         mic->init("settings/mic"_i18n, modes, ready ? int(headset::state()) : 0,
-            [streamView, ready](int selected) {
-                if (!ready && selected == 1) streamView->prepareHeadset();
+            [this, streamView, ready](int selected) {
+                auto* active = MoonlightSession::activeSession();
+                if (!active || !active->is_active()) return;
+                if (!ready && selected == 1)
+                    this->dismiss([streamView] { streamView->prepareHeadset(); });
                 else if (ready && selected >= 0 && selected <= 2)
                     headset::select(static_cast<headset::State>(selected));
             });
@@ -188,14 +191,16 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     // Restrict controls to Foundation sessions with modern control negotiation.
     if (!data.bitrateClient.empty() && foundationFecActive()) {
         fps->init("settings/fps_request"_i18n, {"30", "60"}, streamView->activeFps() == 30 ? 0 : 1,
-            [streamView](int selected) {
+            [this, streamView](int selected) {
                 const int value = selected == 0 ? 30 : 60;
-                if (streamView->activeFps() != value) streamView->reconnectProfile(0, value);
+                if (streamView->activeFps() != value)
+                    this->dismiss([streamView, value] { streamView->reconnectProfile(0, value); });
             });
         resolution->init("settings/res_request"_i18n, {"720p", "1080p"},
-            streamView->activeHeight() == 720 ? 0 : 1, [streamView](int selected) {
+            streamView->activeHeight() == 720 ? 0 : 1, [this, streamView](int selected) {
                 const int height = selected == 0 ? 720 : 1080;
-                if (streamView->activeHeight() != height) streamView->reconnectProfile(height, 0);
+                if (streamView->activeHeight() != height)
+                    this->dismiss([streamView, height] { streamView->reconnectProfile(height, 0); });
             });
     } else {
         fps->removeFromSuperView(true);

@@ -66,15 +66,8 @@ void stop() {
 }
 void select(State next) {
     if (next == Off) { stop(); return; }
-    if (mode == Off) {
-        stop();
-        mode = Muted;
-        if (!foundationMicReady()) {
-            foundationMicRequest(true);
-            return;
-        }
-    }
-    if (!foundationMicReady()) return;
+    if (!foundationMicReady()) { stop(); return; }
+    if (mode == Off) stop();
     mode = next;
     if (next == Live && !worker.joinable()) {
         worker = std::thread([] {

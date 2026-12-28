@@ -19,6 +19,9 @@
 #include "click_gesture_recognizer.hpp"
 #include "helper.hpp"
 #include "ingame_overlay_view.hpp"
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "streaming/switch/Headset.hpp"
+#endif
 #include "streaming_input_overlay.hpp"
 #include "two_finger_scroll_recognizer.hpp"
 #include <Limelight.h>
@@ -394,6 +397,19 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
         bitrateTarget = 0;
         adaptiveCeiling = 0;
         bitratePending = false;
+    }
+    if (headset::state() == headset::Live) {
+        nvgSave(vg);
+        nvgFontSize(vg, 20);
+        nvgFontFaceId(vg, Application::getFont(FONT_REGULAR));
+        nvgTextAlign(vg, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
+        nvgBeginPath(vg);
+        nvgRoundedRect(vg, width - 84, 12, 70, 30, 6);
+        nvgFillColor(vg, nvgRGBA(175, 0, 22, 230));
+        nvgFill(vg);
+        nvgFillColor(vg, nvgRGBA(255, 255, 255, 255));
+        nvgText(vg, width - 29, 27, "MIC", nullptr);
+        nvgRestore(vg);
     }
     if (adaptiveEnabled() && blocked && session->is_active() && !bitratePending) sampleAdaptive();
 #endif

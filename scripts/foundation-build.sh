@@ -21,5 +21,8 @@ git checkout --detach "$rev"
 git submodule update --init --recursive --depth 1 --jobs 4 extern/{borealis,CImg,moonlight-common-c,mdns}
 git submodule status --recursive
 cmake -B build/switch -DCMAKE_BUILD_TYPE=Release -DPLATFORM_SWITCH=ON -DUSE_DEKO3D=ON
+# uam may produce a different byte in fill_vsh.dksh. Package the pinned assets
+# in this new, disposable checkout only. No files in the working tree are changed.
+git restore --source=HEAD --worktree -- resources/shaders
 cmake --build build/switch --target Moonlight.nro -j "${JOBS:-6}"
 sha256sum build/switch/Moonlight.{nro,elf}

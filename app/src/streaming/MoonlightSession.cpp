@@ -133,6 +133,9 @@ void MoonlightSession::connection_terminated(int error_code) {
 }
 
 void MoonlightSession::handle_connection_terminated(int error_code) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    headset::stop();
+#endif
     if (m_stop_requested) {
         brls::Logger::info("MoonlightSession: Termination acknowledged after stop request");
         m_is_active = false;
