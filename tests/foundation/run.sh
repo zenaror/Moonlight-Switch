@@ -14,6 +14,7 @@ cxx=("${CXX:-g++}" -std=c++17 "${flags[@]}")
 cc=("${CC:-gcc}" "${flags[@]}")
 "${cxx[@]}" "$tests/bitrate.cpp" "$src/Bitrate.cpp" -lexpat -o "$out/bitrate"
 "${cxx[@]}" "$tests/adaptive.cpp" -o "$out/adaptive"
+"${cxx[@]}" "$tests/abr.cpp" "$src/Abr.cpp" -l:libjansson.so.4 -o "$out/abr"
 "${cxx[@]}" "$tests/network.cpp" "$src/NetworkProbe.cpp" -l:libjansson.so.4 -o "$out/network"
 "${cc[@]}" -std=c11 "$tests/fec.c" "$src/FoundationFec.c" -o "$out/fec"
 for name in displays commands; do
@@ -28,7 +29,7 @@ done
 "${cc[@]}" -std=gnu11 -ffunction-sections -fdata-sections \
     -Iextern/moonlight-common-c/src -Iextern/moonlight-common-c/enet/include \
     "$tests/microphone.c" "$src/Microphone.c" -Wl,--gc-sections -o "$out/microphone"
-for test in bitrate adaptive network fec displays commands applist session touchpad microphone; do
+for test in bitrate adaptive abr network fec displays commands applist session touchpad microphone; do
     "$out/$test"
     echo "PASS $test"
 done

@@ -219,7 +219,8 @@ endif ()
 
 if (PLATFORM_SWITCH AND NOT PLATFORM_SWITCH2)
     list(APPEND MAIN_SRC app/src/foundation/Bitrate.cpp app/src/foundation/Displays.cpp
-         app/src/foundation/Commands.cpp app/src/foundation/NetworkProbe.cpp)
+         app/src/foundation/Commands.cpp app/src/foundation/NetworkProbe.cpp
+         app/src/foundation/Abr.cpp)
 endif ()
 
 if (PLATFORM_SWITCH)

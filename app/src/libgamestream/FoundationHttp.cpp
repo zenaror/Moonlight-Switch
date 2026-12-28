@@ -3,6 +3,7 @@
 #include "../foundation/Displays.hpp"
 #include "../foundation/Commands.hpp"
 #include "../foundation/NetworkProbe.hpp"
+#include "../foundation/Abr.hpp"
 #include "CryptoManager.hpp"
 #include <chrono>
 #include <curl/curl.h>
@@ -33,9 +34,11 @@ Handle pairedHandle(const Endpoint& endpoint) {
     return handle;
 }
 
-std::string get(CURL* curl, const std::string& url) {
+std::string request(CURL* curl, const std::string& url, const std::string* json = nullptr) {
     std::string body;
     if (!curl || curl_easy_setopt(curl, CURLOPT_URL, url.c_str()) != CURLE_OK ||
+        (json ? curl_easy_setopt(curl, CURLOPT_COPYPOSTFIELDS, json->c_str())
+              : curl_easy_setopt(curl, CURLOPT_HTTPGET, 1L)) != CURLE_OK ||
         curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 1500L) != CURLE_OK ||
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, receive) != CURLE_OK ||
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body) != CURLE_OK ||
@@ -48,7 +51,7 @@ std::string get(CURL* curl, const std::string& url) {
 
 std::string get(const Endpoint& endpoint, const std::string& path) {
     if (path.empty()) return {};
-    return get(pairedHandle(endpoint).get(), endpoint.baseUrl + path);
+    return request(pairedHandle(endpoint).get(), endpoint.baseUrl + path);
 }
 
 using Clock = std::chrono::steady_clock;
@@ -73,6 +76,40 @@ size_t probeBody(char*, size_t size, size_t count, void* context) {
 int checkCancel(void* context, curl_off_t, curl_off_t, curl_off_t, curl_off_t) {
     return static_cast<const std::atomic_bool*>(context)->load() ? 1 : 0;
 }
+
+// One reusable connection per session, even when reporting every second.
+class AbrHttp final : public AbrChannel {
+    Endpoint host;
+    std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers{
+        curl_slist_append(nullptr, "Content-Type: application/json"), curl_slist_free_all};
+    Handle handle;
+public:
+    explicit AbrHttp(const Endpoint& endpoint) : host(endpoint), handle(pairedHandle(endpoint)) {
+        CURL* curl = handle.get();
+        if (!curl || !headers ||
+            curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers.get()) != CURLE_OK ||
+            curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancelled) != CURLE_OK ||
+            curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, checkCancel) != CURLE_OK ||
+            curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L) != CURLE_OK) handle.reset();
+    }
+    bool setTarget(int kbps) override {
+        const auto path = bitratePath(host.client, kbps);
+        return !cancelled && !path.empty() &&
+            bitrateResponse(request(handle.get(), host.baseUrl + path), host.client, kbps);
+    }
+    std::string configure(const std::string& body) override {
+        if (cancelled) return {};
+        return request(handle.get(), host.baseUrl + "/api/abr", &body);
+    }
+    std::string feedback(const std::string& body) override {
+        if (cancelled) return {};
+        return request(handle.get(), host.baseUrl + "/api/abr/feedback", &body);
+    }
+};
+}
+
+std::shared_ptr<AbrChannel> makeAbrChannel(const Endpoint& host) {
+    return std::make_shared<AbrHttp>(host);
 }
 
 bool supportsNetworkProbe(const Endpoint& host) {
@@ -91,7 +128,7 @@ ProbeResult runNetworkProbe(const Endpoint& host, const std::atomic_bool& cancel
     for (double& ms : requests) {
         if (cancelled.load()) return {};
         auto start = Clock::now();
-        auto response = get(curl, host.baseUrl + probeCapabilitiesPath);
+        auto response = request(curl, host.baseUrl + probeCapabilitiesPath);
         ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
         auto advertised = networkProbeBytes(response);
         if (!advertised || (bytes && bytes != advertised)) return {};
@@ -128,11 +165,12 @@ bool submitCommand(const Endpoint& host, const std::vector<Command>& list, size_
     return commandAcknowledged(get(host, commandPath(list, index)));
 }
 
-bool supportsBitrate(const Endpoint& host) {
-    return bitrateResponse(get(host, "/bitrate"));
-}
-bool requestBitrate(const Endpoint& host, int kbps) {
-    return bitrateResponse(get(host, bitratePath(host.client, kbps)), host.client, kbps);
+bool supportsBitrate(const Endpoint& host, AbrCapabilities& capabilities) {
+    auto handle = pairedHandle(host);
+    capabilities = {};
+    if (!bitrateResponse(request(handle.get(), host.baseUrl + "/bitrate"))) return false;
+    capabilities = parseAbrCapabilities(request(handle.get(), host.baseUrl + "/api/abr/capabilities"));
+    return !capabilities.hostLimit || capabilities.hostLimit >= 500;
 }
 }
 #endif

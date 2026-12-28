@@ -23,3 +23,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B23** — a preferência de FEC inicia em **Servidor**. A opção **Adaptativo** continua disponível nos hosts que anunciam suporte. O cliente mostra a preferência e o percentual do último bloco em linhas de diagnóstico, mantém a escolha ao alternar perfis e negocia a troca por reconexão.
 - **B24** — o cliente abre o serviço de brilho sob demanda e o libera após cada uso. Evite a B23 devido a um PANIC durante um ajuste de bitrate com ABR. A causa inicial permanece em investigação.
 - **B25** — **R** na lista de aplicativos testa a conexão com o Foundation antes da transmissão. Mostra download, resposta HTTPS, variação e sugestões para 720p60 e 1080p60. Nenhuma preferência é alterada.
+- **B26** — faixas de ABR do Android V+ nos modos Equilibrado, Qualidade e Baixa latência. A seleção manual atualiza a base sem desligar o modo. O painel identifica o controle local ou do Foundation e a faixa ativa.

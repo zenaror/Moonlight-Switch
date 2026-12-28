@@ -16,7 +16,7 @@
 #include <optional>
 #include "GameStreamClient.hpp"
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-#include "../src/foundation/AdaptiveBitrate.hpp"
+#include "../src/foundation/Abr.hpp"
 #endif
 #include "MoonlightSession.hpp"
 #include "two_finger_scroll_recognizer.hpp"
@@ -40,8 +40,9 @@ class StreamingView : public brls::Box {
     void terminate(bool terminateApp);
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    void enableAdaptive(bool enabled);
-    bool adaptiveEnabled() const { return adaptiveCeiling != 0; }
+    bool adaptiveEnabled() const { return abr.mode != foundation::AbrMode::Off; }
+    const foundation::AbrState& bitrateState() const { return abr; }
+    void changeBitrate(foundation::AbrMode mode, int base, std::function<void()> refresh);
     void prepareHeadset() { if (session->is_active()) session->prepareHeadset(); }
     bool automaticFec() const { return session->automaticFec(); }
     void reconnectFec(bool automatic) {
@@ -54,9 +55,7 @@ class StreamingView : public brls::Box {
     int activeHeight() const { return session->stream_height(); }
     int activeFps() const { return session->stream_fps(); }
     uint64_t controlGeneration = 0;
-    int bitrateTarget = 0;
     bool bitratePending = false;
-    void changeBitrate(int kbps, std::function<void(int)> finished);
 #endif
     Host getHost() { return host; }
 
@@ -65,8 +64,12 @@ class StreamingView : public brls::Box {
   private:
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     void sampleAdaptive();
+    void resetAdaptiveWindow();
+    void submitBitrate(std::function<bool(foundation::AbrChannel&, foundation::AbrState&)> task,
+                       std::function<void()> refresh = {});
     foundation::AdaptiveBitrate adaptive;
-    int adaptiveCeiling = 0;
+    foundation::AbrState abr;
+    std::shared_ptr<foundation::AbrChannel> abrChannel;
     uint32_t lastReceived = 0, lastLost = 0;
     std::chrono::steady_clock::time_point nextWindow;
     std::chrono::steady_clock::time_point memorySampleTime{};

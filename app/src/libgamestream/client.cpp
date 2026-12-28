@@ -554,6 +554,7 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     std::string bitrateClient;
     server->bitrateClient.clear();
+    server->abrCapabilities = {};
 #endif
 
     if (config->height >= 2160 && !server->supports4K) {
@@ -607,7 +608,7 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
             std::to_string(server->httpsPort), server->pinnedKey, {}};
         // The server routes /bitrate by name. Never share "unknown" or reuse
         // a session name after reconnect, even when resuming the same app.
-        if (foundation::supportsBitrate(host)) {
+        if (foundation::supportsBitrate(host, server->abrCapabilities)) {
             const auto nonce = CryptoManager::random_bytes(8);
             if (nonce.size() == 8) {
                 const auto hex = nonce.hex();

@@ -25,6 +25,9 @@
 #include <atomic>
 #include <memory>
 #include <stdbool.h>
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "../foundation/Bitrate.hpp"
+#endif
 
 #define MIN_SUPPORTED_GFE_VERSION 3
 #define MAX_SUPPORTED_GFE_VERSION 7
@@ -54,6 +57,7 @@ typedef struct _SERVER_DATA {
     std::string displayQuery;
     bool foundationCandidate = false;
     std::string bitrateClient;
+    foundation::AbrCapabilities abrCapabilities;
 
     // StreamingView refreshes /serverinfo after the user picks a display.
     // Only the display choice may survive that refresh, never a session ID.

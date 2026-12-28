@@ -26,8 +26,9 @@ STUBS = r"""
 std::string info, response, request;
 bool bitrate = false;
 int probes = 0;
-bool foundation::supportsBitrate(const Endpoint& endpoint) {
+bool foundation::supportsBitrate(const Endpoint& endpoint, AbrCapabilities& caps) {
     ++probes;
+    if (bitrate) caps = {true, 30000};
     assert(endpoint.baseUrl == "https://host.test:47984" && endpoint.pin == "test-pin");
     return bitrate;
 }
@@ -110,6 +111,7 @@ int main() {
         auto previous = server.bitrateClient;
         assert(run(resume) == GS_OK);
         assert(!server.bitrateClient.empty() && server.bitrateClient != previous);
+        assert(server.abrCapabilities.feedback && server.abrCapabilities.hostLimit == 30000);
         assert(request.find("&clientname=" + server.bitrateClient) != std::string::npos);
     }
     // A rejection must not pick a session name or change the next request

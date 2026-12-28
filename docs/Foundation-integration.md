@@ -2,7 +2,7 @@
 
 **Experimental.** This branch builds on XITRIX/Moonlight-Switch `5a53717d` and retains the Switch hardware decoder, Deko3D, Audren and the existing input modes.
 
-We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy briefly interrupts audio and video while the game stays open on the PC. Standard Sunshine hardware tests and performance checks across more games are still pending.
+We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy briefly interrupts audio and video while the game stays open on the PC. Physical tests use Foundation. Standard Sunshine compatibility checks use simulated responses.
 
 **Stability warning.** Avoid B23. A system panic occurred during a bitrate adjustment with ABR enabled. The original cause remains under investigation. From B24 onward the client opens the backlight service only for brightness operations. This frees a session that the system may need for error reporting.
 
@@ -13,7 +13,11 @@ We tested Foundation on a first-generation Switch in handheld and docked modes w
 3. In the app list, use **L** to select a monitor if offered. The host applies the requested mode when starting or resuming an app. Refreshing the app list resets the monitor choice. In Windows 11, check **Settings → System → Display → Advanced display → Active signal mode**.
 4. During streaming press **− and +** together with the default bindings. Open **Foundation** for negotiated features. **Options** retains the existing settings and detailed statistics. When the Foundation tab is absent the menu opens on Options.
 
-Changing the bitrate keeps the stream open. Enable ABR to use the current target as a ceiling. A manual selection turns ABR off. Video payload can be much lower than the ceiling in a simple scene. The FEC value describes the latest video block. Small blocks can require more parity packets than data packets. Check the separate missing packet counter for losses before recovery.
+Changing the bitrate keeps the stream open. ABR starts off. Select **Adaptive bitrate** to see each mode's range. As in [Moonlight V+ for Android](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/nvstream/http/AdaptiveBitrateService.kt#L302-L317), Balanced can reach 2× the starting bitrate, Quality 1.5× and Low latency 1.2×. The PC's cap and the Switch client's 100 Mbps limit take precedence. A manual change updates the starting bitrate and range without disabling the mode. Switching ABR off restores the last starting bitrate. The saved slider stays unchanged. Start conservatively. Video payload can be much lower than the target in a simple scene.
+
+The detailed overlay identifies the active controller. **Foundation** uses the [host's feedback API](https://github.com/AlkaidLab/foundation-sunshine/blob/344242d644835f6b00880cce5558d277a30a146c/src/nvhttp/abr_api.cpp). **Local** uses the Switch when the API is missing, configuration fails or the host does not explicitly report AI disabled. The host can otherwise forward foreground window details and statistics to its configured AI service. The client skips growth samples while the decoder or packet recovery needs headroom.
+
+The FEC value describes the latest video block. Small blocks can require more parity packets than data packets. Check the separate missing packet counter for losses before recovery.
 
 **FEC** defaults to **Host**, which follows the PC's fixed or automatic policy. **Adaptive** asks Foundation to adjust protection based on the client's loss reports. Parity can reach zero on a clean link, leaving some frames exposed to sudden loss before protection ramps up. Changing FEC reconnects and keeps the app open. The preference survives profile changes until you leave the session. The HUD labels show the requested policy and the actual percentage in the last block. ABR is independent.
 
@@ -40,7 +44,7 @@ The Switch 1 build uses the pinned common-c submodule. CMake patches copies of f
 | Host detection | Paired HTTPS server information with Foundation version or capability markers. Individual checks below decide which controls appear. | `libgamestream/client.cpp`, `FoundationHttp.cpp` |
 | Network test | Check `/api/network/capabilities` for `bandwidth-probe-v1`. On request, count the bytes of `/api/network/probe` and check version, nonce and length. No automatic retries. | `NetworkProbe.cpp`, `FoundationHttp.cpp`, `views/network_probe.cpp` |
 | Bitrate | Probe the empty `/bitrate` request for the expected missing-parameter response. Assign a fresh client name on launch or resume. Check the echoed name and kbps in the acknowledgement. | `Bitrate.cpp`, `ControlReply.hpp` |
-| ABR | Use the live bitrate path. Sample received and lost frames, decode load, connection quality and packets missing before FEC recovery. Hold increases while the loss window is elevated. | `AdaptiveBitrate.hpp`, `streaming_view.cpp` |
+| ABR | Check `/api/abr/capabilities` v1, configure `/api/abr` and report loss, RTT, decode rate, dropped frames and target to `/api/abr/feedback`. Respect the host acknowledgement to avoid applying a change twice. Use `/bitrate` for manual and local decisions. | `Abr.cpp`, `AdaptiveBitrate.hpp`, `streaming_view.cpp` |
 | Adaptive FEC | Require SDP `x-ss-video[0].fecControlVersion` 1. Request host policy (`-2`) or adaptive parity (`-1`) with summary version 1. Send block totals in control message `0x5510` at most once a second. | `FoundationFec.c`, `common-c.patch` |
 | FPS and resolution | Offer profile choices when bitrate and FEC are available. Resume with the requested mode. Wait for host cleanup on supported display changes. | `streaming/MoonlightSession.cpp` |
 | Displays | Require `VddCapabilityVersion` 1. Read `/displays` and offer a virtual display when ready. Apply the selection on launch or resume. | `Displays.cpp`, `app_list_view.cpp` |

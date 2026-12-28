@@ -96,8 +96,8 @@ class FoundationTab final : public brls::Box {
 FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures features) {
     this->inflateFromXMLRes("xml/views/ingame_overlay/foundation_tab.xml");
 
-    auto* adaptive = static_cast<brls::BooleanCell*>(getView("adaptive_bitrate"));
-    auto* bitrate = static_cast<brls::SelectorCell*>(getView("runtime_bitrate"));
+    auto* adaptive = static_cast<brls::DetailCell*>(getView("adaptive_bitrate"));
+    auto* bitrate = static_cast<brls::DetailCell*>(getView("runtime_bitrate"));
     auto* commands = static_cast<brls::DetailCell*>(getView("super_commands"));
     if (features.commands) {
         const auto list = streamView->getApp().commands;
@@ -208,35 +208,63 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
         restore->removeFromSuperView(true);
     }
     if (features.bitrate) {
-        adaptive->init("settings/abr"_i18n, streamView->adaptiveEnabled(), [streamView](bool enabled) {
-            streamView->enableAdaptive(enabled);
-        });
-        const int initial = Settings::instance().bitrate();
-        const int current = streamView->bitrateTarget ? streamView->bitrateTarget : initial;
-        std::vector<int> rates{500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000,
-                               12000, 15000, 20000, 25000, 30000, 40000, 50000, 75000, 100000, initial, current};
-        std::sort(rates.begin(), rates.end());
-        rates.erase(std::unique(rates.begin(), rates.end()), rates.end());
-        std::vector<std::string> options;
-        for (int rate : rates) options.push_back(fmt::format("{:.1f} Mbps", rate / 1000.0));
-        auto index = [rates](int value) {
-            auto pos = std::lower_bound(rates.begin(), rates.end(), value);
-            return int(std::min(pos, rates.end() - 1) - rates.begin());
+        using foundation::AbrMode;
+        const std::vector<std::string> names{"settings/abr_off"_i18n, "settings/abr_balanced"_i18n,
+            "settings/abr_quality"_i18n, "settings/abr_latency"_i18n};
+        auto valid = [weak = std::weak_ptr<int>(bitrateLifetime), generation = streamView->controlGeneration,
+                      streamView] {
+            return !weak.expired() && generation == streamView->controlGeneration;
         };
-        bitrate->init("settings/bitrate_target"_i18n, options, index(current),
-            [this, streamView, bitrate, adaptive, rates, index, initial](int selected) {
-                int previous = streamView->bitrateTarget;
-                if (streamView->adaptiveEnabled()) {
-                    streamView->enableAdaptive(false);
-                    adaptive->setOn(false);
-                }
-                bitrate->setSelection(index(previous ? previous : initial), true);
-                if (streamView->bitratePending || selected == index(previous ? previous : initial)) return;
-                auto weak = std::weak_ptr<int>(bitrateLifetime);
-                streamView->changeBitrate(rates.at(selected), [weak, bitrate, index, initial](int target) {
-                    if (!weak.expired()) bitrate->setSelection(index(target ? target : initial), true);
+        auto refresh = [valid, streamView, names, adaptive, bitrate] {
+            if (!valid()) return;
+            const auto& state = streamView->bitrateState();
+            adaptive->setDetailText(names[int(state.mode)]);
+            bitrate->setText(state.mode == AbrMode::Off ? "settings/bitrate_target"_i18n :
+                                                        "settings/abr_base"_i18n);
+            bitrate->setDetailText(fmt::format("{:.1f} Mbps", state.base / 1000.));
+        };
+        adaptive->setText("settings/abr"_i18n);
+        refresh();
+        adaptive->registerClickAction([valid, streamView, names, refresh](View*) {
+            if (!valid() || streamView->bitratePending) return true;
+            const auto state = streamView->bitrateState();
+            auto labels = names;
+            for (size_t i = 1; i < labels.size(); ++i) {
+                const auto range = foundation::abrRange(AbrMode(i), state.base, state.limit);
+                labels[i] += fmt::format("    {:.1f} – {:.1f} Mbps", range.minimum / 1000.,
+                                         range.maximum / 1000.);
+            }
+            auto* picker = new Dropdown("settings/abr"_i18n, labels, [](int) {}, int(state.mode),
+                [valid, streamView, refresh, state](int choice) {
+                    if (!valid() || choice < 0 || choice > int(AbrMode::LowLatency) ||
+                        choice == int(state.mode)) return;
+                    streamView->changeBitrate(AbrMode(choice), state.base, refresh);
                 });
-            });
+            Application::pushActivity(new Activity(picker));
+            return true;
+        });
+        bitrate->registerClickAction([valid, streamView, refresh](View*) {
+            if (!valid() || streamView->bitratePending) return true;
+            const auto state = streamView->bitrateState();
+            std::vector<int> rates{500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000,
+                12000, 15000, 20000, 25000, 30000, 40000, 50000, 75000,
+                state.limit, state.base, Settings::instance().bitrate()};
+            std::sort(rates.begin(), rates.end());
+            rates.erase(std::unique(rates.begin(), rates.end()), rates.end());
+            rates.erase(std::upper_bound(rates.begin(), rates.end(), state.limit), rates.end());
+            std::vector<std::string> options;
+            for (int rate : rates) options.push_back(fmt::format("{:.1f} Mbps", rate / 1000.));
+            const int current = int(std::lower_bound(rates.begin(), rates.end(), state.base) - rates.begin());
+            auto* picker = new Dropdown(state.mode == AbrMode::Off ? "settings/bitrate_target"_i18n :
+                "settings/abr_base"_i18n, options, [](int) {}, current,
+                [valid, streamView, refresh, rates, state](int selected) {
+                    if (!valid() || selected < 0 || size_t(selected) >= rates.size() ||
+                        rates[selected] == state.base) return;
+                    streamView->changeBitrate(state.mode, rates[selected], refresh);
+                });
+            Application::pushActivity(new Activity(picker));
+            return true;
+        });
     } else {
         bitrate->removeFromSuperView(true);
         adaptive->removeFromSuperView(true);
@@ -257,7 +285,8 @@ IngameOverlay::IngameOverlay(StreamingView* streamView)
     const auto data = GameStreamClient::instance().server_data(streamView->getHost());
     if (data.foundationCandidate && data.paired) {
         const FoundationFeatures features{
-            !data.bitrateClient.empty(), foundationFecActive(), foundationMicAvailable(),
+            !data.bitrateClient.empty() && streamView->bitrateState().base >= 500,
+            foundationFecActive(), foundationMicAvailable(),
             (LiGetHostFeatureFlags() & FOUNDATION_PAD_FRAMES) != 0,
             !streamView->getApp().commands.empty()};
         if (features.any()) {

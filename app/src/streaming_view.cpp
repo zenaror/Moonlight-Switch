@@ -397,9 +397,14 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
         inputs.releasePad();
         inputs.precision = false;
         controlGeneration = session->generation();
-        bitrateTarget = 0;
-        adaptiveCeiling = 0;
+        if (abrChannel) abrChannel->cancelled = true;
+        abrChannel.reset();
+        abr = {};
         bitratePending = false;
+    }
+    if (!abr.base && session->is_active()) {
+        const auto data = GameStreamClient::instance().server_data(host);
+        abr = foundation::AbrState(session->requested_config().bitrate, 100000, data.abrCapabilities);
     }
     if (headset::state() == headset::Live) {
         nvgSave(vg);
@@ -513,9 +518,8 @@ static int videoFormatMask(VideoCodec codec) {
 #include "foundation/Bitrate.hpp"
 #include "foundation/FoundationFec.h"
 
-void StreamingView::enableAdaptive(bool enabled) {
+void StreamingView::resetAdaptiveWindow() {
     adaptive.reset();
-    adaptiveCeiling = enabled ? (bitrateTarget ? bitrateTarget : session->requested_config().bitrate) : 0;
     const auto& stats = session->session_stats()->video_decode_stats;
     lastReceived = stats.total_received_frames;
     lastLost = stats.network_dropped_frames;
@@ -526,15 +530,9 @@ void StreamingView::sampleAdaptive() {
     const auto now = std::chrono::steady_clock::now();
     if (now < nextWindow) return;
     const auto& stats = session->session_stats()->video_decode_stats;
-    if (now - nextWindow > std::chrono::seconds(2)) {
-        int ceiling = adaptiveCeiling;
-        enableAdaptive(true);
-        adaptiveCeiling = ceiling;
-        return;
-    }
-    if (
+    if (now - nextWindow > std::chrono::seconds(2) ||
         stats.total_received_frames < lastReceived || stats.network_dropped_frames < lastLost) {
-        enableAdaptive(false);
+        resetAdaptiveWindow();
         return;
     }
     const auto fec = foundationFecActive() ? foundationFecWindow() : 0;
@@ -545,35 +543,61 @@ void StreamingView::sampleAdaptive() {
     lastReceived = stats.total_received_frames;
     lastLost = stats.network_dropped_frames;
     nextWindow = now + std::chrono::seconds(1);
-    const int current = bitrateTarget ? bitrateTarget : adaptiveCeiling;
-    const int target = adaptive.next(current, adaptiveCeiling, session->stream_fps(), window);
-    if (target != current)
-        changeBitrate(target, [this, target](int accepted) {
-            if (accepted != target) enableAdaptive(false);
-        });
+    const int fps = session->stream_fps();
+    const int local = adaptive.next(abr.target, abr.range(), fps, window, abr.mode);
+    // Feedback v1 can raise bitrate on its own. Withhold a growth sample if
+    // the decoder or FEC needs headroom, or when a desktop is nearly idle.
+    const bool report = abr.remote && (window.canIncrease(fps) ||
+        (window.lost && window.lost * 200.0 >= double(window.received) + window.lost));
+    if (!report && local == abr.target) return;
+    uint32_t rtt = 0, variance = 0;
+    if (report) LiGetEstimatedRttInfo(&rtt, &variance);
+    submitBitrate([window, rtt, target = report ? 0 : local](auto& channel, auto& state) {
+        return state.update(channel, window, rtt, target);
+    });
 }
 
-void StreamingView::changeBitrate(int kbps, std::function<void(int)> finished) {
-    if (bitratePending || terminated || !session->is_active() || kbps < 500 || kbps > 100000)
-        return;
-    auto data = GameStreamClient::instance().server_data(host);
-    if (data.bitrateClient.empty()) return;
-    foundation::Endpoint endpoint{"https://" + data.address + ":" +
-        std::to_string(data.httpsPort), data.pinnedKey, data.bitrateClient};
+void StreamingView::changeBitrate(foundation::AbrMode mode, int base, std::function<void()> refresh) {
+    submitBitrate([mode, base](auto& channel, auto& state) {
+        return state.select(channel, mode, base);
+    }, std::move(refresh));
+}
+
+void StreamingView::submitBitrate(
+    std::function<bool(foundation::AbrChannel&, foundation::AbrState&)> task,
+    std::function<void()> refresh) {
+    if (bitratePending || terminated || !session->is_active()) return;
+    if (!abrChannel) {
+        const auto data = GameStreamClient::instance().server_data(host);
+        if (data.bitrateClient.empty()) return;
+        abrChannel = foundation::makeAbrChannel({"https://" + data.address + ":" +
+            std::to_string(data.httpsPort), data.pinnedKey, data.bitrateClient});
+    }
     const auto generation = session->generation();
     bitratePending = true;
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, generation, endpoint, kbps, finished] {
-        bool accepted = foundation::requestBitrate(endpoint, kbps);
-        brls::sync([ASYNC_TOKEN, generation, accepted, kbps, finished] {
+    brls::async([ASYNC_TOKEN, generation, channel = abrChannel, state = abr, task, refresh]() mutable {
+        const bool accepted = task(*channel, state);
+        brls::sync([ASYNC_TOKEN, generation, accepted, state, refresh] {
             ASYNC_RELEASE
             if (terminated || session->generation() != generation) return;
             bitratePending = false;
-            if (terminated || !session->is_active()) return;
-            if (accepted) bitrateTarget = kbps;
-            if (!adaptiveEnabled() || !accepted) brls::Application::notify(accepted ? "settings/bitrate_accepted"_i18n :
-                                                "settings/bitrate_failed"_i18n);
-            finished(bitrateTarget);
+            if (!session->is_active()) return;
+            abr = state;
+            if (refresh) {
+                resetAdaptiveWindow();
+                refresh();
+            } else if (!accepted) {
+                // Do not repeat an unconfirmed command or keep feeding a
+                // controller whose current state is unknown.
+                abr.mode = foundation::AbrMode::Off;
+                abr.remote = false;
+                abr.base = abr.target;
+            }
+            if (!accepted) brls::Application::notify("settings/bitrate_failed"_i18n);
+            else if (refresh) brls::Application::notify(adaptiveEnabled()
+                ? (abr.remote ? "settings/abr_server"_i18n : "settings/abr_local"_i18n)
+                : "settings/bitrate_accepted"_i18n);
         });
     });
 }
@@ -587,7 +611,7 @@ std::string StreamingView::buildCompactStatsText() {
                             session->stream_fps(),
                             videoFormatName(session->stream_format()),
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-                            (bitrateTarget ? bitrateTarget : requested.bitrate) / 1000.0);
+                            (abr.target ? abr.target : requested.bitrate) / 1000.0);
 #else
                             requested.bitrate / 1000.0);
 #endif
@@ -713,7 +737,12 @@ std::string StreamingView::buildStatsText() {
     uint32_t rtt = 0, variance = 0;
     if (session->is_active() && LiGetEstimatedRttInfo(&rtt, &variance))
         statistics += fmt::format(" | RTT {} ± {} ms", rtt, variance);
-    if (adaptiveEnabled()) statistics += " | ABR";
+    if (adaptiveEnabled()) {
+        const auto bounds = abr.range();
+        statistics += fmt::format("\nABR {} | {} | {:.1f} - {:.1f} Mbps | Base {:.1f} Mbps",
+            abr.remote ? "Foundation" : "local", foundation::abrName(abr.mode),
+            bounds.minimum / 1000., bounds.maximum / 1000., abr.base / 1000.);
+    }
     if (foundationMicReady()) {
         const auto state = headset::state();
         statistics += fmt::format("\nTRRS {} | Opus UDP | {} packets sent | Output selected by host",
@@ -779,6 +808,9 @@ void StreamingView::terminate(bool terminateApp) {
     if (terminated)
         return;
     terminated = true;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (abrChannel) abrChannel->cancelled = true;
+#endif
 
     MoonlightInputManager::instance().setRumbleEnabled(false);
     session->stop(terminateApp);
@@ -979,6 +1011,9 @@ void StreamingView::onLayout() {
 }
 
 StreamingView::~StreamingView() {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (abrChannel) abrChannel->cancelled = true;
+#endif
 #ifdef __SWITCH2__
     if (auto* context = Switch2VulkanContext::current())
         context->setFrameDriven(false);
