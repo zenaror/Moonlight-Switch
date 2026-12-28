@@ -79,6 +79,35 @@ int main(int argc, char** argv) {
     }
     fs::rename(file, file + ".bak");
     assert(Profiles(dir).find("b", 1) && fs::exists(file));
+    // Power loss after moving the old file aside but before the final rename.
+    fs::copy_file(file, file + ".tmp");
+    fs::rename(file, file + ".bak");
+    {
+        Profiles recovered(dir);
+        assert(recovered.find("a", 2)->height == 720);
+        assert(recovered.save("a", 2, a));
+        assert(fs::is_regular_file(file + ".tmp.saved-1"));
+    }
+    // The final rename won, but removing the backup was interrupted.
+    fs::copy_file(file + ".tmp.saved-1", file + ".bak");
+    std::ofstream(file + ".bak.saved-1") << "untouched";
+    {
+        Profiles recovered(dir);
+        assert(recovered.find("a", 2)->height == -1);
+        assert(recovered.save("a", 2, b));
+        assert(fs::file_size(file + ".bak.saved-1") == 9);
+        assert(fs::is_regular_file(file + ".bak.saved-2"));
+    }
+    // An interrupted first write can leave a complete staging file alone.
+    fs::rename(file, file + ".tmp");
+    assert(Profiles(dir).find("a", 2)->height == 720 && fs::is_regular_file(file));
+    std::ofstream(file + ".tmp") << "untouched";
+    {
+        Profiles recovered(dir);
+        assert(recovered.find("a", 2) && !recovered.save("a", 2, a));
+        assert(fs::file_size(file + ".tmp") == 9);
+    }
+    fs::remove(file + ".tmp");
     for (const std::string& invalid : std::vector<std::string>{
              "{", R"({"version":2,"games":{},"links":{}})",
              R"({"version":1,"games":{},"links":{},"games":{}})", std::string(140000, 'x')}) {

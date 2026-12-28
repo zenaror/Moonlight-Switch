@@ -33,6 +33,8 @@ On an idle paired Foundation PC, press **A** in the app list for global settings
 
 Profiles include Native scaling or fixed height, FPS, codec, starting bitrate, ABR mode and FEC policy. They leave display selection, mic, commands and controls alone. The local file `foundation-profiles.json` next to `settings.json` also stores the last successful network test per PC. Never publish either file.
 
+From B35 on, recovery prefers the last committed file. Complete v1 leftovers get a `.saved-N` suffix. If saving fails, back up all `foundation-profiles.json*` files and check free space. Unrecognized staging files block further writes to protect their contents.
+
 ## Test the connection before playing
 
 Press **R** in the paired PC's app list when no app is running. **Test network** appears if the host offers version 1 of the [Foundation bandwidth probe](https://github.com/AlkaidLab/foundation-sunshine/blob/344242d644835f6b00880cce5558d277a30a146c/src/nvhttp/network_probe.cpp). Press **B** to cancel. The test downloads up to 4 MiB from the PC over HTTPS. No iPerf installation is required.

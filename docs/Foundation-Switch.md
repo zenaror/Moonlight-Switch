@@ -24,6 +24,8 @@ Na lista de um PC com Foundation pareado e sem jogo em execução, **A** usa as 
 
 Ao sair normalmente de uma transmissão ativa, o cliente cria o primeiro perfil e guarda mudanças confirmadas no menu. Usar **A** sem fazer ajustes preserva o perfil anterior. O perfil é separado por PC e aplicativo. O arquivo local `foundation-profiles.json` fica junto de `settings.json`. Ele não contém áudio, certificados, comandos, controles ou preferências de monitor. A troca de modo no dock acompanha a tela se a resolução do perfil for **Nativa**.
 
+Desde a B35, se a gravação for interrompida, o cliente prefere o último documento confirmado. As cópias completas que sobrarem recebem o sufixo `.saved-N`. Se aparecer um erro ao salvar, preserve os arquivos `foundation-profiles.json*` e confira o espaço livre do cartão. Arquivos desconhecidos ou incompletos podem bloquear a gravação.
+
 ### Escolher o bitrate adaptativo
 
 Abra a barra da sessão em **Foundation → Bitrate alvo** ou **Bitrate inicial**. Arraste o marcador ou use o direcional para ajustar em passos de 0,1 Mbps. **L/R** mudam 1 Mbps e **X** recupera o valor salvo. Confira a prévia da faixa e pressione **A** para aplicar ou **B** para cancelar. O PC só recebe o valor confirmado.

@@ -55,23 +55,49 @@ Profile Launch::resolve(const std::string& connectedPC, const std::string& route
 struct Profiles::Data {
     const std::string path, previous, temporary;
     Json root{nullptr, json_decref};
+    static Json read(const std::string& file) {
+        std::error_code error;
+        Json doc{nullptr, json_decref};
+        if (std::filesystem::file_size(file, error) > maxBytes || error) return doc;
+        doc.reset(json_load_file(file.c_str(), JSON_REJECT_DUPLICATES, nullptr));
+        if (json_integer_value(json_object_get(doc.get(), "version")) != 1 ||
+            !json_is_object(json_object_get(doc.get(), "games")) ||
+            !json_is_object(json_object_get(doc.get(), "links"))) doc.reset();
+        return doc;
+    }
+
+    // Interrupted FAT renames can leave both a committed file and a staging
+    // file. Preserve complete v1 leftovers without replacing existing backups.
+    static void preserve(const std::string& file) {
+        if (!fileExists(file) || !read(file)) return;
+        for (int i = 1; i <= 8; ++i) {
+            const auto saved = file + ".saved-" + std::to_string(i);
+            if (fileExists(saved)) continue;
+            std::rename(file.c_str(), saved.c_str());
+            return;
+        }
+    }
+
     explicit Data(const std::string& directory)
         : path((std::filesystem::path(directory) / "foundation-profiles.json").string()),
           previous(path + ".bak"), temporary(path + ".tmp") {
         if (directory.empty()) return;
-        if (!fileExists(path)) {
-            if (!fileExists(previous)) {
-                root.reset(json_pack("{s:i,s:{},s:{}}", "version", 1, "games", "links"));
-                return;
-            }
-            if (std::rename(previous.c_str(), path.c_str()) != 0) return;
+        if (fileExists(path)) {
+            root = read(path);
+        } else if (fileExists(previous) || fileExists(temporary)) {
+            // Prefer the last committed document. Only recover a first write
+            // from the staging file when no previous document exists.
+            const auto& file = fileExists(previous) ? previous : temporary;
+            auto doc = read(file);
+            if (!doc || std::rename(file.c_str(), path.c_str()) != 0) return;
+            root = std::move(doc);
+        } else {
+            root.reset(json_pack("{s:i,s:{},s:{}}", "version", 1, "games", "links"));
         }
-        std::error_code error;
-        if (std::filesystem::file_size(path, error) > maxBytes || error) return;
-        root.reset(json_load_file(path.c_str(), JSON_REJECT_DUPLICATES, nullptr));
-        if (json_integer_value(json_object_get(root.get(), "version")) != 1 ||
-            !json_is_object(section("games")) || !json_is_object(section("links")))
-            root.reset();
+        if (root) {
+            preserve(previous);
+            preserve(temporary);
+        }
     }
     json_t* section(const char* name) const { return json_object_get(root.get(), name); }
 
