@@ -2,6 +2,13 @@
 
 Run `bash tests/foundation/run.sh` from the repository root for the local protocol and session tests. Use a C++17 compiler, GCC, Python 3, Expat and Jansson development files. Run the upstream checks in `scripts/test_*.py` separately. Neither set measures the console.
 
+Run the same fixtures with AddressSanitizer and UndefinedBehaviorSanitizer on Linux. For a separate ThreadSanitizer pass on the statistics producer and reader, use Clang with its compiler runtime installed.
+
+```bash
+SANITIZE=1 bash tests/foundation/run.sh
+CXX=clang++ python3 -B tests/foundation/decoder.py -g -O1 -fsanitize=thread
+```
+
 ## Controlled video packet loss
 
 Use a disposable build directory for each client. Keep the two normal builds used for packaging and unmodified performance comparisons separate. The fixture discards incoming video packets **only on the receiver** for ten seconds, starting 45 seconds after the first packet in the process. It leaves audio, input, the host and the router alone. Restart the NRO for each run.

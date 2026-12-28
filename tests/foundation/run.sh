@@ -5,10 +5,16 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 src=app/src/foundation
 tests=tests/foundation
-cxx=(g++ -std=c++17 -Wall -Werror)
+flags=(-Wall -Werror)
+if [[ ${SANITIZE:-0} == 1 ]]; then
+    flags+=(-g -O1 -fsanitize=address,undefined,float-divide-by-zero
+            -fno-sanitize-recover=all -fno-omit-frame-pointer)
+fi
+cxx=("${CXX:-g++}" -std=c++17 "${flags[@]}")
+cc=("${CC:-gcc}" "${flags[@]}")
 "${cxx[@]}" "$tests/bitrate.cpp" "$src/Bitrate.cpp" -lexpat -o "$out/bitrate"
 "${cxx[@]}" "$tests/adaptive.cpp" -o "$out/adaptive"
-gcc -std=c11 -Wall -Werror "$tests/fec.c" "$src/FoundationFec.c" -o "$out/fec"
+"${cc[@]}" -std=c11 "$tests/fec.c" "$src/FoundationFec.c" -o "$out/fec"
 for name in displays commands; do
     "${cxx[@]}" "$tests/$name.cpp" "$src/${name^}.cpp" -l:libjansson.so.4 -lexpat -o "$out/$name"
 done
@@ -17,13 +23,13 @@ done
     -l:libjansson.so.4 -lexpat -o "$out/applist"
 "${cxx[@]}" -DPLATFORM_SWITCH -Iapp/src/crypto -Iextern/moonlight-common-c/src \
     "$tests/session.cpp" -o "$out/session"
-gcc -std=gnu11 -Wall -Werror -Iextern/moonlight-common-c/src "$tests/touchpad.c" -o "$out/touchpad"
-gcc -std=gnu11 -Wall -Werror -ffunction-sections -fdata-sections \
+"${cc[@]}" -std=gnu11 -Iextern/moonlight-common-c/src "$tests/touchpad.c" -o "$out/touchpad"
+"${cc[@]}" -std=gnu11 -ffunction-sections -fdata-sections \
     -Iextern/moonlight-common-c/src -Iextern/moonlight-common-c/enet/include \
     "$tests/microphone.c" "$src/Microphone.c" -Wl,--gc-sections -o "$out/microphone"
 for test in bitrate adaptive fec displays commands applist session touchpad microphone; do
     "$out/$test"
     echo "PASS $test"
 done
-python3 -B "$tests/profile.py"
-python3 -B "$tests/decoder.py"
+python3 -B "$tests/profile.py" "${flags[@]}"
+python3 -B "$tests/decoder.py" "${flags[@]}"

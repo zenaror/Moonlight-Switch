@@ -1,5 +1,6 @@
 """Run the Switch-specific profile restart path with the upstream session fixture."""
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -104,7 +105,7 @@ def main():
     ))
     with tempfile.TemporaryDirectory() as directory:
         binary = Path(directory) / "test"
-        subprocess.run(["c++", "-std=c++17", "-Wall", "-Werror", "-pthread",
+        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", *sys.argv[1:], "-pthread",
                         "-DPLATFORM_SWITCH", "-x", "c++", "-", "-o", str(binary)],
                        input=harness + scenarios, text=True, check=True)
         subprocess.run([str(binary)], check=True)

@@ -1,5 +1,6 @@
 """Exercise the production Switch decoder's statistics with the upstream fake clock."""
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -70,7 +71,7 @@ def main():
     harness += method(FFMPEG_SCENARIOS, "int FFmpegVideoDecoder::decode(")
     with tempfile.TemporaryDirectory() as path:
         binary = Path(path) / "stats"
-        subprocess.run(["c++", "-std=c++17", "-O2", "-Wall", "-Werror", "-pthread",
+        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2", *sys.argv[1:], "-pthread",
                         "-DPLATFORM_SWITCH", "-x", "c++", "-", "-o", str(binary)],
                        input=harness + SCENARIO, text=True, check=True)
         subprocess.run([str(binary)], check=True)
