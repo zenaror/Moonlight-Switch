@@ -22,6 +22,8 @@
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "streaming/switch/Headset.hpp"
 #include "foundation/Microphone.h"
+#include <malloc.h>
+#include <switch.h>
 #endif
 #include "streaming_input_overlay.hpp"
 #include "two_finger_scroll_recognizer.hpp"
@@ -723,6 +725,21 @@ std::string StreamingView::buildStatsText() {
         statistics += fmt::format("\nFEC auto {}% | Missing data before recovery: {}/{}",
             foundationFecPercentage(), uint32_t(counts), uint32_t(counts >> 32));
     }
+    // libnx can reserve most available process memory up front. The newlib
+    // allocator's in-use count is more useful when comparing reconnects.
+    // mallinfo walks free lists under lock. Sample only in the detailed HUD.
+    const auto now = std::chrono::steady_clock::now();
+    if (memorySample.empty() || now - memorySampleTime >= std::chrono::seconds(5)) {
+        constexpr double mib = 1048576.0;
+        const auto heap = ::mallinfo();
+        u64 used = 0;
+        const bool known = R_SUCCEEDED(svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0));
+        memorySample = fmt::format("\nHeap used / arena: {:.2f} / {:.2f} MiB | Process: {}",
+                                   heap.uordblks / mib, heap.arena / mib,
+                                   known ? fmt::format("{:.1f} MiB", used / mib) : "N/A");
+        memorySampleTime = now;
+    }
+    statistics += memorySample;
 #endif
     return statistics;
 }

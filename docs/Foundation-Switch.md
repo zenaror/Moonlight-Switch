@@ -48,3 +48,9 @@ Abra `mmsys.cpl` no computador do Foundation e selecione **Gravação**. Observe
 Em Opções, ative **Mostrar logs** para ver os eventos do cliente. Se a negociação já passou, consulte também **Estatísticas da transmissão → Detalhadas**. Com o canal preparado, a linha TRRS mostra OFF, MUTE ou ON e o número de datagramas locais enviados desde o início da captura. O contador zera ao desligar. O log inclui o anúncio SDP, a porta UDP aceita no SETUP, a abertura de BuiltInHeadset, o primeiro envio criptografado e o total ao encerrar. O envio não confirma que o jogo recebeu a voz. A versão para Switch 1 não cria um arquivo startup.log dedicado a esses eventos.
 
 O campo Active backend no painel administrativo do Foundation identifica a rota do Windows. No modo Automatic o servidor tenta o dispositivo virtual próprio antes do cabo e preserva as entradas padrão do sistema. Se o jogo usar o padrão CABLE Output e o servidor indicar USB/IP microphone, selecione Sunshine Virtual Microphone no jogo ou configure o destino VB-CABLE no servidor, quando desejado. Cada escolha deve ser conferida no medidor do dispositivo correspondente. A API administrativa de estado não integra a sessão GameStream pareada.
+
+## Memória no painel detalhado
+
+A partir da B13, a linha **Heap used / arena** indica quanto o alocador da newlib mantém ocupado e o tamanho da área obtida do sistema, em MiB. **Process** é o total reportado pelo kernel, que pode incluir a área reservada pela libnx. Não some os valores. Uma área reservada constante pode esconder crescimento do heap. Recursos alocados fora da newlib podem escapar dessa contagem.
+
+A amostragem ocorre a cada cinco segundos com o painel detalhado visível. Para procurar crescimento progressivo, aguarde a estabilização, alterne entre perfis e compare o uso ao retornar ao mesmo perfil, na mesma cena. Um aumento isolado ao trocar de resolução pode corresponder a buffers reutilizáveis.

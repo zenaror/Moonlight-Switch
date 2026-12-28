@@ -10,3 +10,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B10** — indicação MIC, encerramento de captura em falhas de conexão, atualização do menu após reconexão e empacotamento dos shaders versionados.
 - **B11** — dimensões físicas no viewport do Deko3D para corrigir o enquadramento no dock. O vídeo e a interface passam a preencher a TV. Requer nova medição do custo de pós-processamento.
 - **B12** — log de negociação e envio do microfone, estado de captura e contador de pacotes na telemetria. Nenhuma alteração na seleção do dispositivo no Windows.
+- **B13** — amostragem de memória do alocador e do processo no painel detalhado, com intervalo de cinco segundos.

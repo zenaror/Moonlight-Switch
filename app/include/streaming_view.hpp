@@ -64,6 +64,8 @@ class StreamingView : public brls::Box {
     int adaptiveCeiling = 0;
     uint32_t lastReceived = 0, lastLost = 0;
     std::chrono::steady_clock::time_point nextWindow;
+    std::chrono::steady_clock::time_point memorySampleTime{};
+    std::string memorySample;
 #endif
     Host host;
     AppInfo app;
