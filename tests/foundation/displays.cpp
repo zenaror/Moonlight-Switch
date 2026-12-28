@@ -8,4 +8,11 @@ int main() {
     auto d = parseDisplays(R"({"status_code":200,"displays":[{},{"device_id":"a&b =","friendly_name":"TV"}],"vdd":{"capability_version":1,"state":"ready"}})");
     assert(d.size() == 2 && d[0].query == "&useVdd=0&display_name=a%26b%20%3D");
     assert(d[1].query == "&useVdd=1");
+    assert(!d[0].primary && !d[1].primary);
+    auto screens = parseDisplays(R"({"status_code":200,"displays":[
+        {"device_id":"pc","friendly_name":"Desktop","is_primary":true},
+        {"device_id":"","display_name":"HDMI 1","is_primary":"true"}]})");
+    assert(screens.size() == 2 && screens[0].primary && !screens[1].primary);
+    assert(screens[0].query == "&useVdd=0&display_name=pc");
+    assert(screens[1].query == "&useVdd=0&display_name=HDMI%201");
 }

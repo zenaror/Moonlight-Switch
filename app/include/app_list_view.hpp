@@ -42,6 +42,8 @@ class AppListView : public Box {
     void updateAppList();
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     unsigned listGeneration = 0;
+    brls::ActionIdentifier monitorAction = 0, probeAction = 0;
+    void offerDisplays();
     void checkNetworkProbe(const SERVER_DATA& data);
     void testNetwork();
 #endif

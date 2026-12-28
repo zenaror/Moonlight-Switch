@@ -618,6 +618,19 @@ void MoonlightSession::follow_display_size() {
 
     int width, height;
     stream_size(width, height, resolution, scale);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // The window can briefly be unavailable during a display transition.
+    // Only restart after the same usable size has lasted a full second.
+    if (width <= 0 || height <= 0 || width > 1920 || height > 1080) {
+        m_display_size_changed_ms = 0;
+        return;
+    }
+    if (pendingWidth != width || pendingHeight != height) {
+        pendingWidth = width;
+        pendingHeight = height;
+        m_display_size_changed_ms = 0;
+    }
+#endif
     if (width == m_config.width && height == m_config.height) {
         m_display_size_changed_ms = 0;
         return;

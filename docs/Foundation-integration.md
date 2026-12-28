@@ -27,7 +27,7 @@ The FEC value describes the latest video block. Small blocks can require more pa
 
 ## Last settings per game (B28, pending hardware checks)
 
-On an idle paired Foundation PC, press **A** in the app list for global settings. Use **ZR** to review an existing profile, start with those settings or forget it. The [Android V+ profile manager](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/utils/AppSettingsManager.kt#L31-L55) inspired the per-PC and per-app keys. A normal exit from an active stream saves the first profile and subsequent manual changes. Opening with **A** and making no changes preserves the existing profile.
+On an idle paired Foundation PC, press **A** in the app list for global settings. Use **ZR → Profile** to review an existing profile, start with those settings or forget it. The [Android V+ profile manager](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/utils/AppSettingsManager.kt#L31-L55) inspired the per-PC and per-app keys. A normal exit from an active stream saves the first profile and subsequent manual changes. Opening with **A** and making no changes preserves the existing profile.
 
 Profiles include Native scaling or fixed height, FPS, codec, starting bitrate, ABR mode and FEC policy. They leave display selection, mic, commands and controls alone. The local file `foundation-profiles.json` next to `settings.json` also stores the last successful network test per PC. Never publish either file.
 
@@ -58,7 +58,7 @@ The Switch 1 build uses the pinned common-c submodule. CMake patches copies of f
 | ABR | Check `/api/abr/capabilities` v1, configure `/api/abr` and report loss, RTT, decode rate, dropped frames and target to `/api/abr/feedback`. Respect the host acknowledgement to avoid applying a change twice. Use `/bitrate` for manual and local decisions. | `Abr.cpp`, `AdaptiveBitrate.hpp`, `streaming_view.cpp` |
 | Adaptive FEC | Require SDP `x-ss-video[0].fecControlVersion` 1. Request host policy (`-2`) or adaptive parity (`-1`) with summary version 1. Send block totals in control message `0x5510` at most once a second. | `FoundationFec.c`, `common-c.patch` |
 | FPS and resolution | Offer profile choices when bitrate and FEC are available. Resume with the requested mode. Wait for host cleanup on supported display changes. | `streaming/MoonlightSession.cpp` |
-| Displays | Require `VddCapabilityVersion` 1. Read `/displays` and offer a virtual display when ready. Apply the selection on launch or resume. | `Displays.cpp`, `app_list_view.cpp` |
+| Displays | Require `VddCapabilityVersion` 1. Read `/displays`, label the primary monitor if reported and offer a virtual display when ready. Apply the selection on launch or resume. | `Displays.cpp`, `app_list_view.cpp` |
 | Microphone | Check the advertised Opus payload and encryption support. Opt in to RTSP `streamid=mic/0/0` and send encrypted UDP only after a valid SETUP and user activation. | `Microphone.c`, `streaming/switch/Headset.cpp` |
 | Touchpad | Host feature bit `0x20`. Send a frame of up to five contacts with reliable contact transitions. | `Touchpad.inc`, `streaming/InputManager.cpp` |
 | Super Commands | Parse each app's `SuperCmds` list. Send only a confirmed ID from that list via `/supercmd`. | `Commands.cpp`, `ingame_overlay_view.cpp` |

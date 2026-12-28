@@ -57,18 +57,27 @@ AppListView::AppListView(const Host& host) : host(host) {
     //     }, true);
     // #endif
 
+    registerAction("app_list/reload_app_list"_i18n, BUTTON_X,
+                   [this](View* view) {
+                       this->updateAppList();
+                       return true;
+                   });
+    blockInput(true);
+}
+
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    registerAction("app_list/monitor"_i18n, BUTTON_LB, [this](View*) {
+void AppListView::offerDisplays() {
+    monitorAction = registerAction("app_list/monitor"_i18n, BUTTON_LB, [this](View*) {
         const auto data = GameStreamClient::instance().server_data(this->host);
-        if (loading || !data.displaySupport || !data.foundationCandidate) return true;
-        foundation::Endpoint endpoint{"https://" + data.address + ":" +
-            std::to_string(data.httpsPort), data.pinnedKey, {}};
+        if (loading || !data.paired || !data.displaySupport || !data.foundationCandidate) return true;
+        foundation::Endpoint endpoint{data.route(), data.pinnedKey, {}};
         blockInput(true);
         ASYNC_RETAIN
-        brls::async([ASYNC_TOKEN, endpoint, selected = data.displayQuery] {
+        brls::async([ASYNC_TOKEN, endpoint, selected = data.displayQuery, generation = listGeneration] {
             auto screens = foundation::listDisplays(endpoint);
-            brls::sync([ASYNC_TOKEN, screens, selected] {
+            brls::sync([ASYNC_TOKEN, screens, selected, generation] {
                 ASYNC_RELEASE
+                if (generation != listGeneration) return;
                 blockInput(false);
                 if (screens.empty()) {
                     brls::Application::notify("app_list/no_monitor"_i18n);
@@ -78,7 +87,7 @@ AppListView::AppListView(const Host& host) : host(host) {
                 int current = 0;
                 for (const auto& s : screens) {
                     if (s.query == selected) current = int(labels.size());
-                    labels.push_back(s.label);
+                    labels.push_back(s.primary ? s.label + " (" + "app_list/primary"_i18n + ")" : s.label);
                 }
                 auto* dropdown = new Dropdown("app_list/monitor"_i18n, labels,
                     [target = this->host, screens](int index) {
@@ -91,20 +100,9 @@ AppListView::AppListView(const Host& host) : host(host) {
         });
         return true;
     });
-    setActionAvailable(BUTTON_LB, false);
-    registerAction("app_list/test_network"_i18n, BUTTON_RB, [this](View*) {
-        if (!loading && !currentApp) testNetwork();
-        return true;
-    });
-    setActionAvailable(BUTTON_RB, false);
-#endif
-    registerAction("app_list/reload_app_list"_i18n, BUTTON_X,
-                   [this](View* view) {
-                       this->updateAppList();
-                       return true;
-                   });
-    blockInput(true);
+    Application::getGlobalHintsUpdateEvent()->fire();
 }
+#endif
 
 void AppListView::blockInput(bool block) {
     if (block && !inputBlocked) {
@@ -162,7 +160,10 @@ void AppListView::updateAppList() {
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     ++listGeneration;
-    setActionAvailable(BUTTON_RB, false);
+    if (probeAction) unregisterAction(probeAction);
+    if (monitorAction) unregisterAction(monitorAction);
+    probeAction = monitorAction = 0;
+    Application::getGlobalHintsUpdateEvent()->fire();
 #endif
     gridView->clearViews();
     Application::giveFocus(this);
@@ -184,8 +185,9 @@ void AppListView::updateAppList() {
                 // A new list starts at the server default. Profile reconnects
                 // within the same stream keep the chosen display.
                 GameStreamClient::instance().selectDisplay(this->host, {});
-                setActionAvailable(BUTTON_LB, result.value().foundationCandidate && result.value().displaySupport);
-                checkNetworkProbe(result.value());
+                const auto server = result.value();
+                if (server.paired && server.foundationCandidate && server.displaySupport) offerDisplays();
+                checkNetworkProbe(server);
 #endif
                 int currentGame = result.value().currentGame;
                 Logger::info("HOST_DETAILS: currentGame={}", currentGame);

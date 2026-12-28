@@ -137,6 +137,7 @@ class MoonlightSession {
     bool changingProfile = false;
     int profileHeight = 0;
     int profileFps = 0;
+    int pendingWidth = 0, pendingHeight = 0;
 #endif
     uint64_t m_generation = 0;
     int m_termination_error = 0;

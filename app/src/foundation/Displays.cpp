@@ -44,7 +44,8 @@ std::vector<Display> parseDisplays(const std::string& body) {
         if (id.empty()) continue;
         auto name = field(screen, "friendly_name");
         out.push_back({std::to_string(i + 1) + ". " + (name.empty() ? id : name),
-                       "&useVdd=0&display_name=" + encode(id)});
+                       "&useVdd=0&display_name=" + encode(id),
+                       bool(json_is_true(json_object_get(screen, "is_primary")))});
     }
     auto* vdd = json_object_get(root.get(), "vdd");
     if (json_integer_value(json_object_get(vdd, "capability_version")) == 1 &&

@@ -65,7 +65,7 @@ void addActions(AppCell& cell, const std::shared_ptr<const Host>& host, int app,
     if (!server || server->profileId.empty() || server->currentGame != 0) return;
     const auto pc = server->profileId;
     if (!profiles().find(pc, app)) return;
-    cell.registerAction("app_list/last"_i18n, BUTTON_RT, [pc, app, host, start](View* view) {
+    cell.registerAction("app_list/profile"_i18n, BUTTON_RT, [pc, app, host, start](View* view) {
         auto saved = profiles().find(pc, app);
         if (!saved) return true;
         auto* dialog = new Dialog(description(*saved));

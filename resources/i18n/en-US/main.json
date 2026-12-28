@@ -56,7 +56,9 @@
     },
     "app_list": {
         "last": "Last settings",
-        "use_last": "Start with these settings",
+        "use_last": "Start",
+        "profile": "Profile",
+        "primary": "Primary",
         "forget": "Forget",
         "forgotten": "Settings for this game removed",
         "save_failed": "Could not save local settings.",

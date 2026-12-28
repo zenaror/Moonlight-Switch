@@ -9,6 +9,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from test_stream_lifecycle import FIXTURE, ROOT, method, stripped_header
 
 stubs = r"""
+struct Application { static inline int windowWidth = 1280, windowHeight = 720; };
+struct Settings {
+    static Settings& instance() { static Settings s; return s; }
+    int resolution() const { return 540; }
+    int native_resolution_scale() const { return 100; }
+};
 constexpr int CONN_STATUS_POOR = 1;
 namespace headset { void stop() {} }
 void foundationMicRequest(bool) {}
@@ -119,6 +125,51 @@ int main() {
     next.stop(false);
     next.reconnectFec(true);
     assert(starts == 8);
+    {
+        MoonlightSession scaled("host", 2);
+        scaled.setInitialProfile({-1, 75, 40, 6300, true});
+        scaled.connection_started();
+        int width, height;
+        stream_size(width, height, -1, 75);
+        assert(width == 960 && height == 540);
+        scaled.m_config.width = width;
+        scaled.m_config.height = height;
+        auto screen = [&](int w, int h, uint64_t t) {
+            Application::windowWidth = w;
+            Application::windowHeight = h;
+            fakeMs = t;
+            scaled.follow_display_size();
+        };
+        screen(0, 0, 2000);
+        screen(0, 0, 3100);
+        assert(!brls::pending && scaled.is_active());
+        screen(1920, 1080, 3200);
+        screen(1280, 720, 3999);
+        screen(1360, 768, 4020);
+        screen(1920, 1080, 4100);
+        screen(1920, 1080, 5099);
+        assert(!brls::pending && scaled.is_active());
+        screen(1920, 1080, 5100);
+        assert(brls::pending && !scaled.is_active());
+        brls::expire();
+        brls::drain();
+        stream_size(width, height, -1, 75);
+        assert(width == 1440 && height == 810);
+        scaled.m_config.width = width;
+        scaled.m_config.height = height;
+        screen(1920, 1080, 6100);
+        scaled.reconnectProfile(720, 30);
+        brls::expire();
+        brls::drain();
+        screen(1280, 720, 7100);
+        screen(1280, 720, 9100);
+        assert(!brls::pending && scaled.currentProfile().fps == 30);
+        scaled.reconnectProfile(0, 0);
+        brls::expire();
+        brls::drain();
+        assert(scaled.currentProfile().fps == 40 && scaled.currentProfile().height == -1);
+        scaled.stop(false);
+    }
 }
 """
 
@@ -131,6 +182,10 @@ def main():
     """)
     support = support.replace("struct VideoDecodeStats {};",
                               "struct VideoDecodeStats {unsigned network_dropped_frames = 0;};")
+    support = support.replace("struct STREAM_CONFIGURATION {};",
+                              "struct STREAM_CONFIGURATION { int width=0, height=0; };")
+    support = support.replace("uint64_t LiGetMillis(){return 1000;}",
+                              "uint64_t fakeMs=1000; uint64_t LiGetMillis(){return fakeMs;}")
     profiles = ROOT / "app/src/streaming/switch/GameProfiles.hpp"
     harness = support + stubs + f'\n#include "{profiles}"\n#define private public\n' + header + "\n#undef private\n"
     harness += source[source.index("int m_video_format;"):source.index("MoonlightSession* MoonlightSession::activeSession()")]
@@ -142,6 +197,8 @@ def main():
         "void MoonlightSession::connection_status_update(",
         "void MoonlightSession::stop(",
         "void MoonlightSession::restart()",
+        "static void stream_size(",
+        "void MoonlightSession::follow_display_size(",
         "void MoonlightSession::reconnectProfile(",
         "void MoonlightSession::reconnectFec(",
         "void MoonlightSession::set_suspended(",

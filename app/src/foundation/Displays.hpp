@@ -5,6 +5,7 @@
 namespace foundation {
 struct Display {
     std::string label, query;
+    bool primary = false;
 };
 std::vector<Display> parseDisplays(const std::string& body);
 std::vector<Display> listDisplays(const Endpoint& host);

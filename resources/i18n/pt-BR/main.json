@@ -56,7 +56,9 @@
     },
     "app_list": {
         "last": "Últimos ajustes",
-        "use_last": "Iniciar com estes ajustes",
+        "use_last": "Iniciar",
+        "profile": "Perfil",
+        "primary": "Principal",
         "forget": "Esquecer",
         "forgotten": "Ajustes deste jogo removidos",
         "save_failed": "Não foi possível salvar os ajustes locais.",

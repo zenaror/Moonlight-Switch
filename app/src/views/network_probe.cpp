@@ -77,7 +77,12 @@ void AppListView::checkNetworkProbe(const SERVER_DATA& data) {
             ASYNC_RELEASE
             if (generation != listGeneration) return;
             GameStreamClient::instance().setProbeAvailable(host, pc, route, available);
-            setActionAvailable(BUTTON_RB, available);
+            if (!available) return;
+            probeAction = registerAction("app_list/test_network"_i18n, BUTTON_RB, [this](View*) {
+                if (!loading && !currentApp) testNetwork();
+                return true;
+            });
+            Application::getGlobalHintsUpdateEvent()->fire();
         });
     });
 }
