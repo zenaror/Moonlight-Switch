@@ -11,3 +11,5 @@ Comparação com 5a53717d, somente Switch original.
 - **B11** — dimensões físicas no viewport do Deko3D para corrigir o enquadramento no dock. O vídeo e a interface passam a preencher a TV. Requer nova medição do custo de pós-processamento.
 - **B12** — log de negociação e envio do microfone, estado de captura e contador de pacotes na telemetria. Nenhuma alteração na seleção do dispositivo no Windows.
 - **B13** — amostragem de memória do alocador e do processo no painel detalhado, com intervalo de cinco segundos.
+- **B14** — validação das respostas de bitrate e Super Commands com o mesmo leitor XML. Liberação da lista parcial de aplicativos e comandos quando há erro de leitura.
+- **B15** — preservação da escolha de monitor durante a consulta de servidor que precede a conexão. O modo de vídeo também segue na retomada de hosts Foundation que anunciam suporte a monitor virtual sem o endpoint de bitrate.
