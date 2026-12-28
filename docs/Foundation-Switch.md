@@ -1,0 +1,44 @@
+# Foundation no Switch de primeira geração
+
+**Versão experimental.** O desenvolvimento parte de XITRIX/Moonlight-Switch em `5a53717d001ef2d42b1fc67911e59cb5956e6e7e`, no fork zenaror. A branch é `dev/foundation-switch`. Não execute a B4 nem TEST-ONLY-loss.
+
+## Instalação e uso
+
+1. Preserve seu NRO anterior, configurações e pareamentos. Descompacte o pacote na raiz do cartão, mantendo a pasta separada `switch/Moonlight-Foundation/`. A configuração existente pode ser compartilhada. Execute no modo aplicativo. Para voltar, abra o NRO anterior e restaure os ajustes anotados.
+2. Selecione o host pareado. Comece em 1280×720 a 60 FPS no portátil ou 1920×1080 a 60 FPS no dock, com aceleração H.264 ou HEVC e clocks de fábrica. Use a configuração normal para personalizar o perfil. Em resolução Nativa o mecanismo original segue as dimensões da tela após estabilização por um segundo e reconecta.
+3. Na lista de aplicativos, pressione **L** para consultar monitores quando disponível. Escolha o padrão do servidor, um dispositivo listado ou o virtual anunciado como pronto. A escolha vale para o próximo início ou retomada e pode ser perdida ao atualizar a lista. A resolução e frequência solicitadas seguem o perfil de vídeo. O host decide o modo aplicado. Não há leitura de retorno da frequência física nem instalação de drivers.
+4. Abra o menu da sessão com **− e +** na configuração padrão. Em Opções, **Bitrate alvo** altera o limite do encoder sem reiniciar o jogo. O bitrate efetivo pode ficar abaixo do limite numa cena simples. **Bitrate adaptativo** inicia desligado e usa o alvo atual como teto. A seleção manual desliga o automático. O cliente observa perdas, estado da conexão e carga de decodificação. Reduz até 30% em perda severa e recupera cerca de 5% a cada cinco janelas estáveis. A recuperação pausa se faltam pacotes antes da correção. FEC é negociado automaticamente, independente do ABR.
+5. **FPS** e **Resolução** solicitam 30/60 e 720p/1080p por reconexão, mantendo o aplicativo remoto. A imagem e o áudio são interrompidos. O perfil temporário prevalece sobre Nativa até desconectar. Bitrate, ABR, microfone e touchpad voltam ao estado inicial na reconexão. Confirme o resultado nas estatísticas.
+6. Nas estatísticas detalhadas, compare recebidos, decodificados, renderizados, apresentados pelo relógio local, quadros pulados e perdas de rede. O payload mede os bytes de vídeo entregues ao decodificador, sem paridade, áudio ou cabeçalhos. RTT e variação dependem do transporte. FEC mostra a última porcentagem observada e a contagem de pacotes de dados ausentes antes da correção na última janela reportada. A latência até o desenho não mede o atraso até os fótons da tela.
+7. **Microfone TRRS** exige suporte SDP do Foundation, entrada habilitada no PC e headset com microfone conectado ao conector de 3,5 mm. Escolha Preparar, aguarde reconectar e reabra as opções. A preparação mantém a captura desligada. Transmitir inicia captura e envio. Silenciado interrompe o envio sem fechar o dispositivo. Desligado encerra a captura. Confira o medidor do dispositivo do Foundation no Windows. Não há gravação local. O adaptador recusa listas ambíguas, entradas diferentes de BuiltInHeadset ou formato diferente de PCM16 estéreo a 48 kHz. A identificação da rota não comprova que o plugue esteja inserido. Sem Bluetooth ou USB.
+8. **Windows Precision Touchpad** envia até cinco contatos como um quadro. Use o console fora do dock. Arraste com um dedo, role e faça pinça com dois, teste gestos de três ou quatro dedos configurados no Windows. A interpretação depende do driver e do sistema do host. O modo suspende os atalhos de toque para teclado e mouse. Desligue para recuperar os gestos locais. Pressione − e + para acessar o menu.
+9. **Super Commands** só aparece quando a entrada do aplicativo na lista do servidor contém comandos aceitos pelo cliente. Confira nome e ID antes de confirmar. O servidor pode executar ações elevadas. Use apenas um PC confiável. O ACK indica recebimento, sem informar resultado. Não repita automaticamente se a resposta se perder. O cliente usa a política HTTPS do pareamento existente. Pareamentos antigos podem não possuir chave pública fixada.
+
+## Compilar em Linux x86-64
+
+Requer Git, CMake, Make, patch, Python 3, curl, tar e ferramentas GNU. Dentro do repositório na revisão desejada, rode os comandos abaixo. O primeiro baixa uma camada devkitpro/devkita64 por SHA-256 e imprime o comando export para a sessão atual. Execute essa linha antes do segundo comando. O SDK fica isolado e não contém switch-enet.
+
+```bash
+bash scripts/foundation-sdk.sh
+# Execute o export DEVKITPRO impresso acima.
+JOBS=6 bash scripts/foundation-build.sh
+```
+
+O segundo script clona o HEAD local em diretório temporário, baixa os submódulos fixados, configura Release com Deko3D e usa os shaders versionados na cópia. Imprime o diretório e hashes de `client/build/switch/Moonlight.nro` e do ELF para símbolos. Não inclui modificações sem commit. O build ID do linker pode variar com o caminho. Confira o SHA-256 do pacote recebido no diretório que contém SHA256SUMS. Não use o hash de uma compilação diferente.
+
+Para os testes locais, use GCC/G++, libexpat e Jansson de desenvolvimento. Rode `bash tests/foundation/run.sh` e os scripts Python `scripts/test_*.py`. O gerador de perda é exclusivo de árvores descartáveis de laboratório. Nunca empacote sua saída.
+
+## Manutenção e licenças
+
+O protocolo fica em `app/src/foundation`. O adaptador HTTPS usa o cliente pareado em `libgamestream`. O adaptador de áudio do Switch fica em `streaming/switch/Headset.cpp`. O CMake aplica o patch em cópias de cinco unidades do common-c, sem mudar o gitlink. Em atualizações do upstream, verifique o patch, os números de recursos e os formatos de pacote antes de compilar. O suporte adicional é condicionado ao Switch original. Nenhum trabalho foi iniciado para outros consoles.
+
+Preserve [a licença do cliente](../LICENSE) e os avisos originais. Referências consultadas e atribuições adicionais:
+
+- [Moonlight-Switch](https://github.com/XITRIX/Moonlight-Switch/tree/5a53717d001ef2d42b1fc67911e59cb5956e6e7e) e moonlight-common-c fixado em 0f8d8f8.
+- [qiin2333/moonlight-common-c](https://github.com/qiin2333/moonlight-common-c/tree/39e442e1f30c5687bab370f82f9f908063c8113f), GPLv3. Microphone.c adapta MicrophoneStream.c e Touchpad.inc usa o formato e a fila descritos em Input.h e InputStream.c. Ver também [Moonlight V+](https://github.com/qiin2333/moonlight-qt/tree/d3138f6).
+- [Foundation Sunshine instalado](https://github.com/qiin2333/Sunshine/tree/d1bf61510a20169f012deb1d8035ab9fe952696e) e [revisão consultada](https://github.com/qiin2333/Sunshine/tree/a6c372acf9d3902067bbdbf0c82931487007c98f). Referências de protocolo em nvhttp, RTSP, stream e input.
+- [libnx](https://github.com/switchbrew/libnx/blob/v4.12.0/nx/source/services/audin.c) para captura. O pipeline de reprodução continua em Audren.
+
+## Confirmar o microfone no Windows
+
+Abra `mmsys.cpl` no computador do Foundation e selecione **Gravação**. Observe o medidor de **Sunshine Virtual Microphone** quando o destino automático usar o dispositivo virtual do servidor, ou de **CABLE Output** se o backend ativo for VB-CABLE. O dispositivo padrão do Windows pode ser diferente da entrada ativa da sessão. A opção USB/IP exibida no painel do Foundation descreve o dispositivo virtual criado no PC. O console usa somente o conector TRRS. Não é necessário mudar o dispositivo padrão para medir o nível.

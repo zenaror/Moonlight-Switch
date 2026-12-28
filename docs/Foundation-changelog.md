@@ -1,0 +1,11 @@
+# Alterações experimentais do Foundation
+
+Comparação com 5a53717d, somente Switch original.
+
+- **B1 e B2** — descoberta em HTTPS pareado, nome por sessão, mudança manual de bitrate e contagem de bytes de vídeo. B2 aceita também pareamentos antigos sem chave pública salva.
+- **B3** — controle adaptativo opcional no cliente, negociação de FEC pelo SDP, resumo de perdas na fila RTP e diagnósticos. Teste de perda artificial separado da compilação normal.
+- **B4** — experimento de reconfiguração ao vivo retirado após PANIC. Não distribuído no pacote.
+- **B5 e B6** — alternância de perfil com reconexão, reinício dos contadores de rede e seleção de monitores por aplicativo iniciado ou retomado.
+- **B7 a B9** — entrada TRRS sob demanda, envio Opus nativo criptografado, Precision Touchpad e confirmação de Super Commands. Scripts de compilação isolada e testes.
+- **B10** — indicação MIC, encerramento de captura em falhas de conexão, atualização do menu após reconexão e empacotamento dos shaders versionados.
+- **B11** — dimensões físicas no viewport do Deko3D para corrigir o enquadramento no dock. O vídeo e a interface passam a preencher a TV. Requer nova medição do custo de pós-processamento.
