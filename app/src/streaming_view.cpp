@@ -459,6 +459,33 @@ static int videoFormatMask(VideoCodec codec) {
     }
 }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "foundation/Bitrate.hpp"
+
+void StreamingView::changeBitrate(int kbps, std::function<void(int)> finished) {
+    if (bitratePending || terminated || !session->is_active() || kbps < 500 || kbps > 100000)
+        return;
+    auto data = GameStreamClient::instance().server_data(host);
+    if (data.bitrateClient.empty()) return;
+    foundation::Endpoint endpoint{"https://" + data.address + ":" +
+        std::to_string(data.httpsPort), data.pinnedKey, data.bitrateClient};
+    bitratePending = true;
+    ASYNC_RETAIN
+    brls::async([ASYNC_TOKEN, endpoint, kbps, finished] {
+        bool accepted = foundation::requestBitrate(endpoint, kbps);
+        brls::sync([ASYNC_TOKEN, accepted, kbps, finished] {
+            ASYNC_RELEASE
+            bitratePending = false;
+            if (terminated || !session->is_active()) return;
+            if (accepted) bitrateTarget = kbps;
+            brls::Application::notify(accepted ? "settings/bitrate_accepted"_i18n :
+                                                "settings/bitrate_failed"_i18n);
+            finished(bitrateTarget);
+        });
+    });
+}
+#endif
+
 std::string StreamingView::buildCompactStatsText() {
     const auto& requested = session->requested_config();
     const int requestedCodec = videoFormatMask(Settings::instance().video_codec());
@@ -466,7 +493,11 @@ std::string StreamingView::buildCompactStatsText() {
     auto text = fmt::format("{}p{} | {} | {:.1f} Mbps", session->stream_height(),
                             session->stream_fps(),
                             videoFormatName(session->stream_format()),
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                            (bitrateTarget ? bitrateTarget : requested.bitrate) / 1000.0);
+#else
                             requested.bitrate / 1000.0);
+#endif
 
     if (session->stream_height() != requested.height ||
         session->stream_fps() != requested.fps ||
@@ -583,6 +614,10 @@ std::string StreamingView::buildStatsText() {
                               AVFrameHolder::instance().getFrameQueueSize(),
                               AVFrameHolder::instance().getFrameQueueTargetDepth(),
                               AVFrameHolder::instance().getFrameQueueCapacity());
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    const auto payload = session->payloadKbps.load(std::memory_order_relaxed);
+    statistics += fmt::format("\n{} | Video payload: {:.2f} Mbps", buildCompactStatsText(), payload / 1000.0);
+#endif
     return statistics;
 }
 

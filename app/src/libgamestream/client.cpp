@@ -17,6 +17,9 @@
  * along with Moonlight; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "../foundation/Bitrate.hpp"
+#endif
 #include "Settings.hpp"
 #include "client.h"
 #include "CryptoManager.hpp"
@@ -143,6 +146,17 @@ static int load_serverinfo(PSERVER_DATA server, bool https) {
     }
 
     server->paired = pairedText == "1";
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    server->foundationCandidate = false;
+    if (https && server->paired) {
+        std::string version, ai;
+        xml_search(data, "SunshineVersion", &version);
+        xml_search(data, "AiCapability", &ai);
+        server->foundationCandidate = !version.empty() &&
+            (ai == "0" || ai == "1" || version.find("杂鱼") != std::string::npos ||
+             version.find("Foundation") != std::string::npos);
+    }
+#endif
     server->currentGame =
         currentGameText.empty() ? 0 : atoi(currentGameText.c_str());
     server->supports4K = server->serverInfo.serverCodecModeSupport != 0;
@@ -574,6 +588,27 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
                  rand.hex().bytes(), rikeyid, LiGetLaunchUrlQueryParameters());
     }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    server->bitrateClient.clear();
+    if (server->foundationCandidate) {
+        foundation::Endpoint host{"https://" + server->address + ":" +
+            std::to_string(server->httpsPort), server->pinnedKey, {}};
+        // The server routes /bitrate by name. Never share "unknown" or reuse
+        // a session name after reconnect, even when resuming the same app.
+        if (foundation::supportsBitrate(host)) {
+            const auto nonce = CryptoManager::random_bytes(8);
+            if (nonce.size() == 8) {
+                const auto hex = nonce.hex();
+                const std::string name = "Moonlight-" + std::string((const char*)hex.bytes(), hex.size());
+                const auto suffix = "&clientname=" + name;
+                if (strlen(url) + suffix.size() < sizeof(url)) {
+                    strcat(url, suffix.c_str());
+                    server->bitrateClient = name;
+                }
+            }
+        }
+    }
+#endif
     if ((ret = http_request(url, &data, HTTPRequestTimeoutLong, nullptr,
                             server->pinnedKey)) == GS_OK) {
         server->currentGame = appId;

@@ -217,6 +217,10 @@ if (MOONLIGHT_APPLE_MOBILE_USE_MULTI_SDK)
     list(APPEND APP_PLATFORM_INCLUDE "${MOONLIGHT_APPLE_MOBILE_VCPKG_INCLUDE_DIR}")
 endif ()
 
+if (PLATFORM_SWITCH AND NOT PLATFORM_SWITCH2)
+    list(APPEND MAIN_SRC app/src/foundation/Bitrate.cpp)
+endif ()
+
 if (PLATFORM_SWITCH)
     list(REMOVE_ITEM MAIN_SRC ${CMAKE_CURRENT_SOURCE_DIR}/app/src/streaming/audio/SDLAudioRenderer.cpp)
 endif ()

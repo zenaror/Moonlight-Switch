@@ -150,6 +150,7 @@ int xml_search(const Data& data, const std::string node, std::string* result) {
 
     XML_ParserFree(parser);
     *result = std::string(search.memory);
+    free(search.memory);
     return GS_OK;
 }
 

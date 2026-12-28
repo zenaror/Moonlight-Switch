@@ -30,8 +30,7 @@ static bool curlGlobalInit = false;
 static std::string certificateFilePath;
 static std::string keyFilePath;
 
-CURL* makeCurl();
-void freeCurl(CURL* curl);
+#include "CurlHandle.hpp"
 
 struct HTTP_DATA {
     char* memory;

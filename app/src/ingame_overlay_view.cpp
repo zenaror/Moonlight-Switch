@@ -17,6 +17,7 @@
 #include "button_selecting_dialog.hpp"
 #include "UpscalingSupport.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <sstream>
@@ -115,6 +116,36 @@ LogoutTab::LogoutTab(StreamingView* streamView) : streamView(streamView) {
 // MARK: - Options Tab
 OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     this->inflateFromXMLRes("xml/views/ingame_overlay/options_tab.xml");
+
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    auto* bitrate = (brls::SelectorCell*)getView("runtime_bitrate");
+    const auto data = GameStreamClient::instance().server_data(streamView->getHost());
+    if (!data.bitrateClient.empty()) {
+        const int initial = Settings::instance().bitrate();
+        const int current = streamView->bitrateTarget ? streamView->bitrateTarget : initial;
+        std::vector<int> rates{500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000,
+                               12000, 15000, 20000, 25000, 30000, 40000, 50000, 75000, 100000, initial};
+        std::sort(rates.begin(), rates.end());
+        rates.erase(std::unique(rates.begin(), rates.end()), rates.end());
+        std::vector<std::string> options;
+        for (int rate : rates) options.push_back(fmt::format("{:.1f} Mbps", rate / 1000.0));
+        auto index = [rates](int value) {
+            return int(std::find(rates.begin(), rates.end(), value) - rates.begin());
+        };
+        bitrate->init("settings/bitrate_target"_i18n, options, index(current),
+            [this, bitrate, rates, index, initial](int selected) {
+                int previous = this->streamView->bitrateTarget;
+                bitrate->setSelection(index(previous ? previous : initial), true);
+                if (this->streamView->bitratePending || selected == index(previous ? previous : initial)) return;
+                auto weak = std::weak_ptr<int>(bitrateLifetime);
+                this->streamView->changeBitrate(rates.at(selected), [weak, bitrate, index, initial](int target) {
+                    if (!weak.expired()) bitrate->setSelection(index(target ? target : initial), true);
+                });
+            });
+    } else bitrate->removeFromSuperView(true);
+#else
+    getView("runtime_bitrate")->removeFromSuperView(true);
+#endif
 
     guideKeyButtons->setText("settings/guide_key_buttons"_i18n);
     setupButtonsSelectorCell(guideKeyButtons,

@@ -45,6 +45,10 @@ typedef struct _SERVER_DATA {
     unsigned short httpsPort;
     std::string serverCert;
     std::string pinnedKey;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    bool foundationCandidate = false;
+    std::string bitrateClient;
+#endif
     bool isSunshine();
 } SERVER_DATA, *PSERVER_DATA;
 

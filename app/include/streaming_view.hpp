@@ -36,6 +36,11 @@ class StreamingView : public brls::Box {
 
     void terminate(bool terminateApp);
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    int bitrateTarget = 0;
+    bool bitratePending = false;
+    void changeBitrate(int kbps, std::function<void(int)> finished);
+#endif
     Host getHost() { return host; }
 
     AppInfo getApp() { return app; }

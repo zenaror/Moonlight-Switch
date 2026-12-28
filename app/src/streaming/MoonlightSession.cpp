@@ -247,6 +247,21 @@ int MoonlightSession::video_decoder_submit_decode_unit(
         std::chrono::steady_clock::now() - age);
 
     if (m_active_session && m_active_session->m_video_decoder) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        // Single video producer. Count completed video payloads, excluding
+        // audio, FEC and transport headers. Reuse the existing monotonic clock.
+        auto& s = *m_active_session;
+        if (!s.payloadStartUs) s.payloadStartUs = now;
+        else {
+            s.payloadBytes += decode_unit->fullLength;
+            const uint64_t elapsed = now - s.payloadStartUs;
+            if (elapsed >= 1000000) {
+                s.payloadKbps.store(unsigned(s.payloadBytes * 8000 / elapsed), std::memory_order_relaxed);
+                s.payloadStartUs = now;
+                s.payloadBytes = 0;
+            }
+        }
+#endif
         return m_active_session->m_video_decoder->submit_decode_unit(
             decode_unit);
     }

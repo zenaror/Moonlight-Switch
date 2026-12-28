@@ -51,6 +51,11 @@ class MoonlightSession {
     int stream_height() const { return m_stream_height; }
     int stream_fps() const { return m_stream_fps; }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    std::atomic<unsigned> payloadKbps{0};
+    uint64_t payloadStartUs = 0;
+    uint64_t payloadBytes = 0;
+#endif
     SessionStats* session_stats() const {
         return (SessionStats*)&m_session_stats;
     }
