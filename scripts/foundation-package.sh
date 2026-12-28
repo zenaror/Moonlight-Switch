@@ -5,9 +5,11 @@ export LC_ALL=C TZ=UTC
 client=$(realpath "${1:?Informe o diretório client impresso pelo script de compilação}")
 out=$(realpath -m "${2:?Escolha um diretório de saída novo}")
 cd "$client"
-test -f build/switch/Moonlight.nro
+test -s build/switch/Moonlight.nro
 git diff --exit-code HEAD --
-if grep -q '++arrivals' build/switch/extern/foundation-common/RtpVideoQueue.c ||
+queue=build/switch/extern/foundation-common/RtpVideoQueue.c
+if [[ ! -s "$queue" || -e "$queue.original" ]] ||
+   grep -Fq '++arrivals' "$queue" ||
    compgen -G 'build/switch/TEST-ONLY-*.nro' >/dev/null; then
     echo "Use uma árvore de distribuição separada dos ensaios de perda." >&2
     exit 1
@@ -23,6 +25,7 @@ for doc in docs/Foundation-Switch.md docs/Foundation-integration.md docs/Foundat
         cp "$doc" "$out/docs/"
     fi
 done
+test -s "$out/docs/Foundation-Switch.md"
 cp LICENSE "$out/"
 cp resources/material/LICENSE.txt "$out/docs/licenses/material.txt"
 cp extern/borealis/LICENSE "$out/docs/licenses/borealis.txt"
