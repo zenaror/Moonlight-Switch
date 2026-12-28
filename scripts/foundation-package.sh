@@ -19,13 +19,11 @@ mkdir -p "$out/switch/Moonlight-Foundation" "$out/docs/licenses"
 cp build/switch/Moonlight.nro "$out/switch/Moonlight-Foundation/Moonlight-Foundation.nro"
 git rev-parse HEAD > "$out/REVISION"
 git submodule status --recursive | sed -E 's/ \(.*\)$//' > "$out/submodules.txt"
-# Distribute only the public guides and changelog tracked in this revision.
+# Include only the public guides and changelog from this commit.
 for doc in docs/Foundation-Switch.md docs/Foundation-integration.md docs/Foundation-changelog.md; do
-    if git ls-files --error-unmatch -- "$doc" >/dev/null 2>&1; then
-        cp "$doc" "$out/docs/"
-    fi
+    git show "HEAD:$doc" > "$out/$doc"
+    test -s "$out/$doc"
 done
-test -s "$out/docs/Foundation-Switch.md"
 cp LICENSE "$out/"
 cp resources/material/LICENSE.txt "$out/docs/licenses/material.txt"
 cp extern/borealis/LICENSE "$out/docs/licenses/borealis.txt"

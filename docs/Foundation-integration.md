@@ -1,6 +1,8 @@
 # Foundation Sunshine on the original Nintendo Switch
 
-This branch is in hardware testing. It builds on XITRIX/Moonlight-Switch `5a53717d` and retains the Switch hardware decoder, Deko3D, Audren and the existing input modes. Standard Sunshine testing on a physical console is deferred. Performance parity across all conditions is still under evaluation.
+**Experimental.** This branch builds on XITRIX/Moonlight-Switch `5a53717d` and retains the Switch hardware decoder, Deko3D, Audren and the existing input modes.
+
+We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy briefly interrupts audio and video while the game stays open on the PC. Standard Sunshine hardware tests and performance checks across more games are still pending.
 
 ## Quick start
 

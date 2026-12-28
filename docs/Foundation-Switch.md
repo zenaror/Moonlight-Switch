@@ -2,6 +2,8 @@
 
 **Versão experimental.** O desenvolvimento parte de XITRIX/Moonlight-Switch em `5a53717d001ef2d42b1fc67911e59cb5956e6e7e`, no fork zenaror. A branch é `dev/foundation-switch`. Não execute a B4 nem arquivos com prefixo TEST-ONLY.
 
+Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe brevemente o áudio e o vídeo e mantém o jogo aberto no PC. Ainda faltam os testes físicos com Sunshine convencional e a avaliação de desempenho em mais jogos.
+
 ## Instalação e uso
 
 1. Preserve seu NRO anterior, configurações e pareamentos. Descompacte o pacote na raiz do cartão, mantendo a pasta separada `switch/Moonlight-Foundation/`. A configuração existente pode ser compartilhada. Execute no modo aplicativo. Para voltar, abra o NRO anterior e restaure os ajustes anotados.
