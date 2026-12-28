@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Commands.hpp"
+#include "ControlReply.hpp"
+#include <algorithm>
 #include <jansson.h>
 #include <memory>
 #include <set>
@@ -24,7 +26,8 @@ std::vector<Command> parseCommands(const std::string& json) {
         if (!id || !validId(id) || !label || !*label) continue;
         if (!ids.emplace(id).second) return {};
         std::string name(label);
-        if (name.size() <= 128 && name.find_first_of("\r\n\t") == std::string::npos)
+        if (name.size() <= 128 && std::none_of(name.begin(), name.end(),
+                [](unsigned char c) { return c < 32 || c == 127; }))
             result.push_back({id, name});
     }
     return result;
@@ -33,5 +36,12 @@ std::vector<Command> parseCommands(const std::string& json) {
 std::string commandPath(const std::vector<Command>& list, size_t index) {
     if (index >= list.size() || !validId(list[index].id)) return {};
     return "/supercmd?cmdId=" + list[index].id;
+}
+
+bool commandAcknowledged(const std::string& xml) {
+    // The server acknowledges receipt even when executing a command fails.
+    detail::ControlReply reply;
+    return detail::parseControlReply(xml, "supercmd", reply) &&
+           reply.code == "200" && reply.value == "1";
 }
 }

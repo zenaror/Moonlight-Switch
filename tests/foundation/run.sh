@@ -10,7 +10,7 @@ cxx=(g++ -std=c++17 -Wall -Werror)
 "${cxx[@]}" "$tests/adaptive.cpp" -o "$out/adaptive"
 gcc -std=c11 -Wall -Werror "$tests/fec.c" "$src/FoundationFec.c" -o "$out/fec"
 for name in displays commands; do
-    "${cxx[@]}" "$tests/$name.cpp" "$src/${name^}.cpp" -l:libjansson.so.4 -o "$out/$name"
+    "${cxx[@]}" "$tests/$name.cpp" "$src/${name^}.cpp" -l:libjansson.so.4 -lexpat -o "$out/$name"
 done
 for test in bitrate adaptive fec displays commands; do
     "$out/$test"

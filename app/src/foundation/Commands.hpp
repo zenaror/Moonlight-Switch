@@ -8,5 +8,6 @@ struct Command {
 };
 std::vector<Command> parseCommands(const std::string& json);
 std::string commandPath(const std::vector<Command>& list, size_t index);
+bool commandAcknowledged(const std::string& xml);
 bool submitCommand(const Endpoint& endpoint, const std::vector<Command>& list, size_t index);
 }
