@@ -4,7 +4,7 @@
 
 We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy briefly interrupts audio and video while the game stays open on the PC. Physical tests use Foundation. Standard Sunshine compatibility checks use simulated responses.
 
-**Stability warning.** Avoid B23. A system panic occurred during a bitrate adjustment with ABR enabled. The original cause remains under investigation. From B24 onward the client opens the backlight service only for brightness operations. This frees a session that the system may need for error reporting.
+**Stability warning.** Avoid B4, B23 and B35. Three system panics occurred during testing. The reports show a failure of the system error display service. The original faults remain unidentified. Live resizing was removed and the client only opens the backlight service when reading or adjusting brightness.
 
 ## Quick start
 

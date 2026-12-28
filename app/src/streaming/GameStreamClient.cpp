@@ -656,7 +656,7 @@ void GameStreamClient::connect(const Host& host,
                          host.serverCert, callback);
 }
 
-static std::string pair_error(int status) {
+static std::string pair_error(int status, const std::string& detail) {
     switch (status) {
     case GS_PAIR_WRONG_PIN:
         return "add_host/pair_wrong_pin"_i18n;
@@ -665,7 +665,7 @@ static std::string pair_error(int status) {
     case GS_TIMEOUT:
         return "add_host/pair_timeout"_i18n;
     default:
-        return gs_error();
+        return detail;
     }
 }
 
@@ -676,17 +676,26 @@ void GameStreamClient::pair(const std::string& address, const std::string& pin,
 
     with_cached_server_data<bool>(
         address, "Firstly call connect()...", callback,
-        [this, pin, cancelled](const std::string& cachedAddress,
-                               ServerCallback<bool>& callback) {
-            int status = gs_pair(&m_server_data[cachedAddress],
-                                 (char*)pin.c_str(), cancelled.get());
-
-            brls::sync([callback, status] {
-                if (status == GS_OK) {
-                    callback(GSResult<bool>::success(true));
-                } else {
-                    callback(GSResult<bool>::failure(pair_error(status)));
+        [this, address, pin, cancelled](const std::shared_ptr<SERVER_DATA>& server,
+                                        ServerCallback<bool>& callback) {
+            const auto previousPin = server->pinnedKey;
+            int status = gs_pair(server.get(), (char*)pin.c_str(), cancelled.get());
+            const auto detail = status == GS_OK ? std::string{} : gs_error();
+            brls::sync([this, address, server, previousPin, cancelled, callback, status, detail] {
+                const auto it = m_server_data.find(address);
+                if (status != GS_OK) {
+                    callback(GSResult<bool>::failure(pair_error(status, detail), status));
+                    return;
                 }
+                if (cancelled != m_pair_cancelled || cancelled->load() || it == m_server_data.end() ||
+                    it->second.pinnedKey != previousPin || it->second.httpsPort != server->httpsPort) {
+                    callback(GSResult<bool>::failure("", GS_CANCELLED));
+                    return;
+                }
+                it->second.serverCert = server->serverCert;
+                it->second.pinnedKey = server->pinnedKey;
+                it->second.paired = server->paired;
+                callback(GSResult<bool>::success(true));
             });
         });
 }
@@ -706,14 +715,13 @@ void GameStreamClient::applist(const std::string& address,
                                ServerCallback<AppInfoList>& callback) {
     with_cached_server_data<AppInfoList>(
         address, "Firstly call connect() & pair()...", callback,
-        [this](const std::string& cachedAddress,
-               ServerCallback<AppInfoList>& callback) {
+        [](const std::shared_ptr<SERVER_DATA>& server, ServerCallback<AppInfoList>& callback) {
             PAPP_LIST list;
 
-            int status = gs_applist(&m_server_data[cachedAddress], &list);
+            int status = gs_applist(server.get(), &list);
             if (status != CURLE_OK) {
-                brls::sync([callback] {
-                    callback(GSResult<AppInfoList>::failure(gs_error()));
+                brls::sync([callback, error = gs_error()] {
+                    callback(GSResult<AppInfoList>::failure(error));
                 });
                 return;
             }
@@ -745,12 +753,8 @@ void GameStreamClient::applist(const std::string& address,
                           return a.name < b.name;
                       });
 
-            brls::sync([app_list, callback, status] {
-                if (status == GS_OK) {
-                    callback(GSResult<AppInfoList>::success(app_list));
-                } else {
-                    callback(GSResult<AppInfoList>::failure(gs_error()));
-                }
+            brls::sync([app_list, callback] {
+                callback(GSResult<AppInfoList>::success(app_list));
             });
         });
 }
@@ -764,19 +768,12 @@ void GameStreamClient::app_boxart(const std::string& address, int app_id,
                                   ServerCallback<Data>& callback) {
     with_cached_server_data<Data>(
         address, "Firstly call connect() & pair()...", callback,
-        [this, app_id](const std::string& cachedAddress,
-                       ServerCallback<Data>& callback) {
+        [app_id](const std::shared_ptr<SERVER_DATA>& server, ServerCallback<Data>& callback) {
             Data data;
-            int status =
-                gs_app_boxart(&m_server_data[cachedAddress], app_id, &data);
-
-            brls::sync([callback, data, status] {
-                if (status == GS_OK) {
-                    callback(GSResult<Data>::success(data));
-                } else {
-                    callback(GSResult<Data>::failure(gs_error()));
-                }
-            });
+            const auto result = gs_app_boxart(server.get(), app_id, &data) == GS_OK
+                                  ? GSResult<Data>::success(data)
+                                  : GSResult<Data>::failure(gs_error());
+            brls::sync([callback, result] { callback(result); });
         });
 }
 
@@ -785,27 +782,59 @@ void GameStreamClient::app_boxart(const Host& host, int app_id,
     app_boxart(active_address(host), app_id, callback);
 }
 
+std::shared_ptr<SERVER_DATA> GameStreamClient::streamServer(const std::string& address) const {
+    const auto it = m_server_data.find(address);
+    if (it == m_server_data.end()) return {};
+    auto copy = std::make_shared<SERVER_DATA>(it->second);
+    rebind_server_info(*copy);
+    return copy;
+}
+
 void GameStreamClient::start(const std::string& address,
                              STREAM_CONFIGURATION config, int app_id,
-                             ServerCallback<STREAM_CONFIGURATION>& callback) {
-    m_config = config;
+                             ServerCallback<STREAM_CONFIGURATION>& callback,
+                             std::function<bool()> cancelled) {
+    using Result = GSResult<STREAM_CONFIGURATION>;
+    const auto generation = ++m_startGeneration;
+    const auto server = streamServer(address);
+    if (!server) {
+        callback(Result::failure("Firstly call connect() & pair()..."));
+        return;
+    }
 
-    with_cached_server_data<STREAM_CONFIGURATION>(
-        address, "Firstly call connect() & pair()...", callback,
-        [this, app_id](const std::string& cachedAddress,
-                       ServerCallback<STREAM_CONFIGURATION>& callback) {
-            int status = gs_start_app(&m_server_data[cachedAddress], &m_config,
-                                      app_id, Settings::instance().sops(),
-                                      Settings::instance().play_audio(), 0x1);
-
-            brls::sync([this, callback, status] {
-                if (status == GS_OK) {
-                    callback(GSResult<STREAM_CONFIGURATION>::success(m_config));
-                } else {
-                    callback(GSResult<STREAM_CONFIGURATION>::failure(gs_error()));
-                }
-            });
+    // A launch can finish after a reconnect. Keep the HTTP worker away from
+    // the shared cache, including the borrowed pointers in SERVER_INFORMATION.
+    const bool sops = Settings::instance().sops();
+    const bool audio = Settings::instance().play_audio();
+    brls::async([this, address, server, config, app_id, sops, audio, generation,
+                 cancelled, callback]() mutable {
+        const int status = cancelled && cancelled() ? GS_CANCELLED :
+            gs_start_app(server.get(), &config, app_id, sops, audio, 0x1);
+        const auto error = status == GS_OK || status == GS_CANCELLED ? std::string{} : gs_error();
+        brls::sync([this, address, server, config, generation, cancelled, callback, status, error] {
+            const auto it = m_server_data.find(address);
+            if (generation != m_startGeneration || (cancelled && cancelled()) ||
+                it == m_server_data.end() || it->second.pinnedKey != server->pinnedKey ||
+                it->second.httpsPort != server->httpsPort) {
+                callback(Result::failure("", GS_CANCELLED));
+                return;
+            }
+            if (status != GS_OK) {
+                callback(Result::failure(error, status));
+                return;
+            }
+            // Preserve unrelated display and probe updates from the UI.
+            auto& cached = it->second;
+            cached.currentGame = server->currentGame;
+            cached.sessionUrl = server->sessionUrl;
+            cached.serverInfo.rtspSessionUrl = cached.sessionUrl ? cached.sessionUrl->c_str() : nullptr;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            cached.bitrateClient = server->bitrateClient;
+            cached.abrCapabilities = server->abrCapabilities;
+#endif
+            callback(Result::success(config));
         });
+    });
 }
 
 void GameStreamClient::start(const Host& host, STREAM_CONFIGURATION config,

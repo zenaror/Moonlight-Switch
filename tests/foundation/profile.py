@@ -9,6 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from test_stream_lifecycle import FIXTURE, ROOT, method, stripped_header
 
 stubs = r"""
+#include <memory>
+#include "switch/StreamStart.hpp"
+void LiInterruptConnection() { assert(false); }
 struct Application { static inline int windowWidth = 1280, windowHeight = 720; };
 struct Settings {
     static Settings& instance() { static Settings s; return s; }
@@ -206,7 +209,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         binary = Path(directory) / "test"
         subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", *sys.argv[1:], "-pthread",
-                        "-DPLATFORM_SWITCH", "-x", "c++", "-", "-o", str(binary)],
+                        "-DPLATFORM_SWITCH", "-Iapp/src/streaming", "-x", "c++", "-", "-o", str(binary)],
                        input=harness + scenarios, text=True, check=True)
         subprocess.run([str(binary)], check=True)
     print("PASS profile")

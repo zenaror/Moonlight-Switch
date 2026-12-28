@@ -5,6 +5,7 @@
 #include <atomic>
 #include <nanovg.h>
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include <memory>
 #include "switch/GameProfiles.hpp"
 #endif
 
@@ -131,6 +132,7 @@ class MoonlightSession {
     std::atomic<bool> m_is_terminated{false};
     std::atomic<bool> m_stop_requested{false};
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    std::shared_ptr<class StreamStart> m_start;
     bool prepareMic = false;
     game::Profile initial;
     bool m_automatic_fec = false;

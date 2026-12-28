@@ -16,11 +16,14 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 `applist.cpp` and `command_session.py` test per-app menu discovery, changed IDs and labels, duplicate confirmation, cancellation, view destruction and lost acknowledgements. The command sender is a stub.
 
+`connection.py` runs the connection, launch and touch paths against local workers. It covers out-of-order replies, cancellation before and during startup, a destroyed view, cache updates, error isolation and touch input without home indicator timers.
+
 Run the same fixtures with AddressSanitizer and UndefinedBehaviorSanitizer on Linux. For a separate ThreadSanitizer pass on the statistics producer and reader, use Clang with its compiler runtime installed.
 
 ```bash
 SANITIZE=1 bash tests/foundation/run.sh
 CXX=clang++ python3 -B tests/foundation/decoder.py -g -O1 -fsanitize=thread
+CXX=clang++ python3 -B tests/foundation/connection.py -g -O1 -fsanitize=thread
 ```
 
 ## Controlled video packet loss

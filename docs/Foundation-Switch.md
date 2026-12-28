@@ -4,7 +4,7 @@
 
 Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe brevemente o áudio e o vídeo e mantém o jogo aberto no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.
 
-**Aviso de estabilidade.** Evite a B23. Ocorreu um PANIC do sistema durante um ajuste de bitrate com ABR. A causa inicial continua em investigação. A partir da B24 o cliente só solicita o serviço de brilho enquanto lê ou ajusta a tela. Essa mudança libera uma sessão que o sistema pode precisar ao exibir erros.
+**Aviso de estabilidade.** Evite as versões B4, B23 e B35. Houve três PANICs durante os testes. Os relatórios registram uma falha do serviço de exibição de erros. A causa inicial permanece desconhecida. A troca de resolução ao vivo foi removida e o cliente só abre o serviço de brilho ao consultar ou ajustar a tela.
 
 ## Instalação e uso
 

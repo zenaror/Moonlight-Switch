@@ -132,6 +132,7 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
     GameStreamClient::instance().connect(
         host, [ASYNC_TOKEN](GSResult<SERVER_DATA> result) {
             ASYNC_RELEASE
+            if (terminated) return;
             if (!result.isSuccess()) {
                 showError(result.error(), [this]() { terminate(false); });
                 return;
@@ -164,7 +165,9 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
             session->start([ASYNC_TOKEN](GSResult<bool> result) {
                 ASYNC_RELEASE
 
+                if (terminated) return;
                 loader->setHidden(true);
+                if (result.code() == GS_CANCELLED) return;
                 if (!result.isSuccess()) {
                     showError(result.error(), [this]() { terminate(false); });
                 }
@@ -993,6 +996,9 @@ void StreamingView::handleInput() {
     MoonlightInputManager::instance().handleInput(keyboard != nullptr);
 //    }
 
+#if !defined(PLATFORM_SWITCH) || defined(PLATFORM_SWITCH2)
+    // Switch has no iOS home indicator. Cancelling a delayed callback also
+    // skips its ASYNC_RELEASE, so don't retain the view for each touch frame.
     if (!Application::currentTouchState.empty()) {
         setBottomBarStatus("2");
 
@@ -1006,6 +1012,7 @@ void StreamingView::handleInput() {
             bottombarDelayTask = -1;
         });
     }
+#endif
 }
 
 // A combo counts only when one controller holds all of its buttons, so two

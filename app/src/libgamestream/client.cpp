@@ -229,7 +229,8 @@ static int load_server_status(PSERVER_DATA server) {
     return ret;
 }
 
-static std::string _gs_error = "";
+// Concurrent cover downloads and a launch must not exchange error messages.
+static thread_local std::string _gs_error;
 
 void gs_set_error(std::string error) { _gs_error = error; }
 

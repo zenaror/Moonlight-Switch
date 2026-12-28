@@ -76,6 +76,7 @@ class GameStreamClient : public Singleton<GameStreamClient> {
 
     [[nodiscard]] std::string active_address(const Host& host) const;
 
+    std::shared_ptr<SERVER_DATA> streamServer(const std::string& address) const;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     // Browsing favorites must not insert an empty server into the cache.
     const SERVER_DATA* cachedServer(const Host& host) const {
@@ -129,7 +130,8 @@ class GameStreamClient : public Singleton<GameStreamClient> {
     void app_boxart(const Host& host, int app_id,
                     ServerCallback<Data>& callback);
     void start(const std::string& address, STREAM_CONFIGURATION config,
-               int app_id, ServerCallback<STREAM_CONFIGURATION>& callback);
+               int app_id, ServerCallback<STREAM_CONFIGURATION>& callback,
+               std::function<bool()> cancelled = {});
     void start(const Host& host, STREAM_CONFIGURATION config,
                int app_id, ServerCallback<STREAM_CONFIGURATION>& callback);
     void quit(const std::string& address, ServerCallback<bool>& callback);
@@ -141,14 +143,15 @@ class GameStreamClient : public Singleton<GameStreamClient> {
                                  const std::string& missingError,
                                  ServerCallback<T>& callback,
                                  Worker&& worker) {
-        if (m_server_data.count(address) == 0) {
+        auto server = streamServer(address);
+        if (!server) {
             callback(GSResult<T>::failure(missingError));
             return;
         }
 
-        brls::async([this, address, callback,
+        brls::async([server, callback,
                      worker = std::forward<Worker>(worker)]() mutable {
-            worker(address, callback);
+            worker(server, callback);
         });
     }
 
@@ -164,5 +167,5 @@ class GameStreamClient : public Singleton<GameStreamClient> {
 #endif
     std::map<std::string, std::string> m_active_addresses;
     std::shared_ptr<std::atomic_bool> m_pair_cancelled;
-    STREAM_CONFIGURATION m_config;
+    uint64_t m_startGeneration = 0;
 };

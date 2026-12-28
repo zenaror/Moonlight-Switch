@@ -1,6 +1,7 @@
 #include "MoonlightSession.hpp"
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "switch/Headset.hpp"
+#include "switch/StreamStart.hpp"
 #include "../foundation/FoundationFec.h"
 #include "../foundation/Microphone.h"
 #endif
@@ -61,6 +62,7 @@ MoonlightSession::MoonlightSession(const std::string& address, int app_id) {
 
 MoonlightSession::~MoonlightSession() {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (m_start) stop(false);
     headset::stop();
 #endif
     if (m_video_decoder) {
@@ -426,7 +428,12 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
     m_connection_callbacks.stageStarting = connection_stage_starting;
     m_connection_callbacks.stageComplete = connection_stage_complete;
     m_connection_callbacks.stageFailed = connection_stage_failed;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // Publish the new session on the UI thread after LiStartConnection returns.
+    m_connection_callbacks.connectionStarted = [] {};
+#else
     m_connection_callbacks.connectionStarted = connection_started;
+#endif
     m_connection_callbacks.connectionTerminated = connection_terminated;
     m_connection_callbacks.logMessage = connection_log_message;
     m_connection_callbacks.rumble = connection_rumble;
@@ -457,6 +464,45 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
         m_audio_callbacks.capabilities = m_audio_renderer->capabilities();
     }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    auto launch = m_start = std::make_shared<StreamStart>();
+    auto finish = [this, launch, callback](GSResult<bool> result) {
+        // Always release the view's pending callback on the main thread.
+        // A cancelled attempt may outlive even the session object.
+        if (launch->cancelled()) {
+            callback(GSResult<bool>::failure("", GS_CANCELLED));
+            return;
+        }
+        m_start.reset();
+        if (result.isSuccess()) connection_started();
+        callback(result);
+    };
+    GameStreamClient::instance().start(
+        m_address, m_config, m_app_id, [this, launch, finish](auto result) {
+            if (launch->cancelled() || !result.isSuccess()) {
+                finish(GSResult<bool>::failure(result.error()));
+                return;
+            }
+            auto server = GameStreamClient::instance().streamServer(m_address);
+            if (!server) {
+                finish(GSResult<bool>::failure("error/stream_start"_i18n));
+                return;
+            }
+            m_config = result.value();
+            brls::async([this, server, launch, finish] {
+                const int rc = launch->run([&] {
+                    return LiStartConnection(&server->serverInfo, &m_config,
+                        &m_connection_callbacks, &m_video_callbacks, &m_audio_callbacks,
+                        nullptr, 0, nullptr, 0);
+                });
+                // common-c already unwinds the completed stages on failure.
+                brls::sync([finish, rc] {
+                    finish(rc == 0 ? GSResult<bool>::success(true)
+                                   : GSResult<bool>::failure("error/stream_start"_i18n));
+                });
+            });
+        }, [launch] { return launch->cancelled(); });
+#else
     GameStreamClient::instance().start(
         m_address, m_config, m_app_id, [this, callback](auto result) {
             if (result.isSuccess()) {
@@ -484,6 +530,7 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
                 callback(GSResult<bool>::failure(result.error()));
             }
         });
+#endif
 }
 
 void MoonlightSession::stop(int terminate_app) {
@@ -493,6 +540,7 @@ void MoonlightSession::stop(int terminate_app) {
     m_is_active = false;
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (m_start) m_start->cancel(LiInterruptConnection);
     headset::stop();
 #endif
     if (terminate_app) {
@@ -519,6 +567,7 @@ void MoonlightSession::restart() {
 
     m_restart_pending = false;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (m_start) m_start->cancel(LiInterruptConnection);
     headset::stop();
 #endif
     m_is_active = false;
@@ -541,7 +590,8 @@ void MoonlightSession::restart() {
 #endif
     auto onRestart = [generation = m_generation](const GSResult<bool>& result) {
         brls::sync([generation, result] {
-            if (!m_active_session || m_active_session->m_generation != generation)
+            if (!m_active_session || m_active_session->m_generation != generation ||
+                m_active_session->m_stop_requested)
                 return;
             if (result.isSuccess()) {
                 brls::Logger::info("MoonlightSession: Reconnected");
