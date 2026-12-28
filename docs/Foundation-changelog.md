@@ -17,3 +17,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B17** — o microfone exige uma seção de áudio ativa que anuncie o formato Opus e os parâmetros esperados no mesmo payload. Ajustado o nome do touchpad no menu para caber ao lado de **Desligado**.
 - **B18** — controles do Foundation em uma aba própria, construída apenas quando recebe foco. O conteúdo de **Opções** voltou a ser o do cliente original.
 - **B19** — a aba **Foundation** abre primeiro quando há recursos disponíveis. As abas são criadas no menu da sessão, sem registrar funções globais com ponteiros para a transmissão. A ordem original é preservada nos demais servidores.
+- **B20** — a reconexão descarta avisos e contadores antigos. O ABR e o painel recebem amostras completas com quadros recebidos e perdidos no mesmo intervalo. A taxa de entrada passa a incluir o tempo de espera entre janelas.
