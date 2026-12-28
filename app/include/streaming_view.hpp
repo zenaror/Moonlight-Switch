@@ -62,7 +62,7 @@ class StreamingView : public brls::Box {
             session->reconnectProfile(height, fps);
         }
     }
-    bool hasProfileOverride() const { return session->hasProfileOverride(); }
+    bool canRestoreProfile() const { return session->canRestoreProfile(); }
     int activeHeight() const { return session->stream_height(); }
     int activeFps() const { return session->stream_fps(); }
     uint64_t controlGeneration = 0;

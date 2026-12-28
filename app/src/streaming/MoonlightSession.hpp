@@ -77,6 +77,7 @@ class MoonlightSession {
     bool automaticFec() const { return m_automatic_fec; }
     void reconnectFec(bool automatic);
     bool hasProfileOverride() const { return profileHeight || profileFps; }
+    bool canRestoreProfile() const;
     // A zero component leaves it unchanged. Two zeros restore both settings.
     void reconnectProfile(int height, int fps);
     std::atomic<unsigned> payloadKbps{0};

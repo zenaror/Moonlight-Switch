@@ -635,12 +635,23 @@ void MoonlightSession::reconnectFec(bool automatic) {
     restart();
 }
 
+bool MoonlightSession::canRestoreProfile() const {
+    if (!hasProfileOverride()) return false;
+    // Match start(): a profile selected with ZR takes precedence over global settings.
+    const auto& settings = Settings::instance();
+    const int height = initial.height ? initial.height : settings.resolution();
+    const int fps = initial.height ? initial.fps : settings.fps();
+    const int scale = initial.height ? initial.scale : settings.native_resolution_scale();
+    return fps > 0 && fps <= 60 &&
+           (height == -1 ? scale > 0 && scale <= 100 : height > 0 && height <= 1080);
+}
+
 void MoonlightSession::reconnectProfile(int height, int fps) {
     if (!m_is_active || m_suspended || m_stop_requested || m_is_terminated) return;
     if (height && height != 720 && height != 1080) return;
     if (fps && fps != 30 && fps != 60) return;
     if (!height && !fps) {
-        if (!hasProfileOverride()) return;
+        if (!canRestoreProfile()) return;
         profileHeight = profileFps = 0;
     }
     if (height) profileHeight = height;

@@ -190,10 +190,7 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
                 if (streamView->activeHeight() != height)
                     this->dismiss([streamView, height] { streamView->reconnectProfile(height, 0); });
             });
-        const auto& settings = Settings::instance();
-        const bool native = settings.resolution() == -1;
-        if (streamView->hasProfileOverride() && settings.fps() <= 60 &&
-            (native ? settings.native_resolution_scale() <= 100 : settings.resolution() <= 1080)) {
+        if (streamView->canRestoreProfile()) {
             restore->setText("settings/restore_profile"_i18n);
             restore->registerClickAction([this, streamView](View*) {
                 this->dismiss([streamView] { streamView->reconnectProfile(0, 0); });

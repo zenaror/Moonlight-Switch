@@ -15,8 +15,10 @@ void LiInterruptConnection() { assert(false); }
 struct Application { static inline int windowWidth = 1280, windowHeight = 720; };
 struct Settings {
     static Settings& instance() { static Settings s; return s; }
-    int resolution() const { return 540; }
-    int native_resolution_scale() const { return 100; }
+    int height=540, scale=100, rate=60;
+    int resolution() const { return height; }
+    int native_resolution_scale() const { return scale; }
+    int fps() const { return rate; }
 };
 constexpr int CONN_STATUS_POOR = 1;
 namespace headset { void stop() {} }
@@ -46,7 +48,7 @@ int main() {
     {
         MoonlightSession s("host",1);
         s.setInitialProfile({-1, 75, 40, 6300, true, foundation::AbrMode::Quality, false});
-        assert(!s.hasProfileOverride() && s.currentProfile().height == -1);
+        assert(!s.hasProfileOverride() && !s.canRestoreProfile() && s.currentProfile().height == -1);
         s.setBitrateBase(7100, foundation::AbrMode::Balanced);
         s.connection_started();
         s.reconnectProfile(0,0);
@@ -68,6 +70,12 @@ int main() {
         assert(s.currentProfile().height == 720 && s.currentProfile().fps == 60);
         assert(s.currentProfile().kbps == 7100 && s.currentProfile().mode == foundation::AbrMode::Balanced);
         assert(s.initialProfile().height == -1 && s.initialProfile().fps == 40);
+        auto& global = Settings::instance();
+        global = {1440, 100, 60};
+        assert(s.canRestoreProfile());
+        global = {-1, 200, 120};
+        assert(s.canRestoreProfile());
+        global = {};
         assert(!s.connection_status_is_poor());
         assert(!s.m_last_stats_update_ms && !s.session_stats()->video_decode_stats.network_dropped_frames);
         s.reconnectProfile(1080,0);
@@ -102,8 +110,16 @@ int main() {
     assert(starts == 4 && !brls::pending);
     brls::drain();
     GameStreamClient::instance().foundationCandidate = true;
+    for (auto unsupported : {Settings{1440, 100, 60}, Settings{-1, 200, 60}, Settings{720, 100, 120}}) {
+        Settings::instance() = unsupported;
+        assert(!next.canRestoreProfile());
+        next.reconnectProfile(0,0);
+        assert(next.hasProfileOverride() && !brls::pending);
+    }
+    Settings::instance() = {};
+    assert(next.canRestoreProfile());
     next.reconnectProfile(0,0);
-    assert(!next.hasProfileOverride() && brls::pending);
+    assert(!next.hasProfileOverride() && !next.canRestoreProfile() && brls::pending);
     brls::expire();
     brls::drain();
     assert(starts == 5 && next.is_active() && !next.hasProfileOverride());
@@ -173,6 +189,22 @@ int main() {
         assert(scaled.currentProfile().fps == 40 && scaled.currentProfile().height == -1);
         scaled.stop(false);
     }
+    {
+        Settings::instance() = {1440, 100, 60};
+        MoonlightSession game("host", 3);
+        game.setInitialProfile({720, 100, 60, 10100, true});
+        game.connection_started();
+        game.reconnectProfile(1080, 30);
+        brls::expire();
+        brls::drain();
+        assert(game.currentProfile().height == 1080 && game.canRestoreProfile());
+        game.reconnectProfile(0, 0);
+        brls::expire();
+        brls::drain();
+        assert(game.currentProfile().height == 720 && game.currentProfile().fps == 60);
+        assert(!game.canRestoreProfile() && Settings::instance().height == 1440);
+        game.stop(false);
+    }
 }
 """
 
@@ -202,6 +234,7 @@ def main():
         "void MoonlightSession::restart()",
         "static void stream_size(",
         "void MoonlightSession::follow_display_size(",
+        "bool MoonlightSession::canRestoreProfile()",
         "void MoonlightSession::reconnectProfile(",
         "void MoonlightSession::reconnectFec(",
         "void MoonlightSession::set_suspended(",
