@@ -159,23 +159,42 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
     } else mic->removeFromSuperView(true);
     auto* fps = static_cast<brls::SelectorCell*>(getView("runtime_fps"));
     auto* resolution = static_cast<brls::SelectorCell*>(getView("runtime_resolution"));
+    auto* restore = static_cast<brls::DetailCell*>(getView("restore_profile"));
     // Restrict controls to Foundation sessions with modern control negotiation.
     if (features.bitrate && foundationFecActive()) {
-        fps->init("settings/fps_request"_i18n, {"30", "60"}, streamView->activeFps() == 30 ? 0 : 1, [](int) {},
+        // Keep custom startup modes visible without treating them as presets.
+        const int rate = streamView->activeFps(), lines = streamView->activeHeight();
+        std::vector<std::string> rates{"30", "60"}, sizes{"720p", "1080p"};
+        if (rate != 30 && rate != 60) rates.push_back(std::to_string(rate));
+        if (lines != 720 && lines != 1080) sizes.push_back(std::to_string(lines) + "p");
+        fps->init("settings/fps_request"_i18n, rates, rate == 30 ? 0 : rate == 60 ? 1 : 2, [](int) {},
             [this, streamView](int selected) {
+                if (selected < 0 || selected > 1) return;
                 const int value = selected == 0 ? 30 : 60;
                 if (streamView->activeFps() != value)
                     this->dismiss([streamView, value] { streamView->reconnectProfile(0, value); });
             });
-        resolution->init("settings/res_request"_i18n, {"720p", "1080p"},
-            streamView->activeHeight() == 720 ? 0 : 1, [](int) {}, [this, streamView](int selected) {
+        resolution->init("settings/res_request"_i18n, sizes,
+            lines == 720 ? 0 : lines == 1080 ? 1 : 2, [](int) {}, [this, streamView](int selected) {
+                if (selected < 0 || selected > 1) return;
                 const int height = selected == 0 ? 720 : 1080;
                 if (streamView->activeHeight() != height)
                     this->dismiss([streamView, height] { streamView->reconnectProfile(height, 0); });
             });
+        const auto& settings = Settings::instance();
+        const bool native = settings.resolution() == -1;
+        if (streamView->hasProfileOverride() && settings.fps() <= 60 &&
+            (native ? settings.native_resolution_scale() <= 100 : settings.resolution() <= 1080)) {
+            restore->setText("settings/restore_profile"_i18n);
+            restore->registerClickAction([this, streamView](View*) {
+                this->dismiss([streamView] { streamView->reconnectProfile(0, 0); });
+                return true;
+            });
+        } else restore->removeFromSuperView(true);
     } else {
         fps->removeFromSuperView(true);
         resolution->removeFromSuperView(true);
+        restore->removeFromSuperView(true);
     }
     if (features.bitrate) {
         adaptive->init("settings/abr"_i18n, streamView->adaptiveEnabled(), [streamView](bool enabled) {

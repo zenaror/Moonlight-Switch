@@ -18,3 +18,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B18** — controles do Foundation em uma aba própria, construída apenas quando recebe foco. O conteúdo de **Opções** voltou a ser o do cliente original.
 - **B19** — a aba **Foundation** abre primeiro quando há recursos disponíveis. As abas são criadas no menu da sessão, sem registrar funções globais com ponteiros para a transmissão. A ordem original é preservada nos demais servidores.
 - **B20** — a reconexão descarta avisos e contadores antigos. O ABR e o painel recebem amostras completas com quadros recebidos e perdidos no mesmo intervalo. A taxa de entrada passa a incluir o tempo de espera entre janelas.
+- **B21** — o menu da sessão mostra os valores ativos de perfis personalizados. Depois de uma alteração, **Restaurar perfil** volta aos ajustes de vídeo iniciais compatíveis, incluindo Nativa com troca automática entre portátil e dock.

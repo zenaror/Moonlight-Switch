@@ -35,6 +35,10 @@ int main() {
     {
         MoonlightSession s("host",1);
         s.connection_started();
+        s.reconnectProfile(0,0);
+        s.reconnectProfile(720,120);
+        s.reconnectProfile(2160,60);
+        assert(!s.hasProfileOverride() && !brls::pending && !starts);
         // common-c starts the new connection in OK and only reports changes.
         // A clean reconnect need never receive an explicit OK callback.
         s.connection_status_update(CONN_STATUS_POOR);
@@ -46,6 +50,7 @@ int main() {
         brls::expire();
         brls::drain();
         assert(starts == 1 && s.is_active());
+        assert(s.hasProfileOverride() && s.profileHeight == 720 && s.profileFps == 60);
         assert(!s.connection_status_is_poor());
         assert(!s.m_last_stats_update_ms && !s.session_stats()->video_decode_stats.network_dropped_frames);
         s.reconnectProfile(1080,0);
@@ -56,6 +61,7 @@ int main() {
         s.restart();
         brls::drain();
         assert(starts == 2 && s.is_active());
+        assert(s.profileHeight == 1080 && s.profileFps == 60);
         s.reconnectProfile(0,30);
         s.stop(false);
         brls::expire();
@@ -78,6 +84,14 @@ int main() {
     next.reconnectProfile(1080,0);
     assert(starts == 4 && !brls::pending);
     brls::drain();
+    GameStreamClient::instance().foundationCandidate = true;
+    next.reconnectProfile(0,0);
+    assert(!next.hasProfileOverride() && brls::pending);
+    brls::expire();
+    brls::drain();
+    assert(starts == 5 && next.is_active() && !next.hasProfileOverride());
+    next.reconnectProfile(0,0);
+    assert(starts == 5 && !brls::pending);
 }
 """
 

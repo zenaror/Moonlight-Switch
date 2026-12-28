@@ -11,7 +11,7 @@ This branch is in hardware testing. It builds on XITRIX/Moonlight-Switch `5a5371
 
 Changing the bitrate keeps the stream open. Enable ABR to use the current target as a ceiling. A manual selection turns ABR off. Video payload can be much lower than the ceiling in a simple scene. The FEC value describes the latest video block. Small blocks can require more parity packets than data packets. Check the separate missing packet counter for losses before recovery.
 
-**FPS and resolution changes reconnect.** Audio and video pause while the game stays open on the host. A manual resolution overrides Native until disconnect. The experimental live resize path was removed after a system panic. Never use build B4 or any `TEST-ONLY` NRO for normal play.
+**FPS and resolution changes reconnect.** Audio and video pause while the game stays open on the host. A manual resolution overrides Native. Use **Restore profile** to return to your configured resolution and FPS, including automatic dock switching if you started in Native mode. This option is available for startup profiles up to 1080p60 or Native up to 1× and 60 FPS. Disconnecting also clears the overrides. The experimental live resize path was removed after a system panic. Never use build B4 or any `TEST-ONLY` NRO for normal play.
 
 ## Input and host actions
 

@@ -54,6 +54,8 @@ class MoonlightSession {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     uint64_t generation() const { return m_generation; }
     void prepareHeadset() { prepareMic = true; restart(); }
+    bool hasProfileOverride() const { return profileHeight || profileFps; }
+    // A zero component leaves it unchanged. Two zeros restore both settings.
     void reconnectProfile(int height, int fps);
     std::atomic<unsigned> payloadKbps{0};
     uint64_t payloadStartUs = 0;

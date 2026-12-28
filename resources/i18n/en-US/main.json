@@ -199,6 +199,7 @@
         "cmd_unknown": "Command receipt unconfirmed",
         "fps_request": "FPS (reconnect)",
         "res_request": "Resolution (reconnect)",
+        "restore_profile": "Restore profile (reconnect)",
         "stream_stats": "Stream statistics",
         "stream_stats_compact": "Compact",
         "stream_stats_detailed": "Detailed",

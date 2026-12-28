@@ -571,6 +571,10 @@ void MoonlightSession::reconnectProfile(int height, int fps) {
     if (!m_is_active || m_suspended || m_stop_requested || m_is_terminated) return;
     if (height && height != 720 && height != 1080) return;
     if (fps && fps != 30 && fps != 60) return;
+    if (!height && !fps) {
+        if (!hasProfileOverride()) return;
+        profileHeight = profileFps = 0;
+    }
     if (height) profileHeight = height;
     if (fps) profileFps = fps;
     changingProfile = true;
@@ -580,7 +584,7 @@ void MoonlightSession::reconnectProfile(int height, int fps) {
 
 void MoonlightSession::follow_display_size() {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    // An explicit session resolution takes precedence over Native until disconnect.
+    // Follow Native again when the temporary session profile is cleared.
     if (profileHeight) return;
 #endif
     // With the Native resolution the stream follows the display, so docking

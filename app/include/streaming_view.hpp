@@ -46,6 +46,7 @@ class StreamingView : public brls::Box {
     void reconnectProfile(int height, int fps) {
         if (!bitratePending) session->reconnectProfile(height, fps);
     }
+    bool hasProfileOverride() const { return session->hasProfileOverride(); }
     int activeHeight() const { return session->stream_height(); }
     int activeFps() const { return session->stream_fps(); }
     uint64_t controlGeneration = 0;
