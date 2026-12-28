@@ -6,6 +6,8 @@ repo=$(git -C "$base" rev-parse --show-toplevel)
 rev=$(git -C "$repo" rev-parse HEAD)
 export SOURCE_DATE_EPOCH=1796752379 TZ=UTC
 : "${DEVKITPRO:?Defina DEVKITPRO com o SDK A64 isolado, conforme docs/Foundation-Switch.md}"
+DEVKITPRO=$(realpath "$DEVKITPRO")
+export DEVKITPRO
 export DEVKITA64="$DEVKITPRO/devkitA64"
 export PATH="$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PATH"
 test -f "$DEVKITPRO/portlibs/switch/lib/libmbedtls.a"

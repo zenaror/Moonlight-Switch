@@ -24,7 +24,7 @@ bash scripts/foundation-sdk.sh
 JOBS=6 bash scripts/foundation-build.sh
 ```
 
-O segundo script clona o HEAD local em diretório temporário, baixa os submódulos fixados, configura Release com Deko3D e usa os shaders versionados na cópia. Imprime o diretório e hashes de `client/build/switch/Moonlight.nro` e do ELF para símbolos. Não inclui modificações sem commit. O build ID do linker pode variar com o caminho. Confira o SHA-256 do pacote recebido no diretório que contém SHA256SUMS. Não use o hash de uma compilação diferente.
+O segundo script clona o HEAD local em diretório temporário, baixa os submódulos fixados, configura Release com Deko3D e usa os shaders versionados na cópia. Imprime o diretório e hashes de `client/build/switch/Moonlight.nro` e do ELF para símbolos. Não inclui modificações sem commit. Mantenha o diretório relativo `build/switch` do script. O GCC normaliza os caminhos temporários do código e do SDK para que o identificador de compilação seja reproduzível. Para depurar no GDB, use `set substitute-path /src/Moonlight-Switch /caminho/do/clone`. Confira o SHA-256 do pacote recebido no diretório que contém SHA256SUMS. Não use o hash de uma compilação diferente.
 
 Para os testes locais, use GCC/G++, libexpat e Jansson de desenvolvimento. Rode `bash tests/foundation/run.sh` e os scripts Python `scripts/test_*.py`. O gerador de perda é exclusivo de árvores descartáveis de laboratório. Nunca empacote sua saída.
 
