@@ -6,6 +6,8 @@ Testamos o Foundation em um Switch de primeira geração, no portátil e no dock
 
 **Aviso de estabilidade.** Evite as versões B4, B23 e B35. Houve três PANICs durante os testes. Os relatórios registram uma falha do serviço de exibição de erros. A causa inicial permanece desconhecida. A troca de resolução ao vivo foi removida e o cliente só abre o serviço de brilho ao consultar ou ajustar a tela.
 
+Se ocorrer um PANIC, anote a versão do NRO, o horário, a última ação e a última resposta visível. Após reiniciar, preserve os arquivos novos em `atmosphere/fatal_errors`, `atmosphere/fatal_reports` e `atmosphere/crash_reports`, se houver. **Mostrar logs** exibe eventos na tela do Switch 1. Eles se perdem ao fechar o cliente. Mantenha os relatórios brutos, as configurações e os dados de pareamento em privado.
+
 ## Instalação e uso
 
 1. Preserve seu NRO anterior, configurações e pareamentos. Descompacte o pacote na raiz do cartão, mantendo a pasta separada `switch/Moonlight-Foundation/`. A configuração existente pode ser compartilhada. Execute no modo aplicativo. Para voltar, abra o NRO anterior e restaure os ajustes anotados.

@@ -6,6 +6,8 @@ We tested Foundation on a first-generation Switch in handheld and docked modes w
 
 **Stability warning.** Avoid B4, B23 and B35. Three system panics occurred during testing. The reports show a failure of the system error display service. The original faults remain unidentified. Live resizing was removed and the client only opens the backlight service when reading or adjusting brightness.
 
+If a panic occurs, note the build, local time, last action and last visible response. After restarting, keep any new files in `atmosphere/fatal_errors`, `atmosphere/fatal_reports` and `atmosphere/crash_reports`. On Switch 1, **Show logs** displays events on screen. The client discards them when it closes. Keep raw reports, settings and pairing data private.
+
 ## Quick start
 
 1. Back up the existing NRO, settings and pairings. Extract the package at the SD card root. Keep `switch/Moonlight-Foundation/Moonlight-Foundation.nro` separate from the original client. Both builds may share settings. Use application mode in the homebrew launcher. To roll back, launch the original and restore the settings you recorded.
