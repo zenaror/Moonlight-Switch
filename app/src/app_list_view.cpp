@@ -182,10 +182,19 @@ void AppListView::updateAppList() {
 
             if (result.isSuccess()) {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                const auto server = result.value();
+                if (const int delay = GameStreamClient::instance().quitRefreshDelay(server)) {
+                    ASYNC_RETAIN
+                    brls::delay(delay, [ASYNC_TOKEN] {
+                        ASYNC_RELEASE
+                        loading = false;
+                        updateAppList();
+                    });
+                    return;
+                }
                 // A new list starts at the server default. Profile reconnects
                 // within the same stream keep the chosen display.
                 GameStreamClient::instance().selectDisplay(this->host, {});
-                const auto server = result.value();
                 if (server.paired && server.foundationCandidate && server.displaySupport) offerDisplays();
                 checkNetworkProbe(server);
 #endif

@@ -29,7 +29,9 @@ Detailed statistics from B31 include gaps between draws and between decoded fram
 
 ## Last settings per game (B28, pending hardware checks)
 
-On an idle paired Foundation PC, press **A** in the app list for global settings. Use **ZR → Profile** to review an existing profile, start with those settings or forget it. The [Android V+ profile manager](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/utils/AppSettingsManager.kt#L31-L55) inspired the per-PC and per-app keys. A normal exit from an active stream saves the first profile and subsequent manual changes. Opening with **A** and making no changes preserves the existing profile.
+On an idle paired Foundation PC, press **A** in the app list for global settings. A **ZR** badge on the cover identifies games with saved settings. Use **ZR → Profile** to review an existing profile, start with those settings or forget it. The [Android V+ profile manager](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/utils/AppSettingsManager.kt#L31-L55) inspired the per-PC and per-app keys. A normal exit from an active stream saves the first profile and subsequent manual changes. Opening with **A** and making no changes preserves the existing profile.
+
+Closing a game on the PC can take a few seconds. Starting with B36, the client checks the host up to three more times if the same game still appears to be running. It sends the quit request only once. Press **X** to refresh the list manually.
 
 Profiles include Native scaling or fixed height, FPS, codec, starting bitrate, ABR mode and FEC policy. They leave display selection, mic, commands and controls alone. The local file `foundation-profiles.json` next to `settings.json` also stores the last successful network test per PC. Never publish either file.
 

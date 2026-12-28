@@ -23,7 +23,7 @@ std::string description(const Profile& p) {
                                  "settings/abr_quality"_i18n, "settings/abr_latency"_i18n};
     const auto resolution = p.height < 0 ? fmt::format("{} {}%", "settings/resolution_native"_i18n, p.scale)
                                          : fmt::format("{}p", p.height);
-    return fmt::format("{}\n{}   {} FPS   {}   {:.1f} Mbps\nABR   {}      FEC   {}",
+    return fmt::format("{}\n{}   {} FPS   {}   {:.1f} Mbps\nABR   {}\nFEC   {}",
                        "app_list/last"_i18n, resolution, p.fps, p.hevc ? "HEVC" : "H.264",
                        p.kbps / 1000., modes[int(p.mode)],
                        p.automaticFec ? "settings/fec_auto"_i18n : "settings/fec_host"_i18n);
@@ -65,7 +65,23 @@ void addActions(AppCell& cell, const std::shared_ptr<const Host>& host, int app,
     if (!server || server->profileId.empty() || server->currentGame != 0) return;
     const auto pc = server->profileId;
     if (!profiles().find(pc, app)) return;
-    cell.registerAction("app_list/profile"_i18n, BUTTON_RT, [pc, app, host, start](View* view) {
+
+    // Show saved profiles before the player focuses a game. Keep the
+    // footer shortcut too, since Borealis makes it a touch target.
+    auto* badge = new Label();
+    badge->setId("profile_shortcut");
+    badge->detach();
+    badge->setDetachedPosition(7, 8);
+    badge->setDimensions(94, 28);
+    badge->setBackgroundColor(nvgRGBA(0, 0, 0, 204));
+    badge->setCornerRadius(7);
+    badge->setFontSize(16);
+    badge->setTextColor(nvgRGB(255, 255, 255));
+    badge->setHorizontalAlign(HorizontalAlign::CENTER);
+    badge->setVerticalAlign(VerticalAlign::CENTER);
+    badge->setText(Hint::getKeyIcon(BUTTON_RT) + "  " + "app_list/profile"_i18n);
+    cell.addView(badge);
+    cell.registerAction("app_list/profile"_i18n, BUTTON_RT, [pc, app, host, start, view = &cell](View*) {
         auto saved = profiles().find(pc, app);
         if (!saved) return true;
         auto* dialog = new Dialog(description(*saved));
@@ -74,7 +90,11 @@ void addActions(AppCell& cell, const std::shared_ptr<const Host>& host, int app,
         });
         dialog->addButton("app_list/forget"_i18n, [pc, app, view] {
             if (profiles().forget(pc, app)) {
-                if (Application::getCurrentFocus() == view) view->setActionAvailable(BUTTON_RT, false);
+                if (Application::getCurrentFocus() == view) {
+                    view->setActionAvailable(BUTTON_RT, false);
+                    if (auto* hint = view->getView("profile_shortcut"))
+                        hint->setVisibility(Visibility::GONE);
+                }
                 Application::notify("app_list/forgotten"_i18n);
             } else Application::notify("app_list/save_failed"_i18n);
         });

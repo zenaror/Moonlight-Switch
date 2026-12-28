@@ -816,21 +816,28 @@ void GameStreamClient::start(const Host& host, STREAM_CONFIGURATION config,
 
 void GameStreamClient::quit(const std::string& address,
                             ServerCallback<bool>& callback) {
-    with_cached_server_data<bool>(
-        address, "Firstly call connect() & pair()...", callback,
-        [this](const std::string& cachedAddress, ServerCallback<bool>& callback) {
-            auto server_data = m_server_data[cachedAddress];
-
-            int status = gs_quit_app((PSERVER_DATA)&server_data);
-
-            brls::sync([callback, status] {
-                if (status == GS_OK) {
-                    callback(GSResult<bool>::success(true));
-                } else {
-                    callback(GSResult<bool>::failure(gs_error()));
-                }
-            });
-        });
+    const auto it = m_server_data.find(address);
+    if (it == m_server_data.end()) {
+        callback(GSResult<bool>::failure("Firstly call connect() & pair()..."));
+        return;
+    }
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    const auto request = m_quitRefresh.begin(it->second);
+    auto done = [this, request, callback](const GSResult<bool>& result) {
+        if (!result.isSuccess()) m_quitRefresh.failed(request);
+        callback(result);
+    };
+#else
+    auto done = callback;
+#endif
+    // The app list may refresh the cache while /cancel is still in flight.
+    brls::async([server = it->second, done]() mutable {
+        rebind_server_info(server);
+        const auto result = gs_quit_app(&server) == GS_OK
+                                ? GSResult<bool>::success(true)
+                                : GSResult<bool>::failure(gs_error());
+        brls::sync([done, result] { done(result); });
+    });
 }
 
 void GameStreamClient::quit(const Host& host,

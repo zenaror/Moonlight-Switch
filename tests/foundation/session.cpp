@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../../app/src/libgamestream/client.h"
+#include "../../app/src/streaming/switch/QuitRefresh.hpp"
 #include <cassert>
 
 int main() {
@@ -43,4 +44,50 @@ int main() {
     selected.displayQuery = "&useVdd=0&display_name=screen";
     host.inheritDisplay(selected);
     assert(host.displayQuery == selected.displayQuery);
+
+    using namespace std::chrono_literals;
+    const auto now = std::chrono::steady_clock::now();
+    game::QuitRefresh refresh;
+    host.profileId = "paired-pc";
+    host.currentGame = 12;
+    assert(!refresh.delayMs(host, now)); // plain disconnect
+    refresh.begin(host, now);
+    assert(refresh.delayMs(host, now) == 500);
+    assert(refresh.delayMs(host, now + 500ms) == 900);
+    assert(refresh.delayMs(host, now + 1400ms) == 1350);
+    assert(!refresh.delayMs(host, now + 2750ms));
+    refresh.begin(host, now);
+    assert(!refresh.delayMs(host, now + 5s));
+    auto stop = [&](SERVER_DATA other) {
+        refresh.begin(host, now);
+        assert(!refresh.delayMs(other, now));
+        assert(!refresh.delayMs(host, now));
+        refresh.begin(other, now);
+        assert(!refresh.delayMs(host, now));
+    };
+    changed = host;
+    changed.currentGame = 0;
+    stop(changed);
+    changed.currentGame = 13;
+    stop(changed);
+    changed = host;
+    changed.profileId = "another-pc";
+    stop(changed);
+    changed = host;
+    changed.httpsPort++;
+    stop(changed);
+    changed = host;
+    changed.paired = false;
+    stop(changed);
+    changed = host;
+    changed.foundationCandidate = false;
+    stop(changed);
+    refresh.begin(changed, now);
+    assert(!refresh.delayMs(changed, now));
+    const auto old = refresh.begin(host, now);
+    const auto current = refresh.begin(host, now);
+    refresh.failed(old);
+    assert(refresh.delayMs(host, now) == 500);
+    refresh.failed(current);
+    assert(!refresh.delayMs(host, now));
 }

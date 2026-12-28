@@ -20,7 +20,9 @@ Testamos o Foundation em um Switch de primeira geração, no portátil e no dock
 
 ### Últimos ajustes por jogo (B28, em validação)
 
-Na lista de um PC com Foundation pareado e sem jogo em execução, **A** usa as configurações gerais. Quando houver um perfil, **ZR → Perfil** mostra resolução ou escala nativa, FPS, codec, bitrate inicial, ABR e FEC. Escolha **Iniciar**, **Esquecer** ou **B** para voltar.
+Na lista de um PC com Foundation pareado e sem jogo em execução, **A** usa as configurações gerais. O selo **ZR** na capa indica que há ajustes salvos. **ZR → Perfil** mostra resolução ou escala nativa, FPS, codec, bitrate inicial, ABR e FEC. Escolha **Iniciar**, **Esquecer** ou **B** para voltar.
+
+Após **Encerrar aplicativo**, o jogo pode levar alguns segundos para fechar no PC. A partir da B36, o cliente consulta o estado até três vezes se o mesmo jogo ainda aparecer em execução. Se precisar, use **X** para atualizar a lista.
 
 Ao sair normalmente de uma transmissão ativa, o cliente cria o primeiro perfil e guarda mudanças confirmadas no menu. Usar **A** sem fazer ajustes preserva o perfil anterior. O perfil é separado por PC e aplicativo. O arquivo local `foundation-profiles.json` fica junto de `settings.json`. Ele não contém áudio, certificados, comandos, controles ou preferências de monitor. A troca de modo no dock acompanha a tela se a resolução do perfil for **Nativa**.
 

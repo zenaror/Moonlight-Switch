@@ -52,6 +52,7 @@ using ServerCallback = const std::function<void(GSResult<T>)>;
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "../foundation/Commands.hpp"
+#include "switch/QuitRefresh.hpp"
 #endif
 struct AppInfo {
     std::string name;
@@ -85,6 +86,9 @@ class GameStreamClient : public Singleton<GameStreamClient> {
         auto it = m_server_data.find(active_address(host));
         if (it != m_server_data.end() && it->second.displaySupport)
             it->second.displayQuery = query;
+    }
+    int quitRefreshDelay(const SERVER_DATA& server) {
+        return m_quitRefresh.delayMs(server);
     }
     void setProbeAvailable(const Host& host, const std::string& pc,
                            const std::string& route, bool available) {
@@ -155,6 +159,9 @@ class GameStreamClient : public Singleton<GameStreamClient> {
                               ServerCallback<SERVER_DATA>& callback);
 
     std::map<std::string, SERVER_DATA> m_server_data;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    game::QuitRefresh m_quitRefresh;
+#endif
     std::map<std::string, std::string> m_active_addresses;
     std::shared_ptr<std::atomic_bool> m_pair_cancelled;
     STREAM_CONFIGURATION m_config;

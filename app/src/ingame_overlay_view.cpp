@@ -19,6 +19,7 @@
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "foundation/FoundationFec.h"
+#include "switch_status.hpp"
 #include "bitrate_dialog.hpp"
 #include "foundation/Microphone.h"
 #include "foundation/Touchpad.h"
@@ -264,6 +265,7 @@ IngameOverlay::IngameOverlay(StreamingView* streamView)
     auto* tabs = static_cast<brls::TabFrame*>(getView("stream_tabs"));
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    placeSwitchStatus(applet);
     // TabFrame builds the first tab synchronously in pushActivity. Open the
     // smaller controls first to avoid stalling the video queue on the Switch.
     const auto data = GameStreamClient::instance().server_data(streamView->getHost());
