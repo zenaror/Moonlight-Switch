@@ -2,6 +2,8 @@
 // Adapted from qiin2333/moonlight-common-c, 39e442e1, src/MicrophoneStream.c.
 // Restrict this transport to encrypted, explicitly negotiated Foundation sessions.
 #include "Microphone.h"
+#include "Limelight-internal.h"
+#include "PlatformSockets.h"
 #include <stdatomic.h>
 #include <string.h>
 #define MIC_PACKET_MAGIC 0x12345678
@@ -17,14 +19,18 @@ bool foundationMicDescribe(const char* payload, bool encrypted) {
     micSequenceNumber = 0;
     available = encrypted && payload && strstr(payload, "a=rtpmap:96 opus/48000/2") &&
                 strstr(payload, "a=fmtp:96 minptime=20;useinbandfec=1");
-    return available && atomic_exchange(&requested, false);
+    const bool prepare = atomic_exchange(&requested, false);
+    if (available || prepare)
+        Limelog("Foundation mic: SDP Opus/48k + encryption %s, SETUP %s",
+                available ? "available" : "unavailable", prepare ? "requested" : "not requested");
+    return available && prepare;
 }
 bool foundationMicAvailable(void) { return available; }
-void foundationMicSetPort(uint16_t port) { micPort = port; }
+void foundationMicSetPort(uint16_t port) {
+    micPort = port;
+    Limelog("Foundation mic: RTSP SETUP accepted, UDP port %u, capture off", (unsigned)port);
+}
 bool foundationMicReady(void) { return available && micPort != 0; }
-
-#include "Limelight-internal.h"
-#include "PlatformSockets.h"
 
 #define MIC_IV_LEN 16
 #define MIC_HEADER_FLAGS 0x00
@@ -48,6 +54,7 @@ typedef struct _MICROPHONE_PACKET_HEADER {
 
 int foundationMicOpen(void) {
     if (!foundationMicReady() || !(EncryptionFeaturesEnabled & FOUNDATION_MIC_ENCRYPTION)) return -1;
+    Limelog("Foundation mic: encrypted UDP negotiated, host capture device selected by server");
     if (micSocket != INVALID_SOCKET) {
         return 0;
     }

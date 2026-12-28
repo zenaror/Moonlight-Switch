@@ -9,4 +9,5 @@ State state();
 void select(State state);
 void stop();
 bool failed();
+unsigned sentPackets();
 }

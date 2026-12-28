@@ -21,6 +21,7 @@
 #include "ingame_overlay_view.hpp"
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "streaming/switch/Headset.hpp"
+#include "foundation/Microphone.h"
 #endif
 #include "streaming_input_overlay.hpp"
 #include "two_finger_scroll_recognizer.hpp"
@@ -711,6 +712,12 @@ std::string StreamingView::buildStatsText() {
     if (session->is_active() && LiGetEstimatedRttInfo(&rtt, &variance))
         statistics += fmt::format(" | RTT {} ± {} ms", rtt, variance);
     if (adaptiveEnabled()) statistics += " | ABR";
+    if (foundationMicReady()) {
+        const auto state = headset::state();
+        statistics += fmt::format("\nTRRS {} | Opus UDP | {} packets sent | Output selected by host",
+            state == headset::Live ? "ON" : state == headset::Muted ? "MUTE" : "OFF",
+            headset::sentPackets());
+    }
     if (foundationFecActive()) {
         const auto counts = foundationFecWindow();
         statistics += fmt::format("\nFEC auto {}% | Missing data before recovery: {}/{}",
