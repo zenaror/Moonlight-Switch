@@ -45,6 +45,12 @@ int main() {
     host.action = R"({"bitrateApplied":true})";
     assert(state.update(host, loss, 20, 0) && state.target == 10500);
     assert(host.sample.find("\"packetLoss\":10.") != std::string::npos);
+    auto reset = state;
+    Host restarted;
+    restarted.action = R"({"bitrateApplied":true,"reason":"ABR not enabled"})";
+    assert(reset.update(restarted, ok, 1, 0) && !reset.remote && !reset.supported);
+    assert(reset.mode == AbrMode::Balanced && restarted.changes == 0);
+    assert(reset.update(restarted, ok, 1, 10000) && restarted.changes == 1);
     for (auto bad : {"{}", R"({"bitrateApplied":false})", R"({"bitrateApplied":true,"newBitrate":13001})",
                      R"({"bitrateApplied":true,"newBitrate":10})", R"({"bitrateApplied":true,"newBitrate":"8000"})"}) {
         host.action = bad;

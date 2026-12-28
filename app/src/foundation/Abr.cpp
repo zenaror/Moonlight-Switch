@@ -107,7 +107,14 @@ bool AbrState::update(AbrChannel& channel, const Window& stats, unsigned rttMs, 
     auto reply = object(channel.feedback(payload));
     if (!reply || !json_is_true(json_object_get(reply.get(), "bitrateApplied"))) return false;
     auto* rate = json_object_get(reply.get(), "newBitrate");
-    if (!rate) return true;
+    if (!rate) {
+        // The server can discard ABR state while the video session survives.
+        // This explicit no-op is safe to handle locally. An ambiguous failure
+        // still stops the controller instead of replaying a possible change.
+        auto* reason = json_string_value(json_object_get(reply.get(), "reason"));
+        if (reason && !std::strcmp(reason, "ABR not enabled")) remote = supported = false;
+        return true;
+    }
     const auto kbps = json_integer_value(rate);
     if (kbps < bounds.minimum || kbps > bounds.maximum) return false;
     // v1 applies this action before acknowledging. Do not send it twice.

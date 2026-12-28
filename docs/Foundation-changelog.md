@@ -26,3 +26,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B26** — faixas de ABR do Android V+ nos modos Equilibrado, Qualidade e Baixa latência. A seleção manual atualiza a base sem desligar o modo. O painel identifica o controle local ou do Foundation e a faixa ativa.
 - **B27** — barra para ajustar o bitrate da sessão, com prévia da faixa do ABR, confirmação, cancelamento e atalho para recuperar o valor salvo.
 - **B28** — últimos ajustes por PC e jogo em **ZR**. Aviso com opção de usar o bitrate sugerido por um teste recente apenas na sessão. A base e o modo ABR acompanham a reconexão. Validação física pendente.
+- **B29** — menos atualizações do ABR no teto estável, controle local quando o Foundation informa que o ABR foi desativado e percentual de dados ausentes antes da recuperação por FEC na conexão. Validação física pendente.

@@ -57,9 +57,30 @@ struct Window {
 
 class AdaptiveBitrate {
     unsigned unstable = 0, stable = 0, cooldown = 0;
+    unsigned quietWindows = 0;
     bool reduced = false;
 public:
     void reset() { *this = {}; }
+
+    // Evaluate the network and decoder every second. At the negotiated
+    // ceiling the host cannot probe higher, so send one out of five clean
+    // samples. Report losses and the first healthy window after them promptly.
+    bool shouldReport(int current, AbrRange range, int fps, const Window& w) {
+        if (!w.canIncrease(fps)) {
+            quietWindows = 0;
+            return w.lost && w.lost * 200.0 >= double(w.received) + w.lost;
+        }
+        if (current < range.maximum) {
+            quietWindows = 0;
+            return true;
+        }
+        if (quietWindows) {
+            --quietWindows;
+            return false;
+        }
+        quietWindows = 4;
+        return true;
+    }
 
     int next(int current, AbrRange range, int fps, const Window& w, AbrMode mode) {
         if (mode == AbrMode::Off || current < 500 || range.minimum < 500 ||

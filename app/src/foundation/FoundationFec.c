@@ -10,6 +10,8 @@ static atomic_bool requestAutomatic;
 static atomic_uint percentage;
 static _Atomic uint64_t pending, window;
 static uint64_t lastBlock, lastTime;
+static uint64_t observed, missing;
+static atomic_int sessionLoss = -1;
 static uint32_t sequence;
 
 void foundationFecRequest(bool automatic) { requestAutomatic = automatic; }
@@ -22,7 +24,10 @@ const char* foundationFecPreference(void) {
 
 void foundationFecConfigure(bool supported) {
     lastBlock = UINT64_MAX;
-    sequence = lastTime = 0;
+    lastTime = UINT64_MAX;
+    sequence = 0;
+    observed = missing = 0;
+    sessionLoss = -1;
     pending = window = 0;
     percentage = 0;
     active = supported;
@@ -31,6 +36,7 @@ void foundationFecConfigure(bool supported) {
 bool foundationFecActive(void) { return atomic_load_explicit(&active, memory_order_relaxed); }
 unsigned foundationFecPercentage(void) { return atomic_load_explicit(&percentage, memory_order_relaxed); }
 uint64_t foundationFecWindow(void) { return atomic_load_explicit(&window, memory_order_relaxed); }
+int foundationFecSessionLoss(void) { return atomic_load_explicit(&sessionLoss, memory_order_relaxed); }
 
 void foundationFecBlock(uint32_t frame, unsigned block, unsigned data, unsigned received, unsigned pct) {
     uint64_t key = ((uint64_t)frame << 8) | block;
@@ -42,14 +48,21 @@ void foundationFecBlock(uint32_t frame, unsigned block, unsigned data, unsigned 
 }
 
 bool foundationFecSummary(uint64_t nowMs, uint32_t words[3]) {
-    if (!lastTime) lastTime = nowMs;
+    if (lastTime == UINT64_MAX || nowMs < lastTime) lastTime = nowMs;
     if (nowMs - lastTime < 1000) return false;
     lastTime = nowMs;
     uint64_t counts = atomic_exchange_explicit(&pending, 0, memory_order_relaxed);
+    if ((counts >> 32) > 1000000 || (uint32_t)counts > (counts >> 32)) counts = 0;
     atomic_store_explicit(&window, counts, memory_order_relaxed);
-    if (!counts || (counts >> 32) > 1000000) return false;
+    if (!counts) return false;
     words[0] = ++sequence;
     words[1] = counts >> 32;
     words[2] = (uint32_t)counts;
+    // Accumulate once per report on the existing control thread. A quiet
+    // desktop window must not count as much as a high-motion video window.
+    observed += words[1];
+    missing += words[2];
+    atomic_store_explicit(&sessionLoss, (int)((missing * 10000 + observed / 2) / observed),
+                          memory_order_relaxed);
     return true;
 }

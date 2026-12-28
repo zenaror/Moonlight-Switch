@@ -38,6 +38,8 @@ Com ABR ligado, o valor selecionado vira o **Bitrate inicial**. Alterá-lo duran
 
 O teto do PC e o limite do cliente de 100 Mbps prevalecem. Um teto alto não garante que o console consiga sustentá-lo. Comece com um valor moderado. O painel detalhado mostra base, faixa, alvo, tráfego de vídeo e quem toma as decisões. **Foundation** usa o controle do servidor. **Local** usa o Switch quando a API é incompatível, falha na configuração ou não confirma que a IA do servidor está desligada. A recuperação considera a carga de decodificação e as perdas antes do FEC.
 
+Na B29, quando a rede permanece estável e o bitrate fica no teto, o cliente envia ao Foundation uma em cada cinco amostras saudáveis. Continua avaliando perdas e tempo de decodificação a cada segundo. Se o servidor disser que não está mais com ABR ativo, o controle passa a ser local.
+
 ### Testar a rede
 
 Com o PC pareado e sem aplicativo em execução, pressione **R** na lista de aplicativos. **Testar rede** aparece quando o Foundation anuncia o teste v1. **B** cancela. Cada teste recebe até 4 MiB do PC por HTTPS. Dispensa iPerf.
@@ -50,7 +52,7 @@ A partir da B28, se o bitrate inicial superar a sugestão em mais de 15%, o clie
 
 Em **Foundation → FEC (reconectar)**, **Servidor** usa a política definida no PC, que pode ser fixa ou automática. É o padrão no início de uma sessão. **Adaptativo** solicita ao Foundation que ajuste a paridade com base nos relatórios do cliente. Em rede estável, o servidor pode reduzir a paridade até zero. Uma perda repentina pode então afetar os primeiros quadros antes de o servidor reagir. Uma política fixa no PC pode ajudar com perdas súbitas, com o custo de enviar dados extras.
 
-O controle só aparece com suporte negociado. Mudar a preferência reconecta sem fechar o aplicativo no PC. A escolha sobrevive às trocas de perfil da mesma sessão. No painel, `FEC host` ou `FEC auto` identifica a preferência pedida, e o percentual mostra o bloco recebido. Não é necessário alterar a configuração do servidor.
+O controle só aparece com suporte negociado. Mudar a preferência reconecta sem fechar o aplicativo no PC. A escolha sobrevive às trocas de perfil da mesma sessão. No painel, `FEC host` ou `FEC auto` identifica a preferência pedida, e o percentual mostra o bloco recebido. Não é necessário alterar a configuração do servidor. Desde a B29, **Session** mostra a porcentagem de pacotes de dados ausentes antes da correção entre todos os blocos observados na conexão. Um quadro totalmente ausente pode ficar fora desse cálculo. O contador de quadros perdidos é separado.
 
 ### Configurar um Super Command no Foundation
 

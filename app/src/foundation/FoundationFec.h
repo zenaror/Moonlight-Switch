@@ -14,6 +14,9 @@ void foundationFecBlock(uint32_t frame, unsigned block, unsigned data, unsigned 
 bool foundationFecSummary(uint64_t nowMs, uint32_t words[3]);
 unsigned foundationFecPercentage(void);
 uint64_t foundationFecWindow(void);
+// Weighted missing data before recovery, in hundredths of one percent.
+// Returns -1 until a complete sample has been observed in this connection.
+int foundationFecSessionLoss(void);
 #ifdef __cplusplus
 }
 #endif

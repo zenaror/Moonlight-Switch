@@ -570,8 +570,7 @@ void StreamingView::sampleAdaptive() {
     const int local = adaptive.next(abr.target, abr.range(), fps, window, abr.mode);
     // Feedback v1 can raise bitrate on its own. Withhold a growth sample if
     // the decoder or FEC needs headroom, or when a desktop is nearly idle.
-    const bool report = abr.remote && (window.canIncrease(fps) ||
-        (window.lost && window.lost * 200.0 >= double(window.received) + window.lost));
+    const bool report = abr.remote && adaptive.shouldReport(abr.target, abr.range(), fps, window);
     if (!report && local == abr.target) return;
     uint32_t rtt = 0, variance = 0;
     if (report) LiGetEstimatedRttInfo(&rtt, &variance);
@@ -606,6 +605,7 @@ void StreamingView::submitBitrate(
             if (terminated || session->generation() != generation) return;
             bitratePending = false;
             if (!session->is_active()) return;
+            const bool switchedToLocal = accepted && !refresh && abr.remote && !state.remote;
             abr = state;
             if (refresh) {
                 if (accepted && session->initialProfile().height) {
@@ -625,6 +625,7 @@ void StreamingView::submitBitrate(
                 session->setBitrateBase(session->initialProfile().kbps, abr.mode);
             }
             if (!accepted) brls::Application::notify("settings/bitrate_failed"_i18n);
+            else if (switchedToLocal) brls::Application::notify("settings/abr_local"_i18n);
             else if (refresh) brls::Application::notify(adaptiveEnabled()
                 ? (abr.remote ? "settings/abr_server"_i18n : "settings/abr_local"_i18n)
                 : "settings/bitrate_accepted"_i18n);
@@ -789,6 +790,8 @@ std::string StreamingView::buildStatsText() {
         statistics += fmt::format("\nFEC {} {}% | Missing data before recovery: {}/{}",
             session->automaticFec() ? "auto" : "host", foundationFecPercentage(),
             uint32_t(counts), uint32_t(counts >> 32));
+        const int loss = foundationFecSessionLoss();
+        if (loss >= 0) statistics += fmt::format(" | Session {:.2f}%", loss / 100.);
     }
     // libnx can reserve most available process memory up front. The newlib
     // allocator's in-use count is more useful when comparing reconnects.
