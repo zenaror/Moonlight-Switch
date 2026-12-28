@@ -10,7 +10,7 @@
         height="auto"
         backgroundColor="@theme/brls/background">
         
-        <brls:TabFrame>
+        <brls:TabFrame id="stream_tabs">
             
             <brls:Tab label="@i18n/streaming/options" >
                 <OptionsTab />

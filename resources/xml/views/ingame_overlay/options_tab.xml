@@ -19,14 +19,6 @@
             paddingBottom="@style/brls/tab_details/padding_bottom"
             paddingLeft="@style/brls/tab_details/padding_left">
             
-            <brls:SelectorCell id="runtime_bitrate"/>
-            <brls:BooleanCell id="adaptive_bitrate"/>
-            <brls:SelectorCell id="runtime_fps"/>
-            <brls:SelectorCell id="runtime_resolution"/>
-            <brls:SelectorCell id="runtime_mic"/>
-            <brls:BooleanCell id="precision_pad"/>
-            <brls:DetailCell id="super_commands"/>
-
             <brls:Header
                 title="@i18n/streaming/input"/>
             

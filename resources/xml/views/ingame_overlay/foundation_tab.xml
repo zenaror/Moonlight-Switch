@@ -1,0 +1,32 @@
+<brls:Box
+    width="auto"
+    height="auto">
+
+    <brls:ScrollingFrame
+        width="auto"
+        height="auto"
+        axis="column"
+        alignItems="stretch"
+        grow="1.0" >
+
+        <brls:Box
+            width="10000"
+            height="auto"
+            axis="column"
+            alignItems="stretch"
+            paddingTop="@style/brls/tab_details/padding_top"
+            paddingRight="@style/brls/tab_details/padding_right"
+            paddingBottom="@style/brls/tab_details/padding_bottom"
+            paddingLeft="@style/brls/tab_details/padding_left">
+
+            <brls:SelectorCell id="runtime_bitrate"/>
+            <brls:BooleanCell id="adaptive_bitrate"/>
+            <brls:SelectorCell id="runtime_fps"/>
+            <brls:SelectorCell id="runtime_resolution"/>
+            <brls:SelectorCell id="runtime_mic"/>
+            <brls:BooleanCell id="precision_pad"/>
+            <brls:DetailCell id="super_commands"/>
+
+        </brls:Box>
+    </brls:ScrollingFrame>
+</brls:Box>

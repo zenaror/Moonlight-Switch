@@ -77,6 +77,144 @@ std::string getRcasStrengthText(float strength) {
 
 bool debug = false;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+namespace {
+struct FoundationFeatures {
+    bool bitrate, microphone, touchpad, commands;
+
+    bool any() const { return bitrate || microphone || touchpad || commands; }
+};
+
+class FoundationTab final : public brls::Box {
+  public:
+    FoundationTab(StreamingView* streamView, FoundationFeatures features);
+
+  private:
+    std::shared_ptr<int> bitrateLifetime = std::make_shared<int>(0);
+};
+
+FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures features) {
+    this->inflateFromXMLRes("xml/views/ingame_overlay/foundation_tab.xml");
+
+    auto* adaptive = static_cast<brls::BooleanCell*>(getView("adaptive_bitrate"));
+    auto* bitrate = static_cast<brls::SelectorCell*>(getView("runtime_bitrate"));
+    auto* commands = static_cast<brls::DetailCell*>(getView("super_commands"));
+    if (features.commands) {
+        const auto list = streamView->getApp().commands;
+        const auto data = GameStreamClient::instance().server_data(streamView->getHost());
+        commands->setText("Super Commands");
+        foundation::Endpoint endpoint{"https://" + data.address + ":" +
+            std::to_string(data.httpsPort), data.pinnedKey, {}};
+        commands->registerClickAction([endpoint, list](View*) {
+            auto* session = MoonlightSession::activeSession();
+            if (!session || !session->is_active()) return true;
+            std::vector<std::string> labels;
+            for (const auto& item : list) labels.push_back(item.label);
+            auto* dropdown = new Dropdown("Super Commands", labels, [](int) {}, 0,
+                [endpoint, list, generation = session->generation()](int index) {
+                    if (index < 0 || size_t(index) >= list.size()) return;
+                    auto* dialog = new Dialog("settings/cmd_confirm"_i18n + list[index].label + " [" + list[index].id + "]?");
+                    dialog->addButton("common/cancel"_i18n, [] {});
+                    dialog->addButton("settings/cmd_run"_i18n, [endpoint, list, index, generation] {
+                        auto* active = MoonlightSession::activeSession();
+                        if (!active || !active->is_active() || generation != active->generation()) return;
+                        brls::async([endpoint, list, index] {
+                            const bool ack = foundation::submitCommand(endpoint, list, index);
+                            brls::sync([ack] {
+                                brls::Application::notify(ack ? "settings/cmd_sent"_i18n : "settings/cmd_unknown"_i18n);
+                            });
+                        });
+                    });
+                    dialog->open();
+                });
+            Application::pushActivity(new Activity(dropdown));
+            return true;
+        });
+    } else commands->removeFromSuperView(true);
+    auto* pad = static_cast<brls::BooleanCell*>(getView("precision_pad"));
+    if (features.touchpad) {
+        pad->init("settings/precision_pad"_i18n, MoonlightInputManager::instance().precision, [](bool enabled) {
+            auto& inputs = MoonlightInputManager::instance();
+            inputs.releasePad();
+            inputs.precision = enabled;
+        });
+    } else pad->removeFromSuperView(true);
+    auto* mic = static_cast<brls::SelectorCell*>(getView("runtime_mic"));
+    if (features.microphone) {
+        const bool ready = foundationMicReady();
+        std::vector<std::string> modes{"settings/mic_off"_i18n};
+        if (ready) {
+            modes.push_back("settings/mic_muted"_i18n);
+            modes.push_back("settings/mic_live"_i18n);
+        } else modes.push_back("settings/mic_prepare"_i18n);
+        mic->init("settings/mic"_i18n, modes, ready ? int(headset::state()) : 0, [](int) {},
+            [this, streamView, ready](int selected) {
+                auto* active = MoonlightSession::activeSession();
+                if (!active || !active->is_active()) return;
+                if (!ready && selected == 1)
+                    this->dismiss([streamView] { streamView->prepareHeadset(); });
+                else if (ready && selected >= 0 && selected <= 2)
+                    headset::select(static_cast<headset::State>(selected));
+            });
+    } else mic->removeFromSuperView(true);
+    auto* fps = static_cast<brls::SelectorCell*>(getView("runtime_fps"));
+    auto* resolution = static_cast<brls::SelectorCell*>(getView("runtime_resolution"));
+    // Restrict controls to Foundation sessions with modern control negotiation.
+    if (features.bitrate && foundationFecActive()) {
+        fps->init("settings/fps_request"_i18n, {"30", "60"}, streamView->activeFps() == 30 ? 0 : 1, [](int) {},
+            [this, streamView](int selected) {
+                const int value = selected == 0 ? 30 : 60;
+                if (streamView->activeFps() != value)
+                    this->dismiss([streamView, value] { streamView->reconnectProfile(0, value); });
+            });
+        resolution->init("settings/res_request"_i18n, {"720p", "1080p"},
+            streamView->activeHeight() == 720 ? 0 : 1, [](int) {}, [this, streamView](int selected) {
+                const int height = selected == 0 ? 720 : 1080;
+                if (streamView->activeHeight() != height)
+                    this->dismiss([streamView, height] { streamView->reconnectProfile(height, 0); });
+            });
+    } else {
+        fps->removeFromSuperView(true);
+        resolution->removeFromSuperView(true);
+    }
+    if (features.bitrate) {
+        adaptive->init("settings/abr"_i18n, streamView->adaptiveEnabled(), [streamView](bool enabled) {
+            streamView->enableAdaptive(enabled);
+        });
+        const int initial = Settings::instance().bitrate();
+        const int current = streamView->bitrateTarget ? streamView->bitrateTarget : initial;
+        std::vector<int> rates{500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000,
+                               12000, 15000, 20000, 25000, 30000, 40000, 50000, 75000, 100000, initial, current};
+        std::sort(rates.begin(), rates.end());
+        rates.erase(std::unique(rates.begin(), rates.end()), rates.end());
+        std::vector<std::string> options;
+        for (int rate : rates) options.push_back(fmt::format("{:.1f} Mbps", rate / 1000.0));
+        auto index = [rates](int value) {
+            auto pos = std::lower_bound(rates.begin(), rates.end(), value);
+            return int(std::min(pos, rates.end() - 1) - rates.begin());
+        };
+        bitrate->init("settings/bitrate_target"_i18n, options, index(current),
+            [this, streamView, bitrate, adaptive, rates, index, initial](int selected) {
+                int previous = streamView->bitrateTarget;
+                if (streamView->adaptiveEnabled()) {
+                    streamView->enableAdaptive(false);
+                    adaptive->setOn(false);
+                }
+                bitrate->setSelection(index(previous ? previous : initial), true);
+                if (streamView->bitratePending || selected == index(previous ? previous : initial)) return;
+                auto weak = std::weak_ptr<int>(bitrateLifetime);
+                streamView->changeBitrate(rates.at(selected), [weak, bitrate, index, initial](int target) {
+                    if (!weak.expired()) bitrate->setSelection(index(target ? target : initial), true);
+                });
+            });
+    } else {
+        bitrate->removeFromSuperView(true);
+        adaptive->removeFromSuperView(true);
+    }
+}
+} // namespace
+#endif
+
 // MARK: - Ingame Overlay View
 IngameOverlay::IngameOverlay(StreamingView* streamView)
     : streamView(streamView) {
@@ -86,6 +224,24 @@ IngameOverlay::IngameOverlay(StreamingView* streamView)
         "OptionsTab", [streamView]() { return new OptionsTab(streamView); });
 
     this->inflateFromXMLRes("xml/views/ingame_overlay/overlay.xml");
+
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // TabFrame creates only the focused tab. Keep the original options and
+    // disconnect shortcuts intact, without building extra cells on every open.
+    const auto data = GameStreamClient::instance().server_data(streamView->getHost());
+    if (data.foundationCandidate && data.paired) {
+        const FoundationFeatures features{
+            !data.bitrateClient.empty(), foundationMicAvailable(),
+            (LiGetHostFeatureFlags() & FOUNDATION_PAD_FRAMES) != 0,
+            !streamView->getApp().commands.empty()};
+        if (features.any()) {
+            auto* tabs = static_cast<brls::TabFrame*>(getView("stream_tabs"));
+            tabs->addTab("Foundation", [streamView, features] {
+                return new FoundationTab(streamView, features);
+            });
+        }
+    }
+#endif
 
     addGestureRecognizer(
         new TapGestureRecognizer([this](TapGestureStatus status, Sound* sound) {
@@ -123,132 +279,6 @@ LogoutTab::LogoutTab(StreamingView* streamView) : streamView(streamView) {
 // MARK: - Options Tab
 OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     this->inflateFromXMLRes("xml/views/ingame_overlay/options_tab.xml");
-
-#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    auto* adaptive = static_cast<brls::BooleanCell*>(getView("adaptive_bitrate"));
-    auto* bitrate = static_cast<brls::SelectorCell*>(getView("runtime_bitrate"));
-    const auto data = GameStreamClient::instance().server_data(streamView->getHost());
-    auto* commands = static_cast<brls::DetailCell*>(getView("super_commands"));
-    const auto list = streamView->getApp().commands;
-    if (data.foundationCandidate && data.paired && !list.empty()) {
-        commands->setText("Super Commands");
-        foundation::Endpoint endpoint{"https://" + data.address + ":" +
-            std::to_string(data.httpsPort), data.pinnedKey, {}};
-        commands->registerClickAction([endpoint, list](View*) {
-            auto* session = MoonlightSession::activeSession();
-            if (!session || !session->is_active()) return true;
-            std::vector<std::string> labels;
-            for (const auto& item : list) labels.push_back(item.label);
-            auto* dropdown = new Dropdown("Super Commands", labels, [](int) {}, 0,
-                [endpoint, list, generation = session->generation()](int index) {
-                    if (index < 0 || size_t(index) >= list.size()) return;
-                    auto* dialog = new Dialog("settings/cmd_confirm"_i18n + list[index].label + " [" + list[index].id + "]?");
-                    dialog->addButton("common/cancel"_i18n, [] {});
-                    dialog->addButton("settings/cmd_run"_i18n, [endpoint, list, index, generation] {
-                        auto* active = MoonlightSession::activeSession();
-                        if (!active || !active->is_active() || generation != active->generation()) return;
-                        brls::async([endpoint, list, index] {
-                            const bool ack = foundation::submitCommand(endpoint, list, index);
-                            brls::sync([ack] {
-                                brls::Application::notify(ack ? "settings/cmd_sent"_i18n : "settings/cmd_unknown"_i18n);
-                            });
-                        });
-                    });
-                    dialog->open();
-                });
-            Application::pushActivity(new Activity(dropdown));
-            return true;
-        });
-    } else commands->removeFromSuperView(true);
-    auto* pad = static_cast<brls::BooleanCell*>(getView("precision_pad"));
-    if (data.foundationCandidate && (LiGetHostFeatureFlags() & FOUNDATION_PAD_FRAMES)) {
-        pad->init("settings/precision_pad"_i18n, MoonlightInputManager::instance().precision, [](bool enabled) {
-            auto& inputs = MoonlightInputManager::instance();
-            inputs.releasePad();
-            inputs.precision = enabled;
-        });
-    } else pad->removeFromSuperView(true);
-    auto* mic = static_cast<brls::SelectorCell*>(getView("runtime_mic"));
-    if (data.foundationCandidate && foundationMicAvailable()) {
-        const bool ready = foundationMicReady();
-        std::vector<std::string> modes{"settings/mic_off"_i18n};
-        if (ready) {
-            modes.push_back("settings/mic_muted"_i18n);
-            modes.push_back("settings/mic_live"_i18n);
-        } else modes.push_back("settings/mic_prepare"_i18n);
-        mic->init("settings/mic"_i18n, modes, ready ? int(headset::state()) : 0, [](int) {},
-            [this, streamView, ready](int selected) {
-                auto* active = MoonlightSession::activeSession();
-                if (!active || !active->is_active()) return;
-                if (!ready && selected == 1)
-                    this->dismiss([streamView] { streamView->prepareHeadset(); });
-                else if (ready && selected >= 0 && selected <= 2)
-                    headset::select(static_cast<headset::State>(selected));
-            });
-    } else mic->removeFromSuperView(true);
-    auto* fps = static_cast<brls::SelectorCell*>(getView("runtime_fps"));
-    auto* resolution = static_cast<brls::SelectorCell*>(getView("runtime_resolution"));
-    // Restrict controls to Foundation sessions with modern control negotiation.
-    if (!data.bitrateClient.empty() && foundationFecActive()) {
-        fps->init("settings/fps_request"_i18n, {"30", "60"}, streamView->activeFps() == 30 ? 0 : 1, [](int) {},
-            [this, streamView](int selected) {
-                const int value = selected == 0 ? 30 : 60;
-                if (streamView->activeFps() != value)
-                    this->dismiss([streamView, value] { streamView->reconnectProfile(0, value); });
-            });
-        resolution->init("settings/res_request"_i18n, {"720p", "1080p"},
-            streamView->activeHeight() == 720 ? 0 : 1, [](int) {}, [this, streamView](int selected) {
-                const int height = selected == 0 ? 720 : 1080;
-                if (streamView->activeHeight() != height)
-                    this->dismiss([streamView, height] { streamView->reconnectProfile(height, 0); });
-            });
-    } else {
-        fps->removeFromSuperView(true);
-        resolution->removeFromSuperView(true);
-    }
-    if (!data.bitrateClient.empty()) {
-        adaptive->init("settings/abr"_i18n, streamView->adaptiveEnabled(), [streamView](bool enabled) {
-            streamView->enableAdaptive(enabled);
-        });
-        const int initial = Settings::instance().bitrate();
-        const int current = streamView->bitrateTarget ? streamView->bitrateTarget : initial;
-        std::vector<int> rates{500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000,
-                               12000, 15000, 20000, 25000, 30000, 40000, 50000, 75000, 100000, initial, current};
-        std::sort(rates.begin(), rates.end());
-        rates.erase(std::unique(rates.begin(), rates.end()), rates.end());
-        std::vector<std::string> options;
-        for (int rate : rates) options.push_back(fmt::format("{:.1f} Mbps", rate / 1000.0));
-        auto index = [rates](int value) {
-            auto pos = std::lower_bound(rates.begin(), rates.end(), value);
-            return int(std::min(pos, rates.end() - 1) - rates.begin());
-        };
-        bitrate->init("settings/bitrate_target"_i18n, options, index(current),
-            [this, bitrate, adaptive, rates, index, initial](int selected) {
-                int previous = this->streamView->bitrateTarget;
-                if (this->streamView->adaptiveEnabled()) {
-                    this->streamView->enableAdaptive(false);
-                    adaptive->setOn(false);
-                }
-                bitrate->setSelection(index(previous ? previous : initial), true);
-                if (this->streamView->bitratePending || selected == index(previous ? previous : initial)) return;
-                auto weak = std::weak_ptr<int>(bitrateLifetime);
-                this->streamView->changeBitrate(rates.at(selected), [weak, bitrate, index, initial](int target) {
-                    if (!weak.expired()) bitrate->setSelection(index(target ? target : initial), true);
-                });
-            });
-    } else {
-        bitrate->removeFromSuperView(true);
-        adaptive->removeFromSuperView(true);
-    }
-#else
-    getView("runtime_bitrate")->removeFromSuperView(true);
-    getView("adaptive_bitrate")->removeFromSuperView(true);
-    getView("runtime_fps")->removeFromSuperView(true);
-    getView("runtime_resolution")->removeFromSuperView(true);
-    getView("runtime_mic")->removeFromSuperView(true);
-    getView("precision_pad")->removeFromSuperView(true);
-    getView("super_commands")->removeFromSuperView(true);
-#endif
 
     guideKeyButtons->setText("settings/guide_key_buttons"_i18n);
     setupButtonsSelectorCell(guideKeyButtons,

@@ -48,9 +48,6 @@ class OptionsTab : public brls::Box {
   private:
     StreamingView* streamView;
 
-#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    std::shared_ptr<int> bitrateLifetime = std::make_shared<int>(0);
-#endif
     static std::string getTextFromButtons(std::vector<brls::ControllerButton> buttons);
     static NVGcolor getColorFromButtons(const std::vector<brls::ControllerButton>& buttons);
     void setupButtonsSelectorCell(brls::DetailCell* cell, const std::vector<brls::ControllerButton>& buttons);
