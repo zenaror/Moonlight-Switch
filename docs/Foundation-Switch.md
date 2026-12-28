@@ -4,6 +4,8 @@
 
 Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe brevemente o áudio e o vídeo e mantém o jogo aberto no PC. Ainda faltam os testes físicos com Sunshine convencional e a avaliação de desempenho em mais jogos.
 
+**Aviso de estabilidade.** Evite a B23. Ocorreu um PANIC do sistema durante um ajuste de bitrate com ABR. A causa inicial continua em investigação. A partir da B24 o cliente só solicita o serviço de brilho enquanto lê ou ajusta a tela. Essa mudança libera uma sessão que o sistema pode precisar ao exibir erros.
+
 ## Instalação e uso
 
 1. Preserve seu NRO anterior, configurações e pareamentos. Descompacte o pacote na raiz do cartão, mantendo a pasta separada `switch/Moonlight-Foundation/`. A configuração existente pode ser compartilhada. Execute no modo aplicativo. Para voltar, abra o NRO anterior e restaure os ajustes anotados.

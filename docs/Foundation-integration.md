@@ -4,6 +4,8 @@
 
 We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy briefly interrupts audio and video while the game stays open on the PC. Standard Sunshine hardware tests and performance checks across more games are still pending.
 
+**Stability warning.** Avoid B23. A system panic occurred during a bitrate adjustment with ABR enabled. The original cause remains under investigation. From B24 onward the client opens the backlight service only for brightness operations. This frees a session that the system may need for error reporting.
+
 ## Quick start
 
 1. Back up the existing NRO, settings and pairings. Extract the package at the SD card root. Keep `switch/Moonlight-Foundation/Moonlight-Foundation.nro` separate from the original client. Both builds may share settings. Use application mode in the homebrew launcher. To roll back, launch the original and restore the settings you recorded.

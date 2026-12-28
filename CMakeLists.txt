@@ -241,8 +241,12 @@ elseif (PLATFORM_SWITCH)
         # base lib
         nx m
     )
+    set(switch_wrapper "${BOREALIS_LIBRARY}/lib/platforms/switch/switch_wrapper.c")
+    if (NOT PLATFORM_SWITCH2)
+        include(app/src/switch/backlight.cmake)
+    endif ()
     list(APPEND MAIN_SRC
-            ${BOREALIS_LIBRARY}/lib/platforms/switch/switch_wrapper.c
+            "${switch_wrapper}"
             app/src/switch/wrapper.c
             )
 elseif (PLATFORM_PSV)

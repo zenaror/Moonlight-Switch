@@ -1,0 +1,25 @@
+--- a/switch_wrapper.c
++++ b/switch_wrapper.c
+@@ -140,3 +140,2 @@
+     nifmInitialize(NifmServiceType_User);
+-    lblInitialize();
+ }
+@@ -148,4 +147,2 @@
+-    // backlight
+-    lblExit();
+     // network state
+     nifmExit();
+--- a/switch_platform.cpp
++++ b/switch_platform.cpp
+@@ -185,3 +185,5 @@
+     if (brightness > 1) brightness = 1.0f;
++    if (R_FAILED(lblInitialize())) return;
+     lblSetCurrentBrightnessSetting(brightness);
++    lblExit();
+ }
+@@ -191,3 +193,5 @@
+     float brightness = 0.0f;
++    if (R_FAILED(lblInitialize())) return brightness;
+     lblGetCurrentBrightnessSetting(&brightness);
++    lblExit();
+     return brightness;

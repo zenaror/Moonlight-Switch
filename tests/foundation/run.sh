@@ -34,3 +34,4 @@ done
 python3 -B "$tests/profile.py" "${flags[@]}"
 python3 -B "$tests/decoder.py" "${flags[@]}"
 python3 -B "$tests/launch.py" "${flags[@]}"
+python3 -B "$tests/backlight.py" "${flags[@]}"
