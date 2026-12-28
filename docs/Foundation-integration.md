@@ -19,6 +19,12 @@ Changing the bitrate keeps the stream open. Enable ABR to use the current target
 
 **FPS and resolution changes reconnect.** Audio and video pause while the game stays open on the host. A manual resolution overrides Native. Use **Restore profile** to return to your configured resolution and FPS, including automatic dock switching if you started in Native mode. This option is available for startup profiles up to 1080p60 or Native up to 1× and 60 FPS. Disconnecting also clears the overrides. The experimental live resize path was removed after a system panic. Never use build B4 or any `TEST-ONLY` NRO for normal play.
 
+## Test the connection before playing
+
+Press **R** in the paired PC's app list when no app is running. **Test network** appears if the host offers version 1 of the [Foundation bandwidth probe](https://github.com/AlkaidLab/foundation-sunshine/blob/344242d644835f6b00880cce5558d277a30a146c/src/nvhttp/network_probe.cpp). Press **B** to cancel. The test downloads up to 4 MiB from the PC over HTTPS. No iPerf installation is required.
+
+Following [Moonlight V+](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/nvstream/http/NvHTTP.kt#L1110-L1209), the client drops the first of four requests and reports mean HTTPS response time, mean absolute variation between consecutive responses and download throughput. Suggested starting bitrates use 65% of measured speed, rounded down to 0.5 Mbps steps and limited to 10 Mbps for 720p60 or 20 Mbps for 1080p60. This short sample cannot predict video loss, decoding load or sustained performance. It leaves settings and ABR unchanged.
+
 ## Input and host actions
 
 - **Microphone** — Connect a 3.5 mm TRRS headset. Choose **Prepare**, wait for the reconnect and reopen the menu. Capture stays off until you select **Transmit**. A red MIC indicator shows when sending. Mute stops transmission and Off closes capture. On Windows, open `mmsys.cpl` and check the Recording meter for the active Foundation destination. Automatic may use Sunshine Virtual Microphone even when the Windows default is CABLE Output. For VB-CABLE, check CABLE Output. The client does not switch the Windows default device.
@@ -32,6 +38,7 @@ The Switch 1 build uses the pinned common-c submodule. CMake patches copies of f
 | Feature | Availability and message | Integration point |
 |---|---|---|
 | Host detection | Paired HTTPS server information with Foundation version or capability markers. Individual checks below decide which controls appear. | `libgamestream/client.cpp`, `FoundationHttp.cpp` |
+| Network test | Check `/api/network/capabilities` for `bandwidth-probe-v1`. On request, count the bytes of `/api/network/probe` and check version, nonce and length. No automatic retries. | `NetworkProbe.cpp`, `FoundationHttp.cpp`, `views/network_probe.cpp` |
 | Bitrate | Probe the empty `/bitrate` request for the expected missing-parameter response. Assign a fresh client name on launch or resume. Check the echoed name and kbps in the acknowledgement. | `Bitrate.cpp`, `ControlReply.hpp` |
 | ABR | Use the live bitrate path. Sample received and lost frames, decode load, connection quality and packets missing before FEC recovery. Hold increases while the loss window is elevated. | `AdaptiveBitrate.hpp`, `streaming_view.cpp` |
 | Adaptive FEC | Require SDP `x-ss-video[0].fecControlVersion` 1. Request host policy (`-2`) or adaptive parity (`-1`) with summary version 1. Send block totals in control message `0x5510` at most once a second. | `FoundationFec.c`, `common-c.patch` |

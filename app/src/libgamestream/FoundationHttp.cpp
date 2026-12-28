@@ -2,6 +2,9 @@
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "../foundation/Displays.hpp"
 #include "../foundation/Commands.hpp"
+#include "../foundation/NetworkProbe.hpp"
+#include "CryptoManager.hpp"
+#include <chrono>
 #include <curl/curl.h>
 #include <memory>
 #include "CurlHandle.hpp"
@@ -15,19 +18,24 @@ size_t receive(char* bytes, size_t size, size_t count, void* context) {
     return size * count;
 }
 
-std::string get(const Endpoint& endpoint, const std::string& path) {
-    if (path.empty() || endpoint.baseUrl.compare(0, 8, "https://") != 0)
-        return {};
-    std::string body;
-    const auto url = endpoint.baseUrl + path;
-    std::unique_ptr<CURL, decltype(&freeCurl)> handle(makeCurl(), freeCurl);
+using Handle = std::unique_ptr<CURL, decltype(&freeCurl)>;
+Handle pairedHandle(const Endpoint& endpoint) {
+    Handle handle(makeCurl(), freeCurl);
     CURL* curl = handle.get();
-    if (!curl || curl_easy_setopt(curl, CURLOPT_VERBOSE, 0L) != CURLE_OK ||
-        curl_easy_setopt(curl, CURLOPT_URL, url.c_str()) != CURLE_OK ||
+    if (!curl || endpoint.baseUrl.compare(0, 8, "https://") != 0 ||
+        curl_easy_setopt(curl, CURLOPT_VERBOSE, 0L) != CURLE_OK ||
+        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L) != CURLE_OK ||
         // Existing GameStream pairings can predate server certificate storage.
         // When a pin is available it is mandatory, even if the backend rejects it.
         (!endpoint.pin.empty() && curl_easy_setopt(curl, CURLOPT_PINNEDPUBLICKEY,
-                                                  endpoint.pin.c_str()) != CURLE_OK) ||
+                                                  endpoint.pin.c_str()) != CURLE_OK))
+        handle.reset();
+    return handle;
+}
+
+std::string get(CURL* curl, const std::string& url) {
+    std::string body;
+    if (!curl || curl_easy_setopt(curl, CURLOPT_URL, url.c_str()) != CURLE_OK ||
         curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 1500L) != CURLE_OK ||
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, receive) != CURLE_OK ||
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body) != CURLE_OK ||
@@ -37,7 +45,82 @@ std::string get(const Endpoint& endpoint, const std::string& path) {
         return {};
     return body;
 }
+
+std::string get(const Endpoint& endpoint, const std::string& path) {
+    if (path.empty()) return {};
+    return get(pairedHandle(endpoint).get(), endpoint.baseUrl + path);
 }
+
+using Clock = std::chrono::steady_clock;
+struct Transfer {
+    ProbeSample sample;
+    Clock::time_point start{};
+};
+
+size_t probeHeader(char* bytes, size_t size, size_t count, void* context) {
+    auto& transfer = *static_cast<Transfer*>(context);
+    std::string_view line(bytes, size * count);
+    if (!transfer.sample.header(line)) return 0;
+    if (line == "\r\n" || line == "\n") transfer.start = Clock::now();
+    return line.size();
+}
+
+size_t probeBody(char*, size_t size, size_t count, void* context) {
+    auto& transfer = *static_cast<Transfer*>(context);
+    return transfer.sample.consume(size * count) ? size * count : 0;
+}
+
+int checkCancel(void* context, curl_off_t, curl_off_t, curl_off_t, curl_off_t) {
+    return static_cast<const std::atomic_bool*>(context)->load() ? 1 : 0;
+}
+}
+
+bool supportsNetworkProbe(const Endpoint& host) {
+    return networkProbeBytes(get(host, probeCapabilitiesPath)) != 0;
+}
+
+ProbeResult runNetworkProbe(const Endpoint& host, const std::atomic_bool& cancelled) {
+    auto handle = pairedHandle(host);
+    auto* curl = handle.get();
+    if (!curl || curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancelled) != CURLE_OK ||
+        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, checkCancel) != CURLE_OK ||
+        curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L) != CURLE_OK) return {};
+
+    std::array<double, 4> requests{};
+    size_t bytes = 0;
+    for (double& ms : requests) {
+        if (cancelled.load()) return {};
+        auto start = Clock::now();
+        auto response = get(curl, host.baseUrl + probeCapabilitiesPath);
+        ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+        auto advertised = networkProbeBytes(response);
+        if (!advertised || (bytes && bytes != advertised)) return {};
+        bytes = advertised;
+    }
+    const auto token = CryptoManager::random_bytes(16);
+    if (token.size() != 16 || cancelled.load()) return {};
+    const auto hex = token.hex();
+    const std::string nonce(reinterpret_cast<const char*>(hex.bytes()), hex.size());
+    const auto url = host.baseUrl + probePath + "?bytes=" + std::to_string(bytes) + "&nonce=" + nonce;
+    Transfer transfer{ProbeSample(bytes, nonce)};
+    if (curl_easy_setopt(curl, CURLOPT_URL, url.c_str()) != CURLE_OK ||
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 10000L) != CURLE_OK ||
+        curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, probeHeader) != CURLE_OK ||
+        curl_easy_setopt(curl, CURLOPT_HEADERDATA, &transfer) != CURLE_OK ||
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, probeBody) != CURLE_OK ||
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &transfer) != CURLE_OK) return {};
+
+    auto result = curl_easy_perform(curl);
+    auto end = Clock::now();
+    long status = 0;
+    if (cancelled.load() || curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status) != CURLE_OK)
+        return {};
+    if (status == 409) return {ProbeStatus::Streaming};
+    if (status == 429) return {ProbeStatus::Limited};
+    if (status != 200 || result != CURLE_OK || transfer.start == Clock::time_point{}) return {};
+    return transfer.sample.measure(std::chrono::duration<double>(end - transfer.start).count(), requests);
+}
+
 std::vector<Display> listDisplays(const Endpoint& host) {
     return parseDisplays(get(host, "/displays"));
 }

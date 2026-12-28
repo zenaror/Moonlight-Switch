@@ -40,5 +40,10 @@ class AppListView : public Box {
     void setCurrentApp(const AppInfo& app);
     void terninateApp();
     void updateAppList();
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    unsigned listGeneration = 0;
+    void checkNetworkProbe(const SERVER_DATA& data);
+    void testNetwork();
+#endif
     void updateFavoriteAction(AppCell* cell, Host host, const AppInfo& app);
 };

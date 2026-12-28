@@ -41,7 +41,18 @@
         "search_refresh": "Atualizar",
         "try_connect": "Tentando conectar ao host"
     },
+    "probe": {
+        "running": "Testando a conexão com o PC…\nDownload de até 4 MiB",
+        "streaming": "Encerre a transmissão ativa antes de testar a rede.",
+        "limited": "Aguarde um pouco antes de repetir o teste.",
+        "failed": "Não foi possível medir a conexão. Confira o servidor e tente novamente.",
+        "result": "Download do PC   {:.1f} Mbps\nResposta HTTPS   {:.1f} ms     Variação   {:.1f} ms",
+        "start": "Bitrates iniciais sugeridos",
+        "unchanged": "Estimativa rápida. Seus ajustes foram mantidos.",
+        "low": "Banda insuficiente para sugerir um bitrate."
+    },
     "app_list": {
+        "test_network": "Testar rede",
         "monitor": "Monitor",
         "no_monitor": "Monitores indisponíveis",
         "monitor_default": "Padrão do servidor",
@@ -57,7 +68,7 @@
     },
     "common": {
         "cancel": "Cancelar",
-        "close": "Close",
+        "close": "Fechar",
         "confirm": "Confirmar",
         "edit": "Editar",
         "remove": "Remover"

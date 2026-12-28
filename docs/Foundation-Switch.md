@@ -18,6 +18,12 @@ Testamos o Foundation em um Switch de primeira geração, no portátil e no dock
 8. **Touchpad de precisão** (Windows Precision Touchpad) envia até cinco contatos como um quadro. Use o console fora do dock. Arraste com um dedo, role e faça pinça com dois, teste gestos de três ou quatro dedos configurados no Windows. A interpretação depende do driver e do sistema do host. O modo suspende os atalhos de toque para teclado e mouse. Desligue para recuperar os gestos locais. Pressione − e + para acessar o menu.
 9. **Super Commands** só aparece quando a entrada do aplicativo na lista do servidor contém comandos aceitos pelo cliente. Confira nome e ID antes de confirmar. O servidor pode executar ações elevadas. Use apenas um PC confiável. O ACK indica recebimento, sem informar resultado. Não repita automaticamente se a resposta se perder. O cliente usa a política HTTPS do pareamento existente. Pareamentos antigos podem não possuir chave pública fixada.
 
+### Testar a rede antes de jogar
+
+Com o PC pareado e sem aplicativo em execução, pressione **R** na lista de aplicativos. **Testar rede** aparece quando o Foundation anuncia o teste v1. **B** cancela. Cada teste recebe até 4 MiB do PC por HTTPS. Dispensa iPerf.
+
+O resultado mostra a velocidade de download, o tempo de resposta HTTPS e sua variação. A sugestão reserva 35% da banda medida, arredonda para baixo em passos de 0,5 Mbps e considera até 10 Mbps para 720p60 e 20 Mbps para 1080p60. São pontos de partida. O teste curto não mede perda de vídeo, decodificação ou estabilidade durante o jogo. Os ajustes e o ABR permanecem como estavam.
+
 ### Escolher a proteção contra perdas
 
 Em **Foundation → FEC (reconectar)**, **Servidor** usa a política definida no PC, que pode ser fixa ou automática. É o padrão no início de uma sessão. **Adaptativo** solicita ao Foundation que ajuste a paridade com base nos relatórios do cliente. Em rede estável, o servidor pode reduzir a paridade até zero. Uma perda repentina pode então afetar os primeiros quadros antes de o servidor reagir. Uma política fixa no PC pode ajudar com perdas súbitas, com o custo de enviar dados extras.

@@ -92,6 +92,11 @@ AppListView::AppListView(const Host& host) : host(host) {
         return true;
     });
     setActionAvailable(BUTTON_LB, false);
+    registerAction("app_list/test_network"_i18n, BUTTON_RB, [this](View*) {
+        if (!loading && !currentApp) testNetwork();
+        return true;
+    });
+    setActionAvailable(BUTTON_RB, false);
 #endif
     registerAction("app_list/reload_app_list"_i18n, BUTTON_X,
                    [this](View* view) {
@@ -155,6 +160,10 @@ void AppListView::updateAppList() {
 
     loading = true;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    ++listGeneration;
+    setActionAvailable(BUTTON_RB, false);
+#endif
     gridView->clearViews();
     Application::giveFocus(this);
     loader->setHidden(false);
@@ -176,6 +185,7 @@ void AppListView::updateAppList() {
                 // within the same stream keep the chosen display.
                 GameStreamClient::instance().selectDisplay(this->host, {});
                 setActionAvailable(BUTTON_LB, result.value().foundationCandidate && result.value().displaySupport);
+                checkNetworkProbe(result.value());
 #endif
                 int currentGame = result.value().currentGame;
                 Logger::info("HOST_DETAILS: currentGame={}", currentGame);

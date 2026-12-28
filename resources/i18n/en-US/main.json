@@ -41,7 +41,18 @@
         "search_refresh": "Refresh",
         "try_connect": "Trying to connect to the host"
     },
+    "probe": {
+        "running": "Testing the connection to the PC…\nDownloading up to 4 MiB",
+        "streaming": "End the active stream before testing the network.",
+        "limited": "Please wait a moment before testing again.",
+        "failed": "Could not measure the connection. Check the host and try again.",
+        "result": "PC download   {:.1f} Mbps\nHTTPS response   {:.1f} ms     Variation   {:.1f} ms",
+        "start": "Suggested starting bitrates",
+        "unchanged": "Quick estimate. Your settings are unchanged.",
+        "low": "Insufficient bandwidth for a suggestion."
+    },
     "app_list": {
+        "test_network": "Test network",
         "monitor": "Monitor",
         "no_monitor": "Displays unavailable",
         "monitor_default": "Host default",
