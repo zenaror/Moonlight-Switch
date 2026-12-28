@@ -10,6 +10,11 @@ case "${2:-uniform}" in
 esac
 cd "${1:?provide a disposable CMake build directory}"
 source_file=extern/foundation-common/RtpVideoQueue.c
+if [[ -f extern/baseline-loss/RtpVideoQueue.c ]]; then
+    test ! -e "$source_file"
+    source_file=extern/baseline-loss/RtpVideoQueue.c
+    output=${output/TEST-ONLY-/TEST-ONLY-baseline-}
+fi
 test -f "$source_file"
 test ! -e "$output"
 test ! -f "$source_file.original"

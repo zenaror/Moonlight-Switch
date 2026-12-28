@@ -1,0 +1,38 @@
+# Switch 1 validation tools
+
+Run `bash tests/foundation/run.sh` from the repository root for the local protocol and session tests. Use a C++17 compiler, GCC, Python 3, Expat and Jansson development files. Run the upstream checks in `scripts/test_*.py` separately. Neither set measures the console.
+
+## Controlled video packet loss
+
+Use a disposable build directory for each client. Keep the two normal builds used for packaging and unmodified performance comparisons separate. The fixture discards incoming video packets **only on the receiver** for ten seconds, starting 45 seconds after the first packet in the process. It leaves audio, input, the host and the router alone. Restart the NRO for each run.
+
+For the Foundation client, follow [the build instructions](../../docs/Foundation-Switch.md) on a clean checkout. Pass the resulting disposable `client/build/switch` directory to `loss-build.sh`. For the upstream control, use the same SDK and the following commands from the root of this branch. CMake 3.19 or newer is required for the test include. It copies one translation unit into the build tree and leaves the original common-c submodule untouched.
+
+```bash
+set -eu
+repo=$(git rev-parse --show-toplevel)
+control=$(mktemp -d)/client
+git clone --no-checkout --no-hardlinks "$repo" "$control"
+git -C "$control" switch --detach 5a53717d001ef2d42b1fc67911e59cb5956e6e7e
+git -C "$control" submodule update --init --recursive --depth 1 --jobs 4 \
+    extern/borealis extern/CImg extern/moonlight-common-c extern/mdns
+export DEVKITPRO="$(realpath "${DEVKITPRO:?Set DEVKITPRO using scripts/foundation-sdk.sh}")"
+export DEVKITA64="$DEVKITPRO/devkitA64"
+export PATH="$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PATH"
+export SOURCE_DATE_EPOCH=1796752379 TZ=UTC
+cmake -S "$control" -B "$control/build/switch" -DCMAKE_BUILD_TYPE=Release \
+    -DPLATFORM_SWITCH=ON -DUSE_DEKO3D=ON \
+    -DCMAKE_PROJECT_Moonlight_INCLUDE="$repo/tests/foundation/baseline-loss.cmake"
+git -C "$control" restore --source=HEAD --worktree -- resources/shaders
+cmake --build "$control/build/switch" --target Moonlight.nro -j4
+build="$control/build/switch"
+bash tests/foundation/loss-build.sh "$build" uniform
+bash tests/foundation/loss-build.sh "$build" burst
+sha256sum "$build"/TEST-ONLY-*.nro
+```
+
+The `uniform` pattern drops one in 25 packets. The `burst` pattern drops four consecutive packets per 100. The final group may be incomplete. Use identical scenes, display, codec, bitrate, wireless link and filters. Record whether ABR is enabled. Capture the network loss counter before and after the window, plus the local presentation counter. Check that the session stays connected. On Foundation, also observe the bitrate target, delivered video payload, FEC and the time until the target returns to its starting value. A sampled indicator can miss short events.
+
+The injected runs compare clients under a repeatable packet discard pattern. They cannot measure link capacity, actual radio loss, traffic on the wire, or a user's perception of latency. The upstream instrumented NRO is a control for this experiment only. Use the unmodified upstream binary for normal playback comparisons.
+
+**Never distribute a test fixture.** The script restores the copied C source after each build. Object files may still contain the fixture. Do not use this directory for release builds. Check hashes before removing the temporary NROs from the console.
