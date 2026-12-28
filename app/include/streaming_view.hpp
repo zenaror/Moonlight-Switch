@@ -42,6 +42,12 @@ class StreamingView : public brls::Box {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     void enableAdaptive(bool enabled);
     bool adaptiveEnabled() const { return adaptiveCeiling != 0; }
+    void reconnectProfile(int height, int fps) {
+        if (!bitratePending) session->reconnectProfile(height, fps);
+    }
+    int activeHeight() const { return session->stream_height(); }
+    int activeFps() const { return session->stream_fps(); }
+    uint64_t controlGeneration = 0;
     int bitrateTarget = 0;
     bool bitratePending = false;
     void changeBitrate(int kbps, std::function<void(int)> finished);

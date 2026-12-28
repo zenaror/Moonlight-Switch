@@ -17,6 +17,9 @@
 #include "button_selecting_dialog.hpp"
 #include "UpscalingSupport.hpp"
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "foundation/FoundationFec.h"
+#endif
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -121,6 +124,24 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     auto* adaptive = static_cast<brls::BooleanCell*>(getView("adaptive_bitrate"));
     auto* bitrate = static_cast<brls::SelectorCell*>(getView("runtime_bitrate"));
     const auto data = GameStreamClient::instance().server_data(streamView->getHost());
+    auto* fps = static_cast<brls::SelectorCell*>(getView("runtime_fps"));
+    auto* resolution = static_cast<brls::SelectorCell*>(getView("runtime_resolution"));
+    // Restrict controls to Foundation sessions with modern control negotiation.
+    if (!data.bitrateClient.empty() && foundationFecActive()) {
+        fps->init("settings/fps_request"_i18n, {"30", "60"}, streamView->activeFps() == 30 ? 0 : 1,
+            [streamView](int selected) {
+                const int value = selected == 0 ? 30 : 60;
+                if (streamView->activeFps() != value) streamView->reconnectProfile(0, value);
+            });
+        resolution->init("settings/res_request"_i18n, {"720p", "1080p"},
+            streamView->activeHeight() == 720 ? 0 : 1, [streamView](int selected) {
+                const int height = selected == 0 ? 720 : 1080;
+                if (streamView->activeHeight() != height) streamView->reconnectProfile(height, 0);
+            });
+    } else {
+        fps->removeFromSuperView(true);
+        resolution->removeFromSuperView(true);
+    }
     if (!data.bitrateClient.empty()) {
         adaptive->init("settings/abr"_i18n, streamView->adaptiveEnabled(), [streamView](bool enabled) {
             streamView->enableAdaptive(enabled);
@@ -158,6 +179,8 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
 #else
     getView("runtime_bitrate")->removeFromSuperView(true);
     getView("adaptive_bitrate")->removeFromSuperView(true);
+    getView("runtime_fps")->removeFromSuperView(true);
+    getView("runtime_resolution")->removeFromSuperView(true);
 #endif
 
     guideKeyButtons->setText("settings/guide_key_buttons"_i18n);

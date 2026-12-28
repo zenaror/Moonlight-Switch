@@ -353,6 +353,15 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
 
     stream_size(m_config.width, m_config.height);
     m_config.fps = Settings::instance().fps();
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (profileHeight) {
+        m_config.width = profileHeight * 16 / 9;
+        m_config.height = profileHeight;
+    }
+    if (profileFps) m_config.fps = profileFps;
+    payloadBytes = payloadStartUs = 0;
+    payloadKbps = 0;
+#endif
 #ifdef __SWITCH2__
     if (auto* context = Switch2VulkanContext::current())
         context->setDockedHighRefresh(m_config.fps >= 120 && m_config.height <= 1440);
@@ -507,7 +516,22 @@ void MoonlightSession::restart() {
     }, m_is_sunshine);
 }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void MoonlightSession::reconnectProfile(int height, int fps) {
+    if (!m_is_active || m_suspended || m_stop_requested || m_is_terminated) return;
+    if (height && height != 720 && height != 1080) return;
+    if (fps && fps != 30 && fps != 60) return;
+    if (height) profileHeight = height;
+    if (fps) profileFps = fps;
+    restart();
+}
+#endif
+
 void MoonlightSession::follow_display_size() {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // An explicit session resolution takes precedence over Native until disconnect.
+    if (profileHeight) return;
+#endif
     // With the Native resolution the stream follows the display, so docking
     // or undocking reconnects at the new size once it has settled.
     if (Settings::instance().resolution() != -1)

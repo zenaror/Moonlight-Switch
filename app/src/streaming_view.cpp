@@ -367,6 +367,12 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
 
     session->draw(vg, (int) width, (int) height);
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (controlGeneration != session->generation()) {
+        controlGeneration = session->generation();
+        bitrateTarget = 0;
+        adaptiveCeiling = 0;
+        bitratePending = false;
+    }
     if (adaptiveEnabled() && blocked && session->is_active() && !bitratePending) sampleAdaptive();
 #endif
 #ifdef __SWITCH2__
@@ -513,12 +519,14 @@ void StreamingView::changeBitrate(int kbps, std::function<void(int)> finished) {
     if (data.bitrateClient.empty()) return;
     foundation::Endpoint endpoint{"https://" + data.address + ":" +
         std::to_string(data.httpsPort), data.pinnedKey, data.bitrateClient};
+    const auto generation = session->generation();
     bitratePending = true;
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, endpoint, kbps, finished] {
+    brls::async([ASYNC_TOKEN, generation, endpoint, kbps, finished] {
         bool accepted = foundation::requestBitrate(endpoint, kbps);
-        brls::sync([ASYNC_TOKEN, accepted, kbps, finished] {
+        brls::sync([ASYNC_TOKEN, generation, accepted, kbps, finished] {
             ASYNC_RELEASE
+            if (terminated || session->generation() != generation) return;
             bitratePending = false;
             if (terminated || !session->is_active()) return;
             if (accepted) bitrateTarget = kbps;
@@ -547,7 +555,7 @@ std::string StreamingView::buildCompactStatsText() {
         session->stream_fps() != requested.fps ||
         !(session->stream_format() & requestedCodec)) {
         text += fmt::format(" (requested {}p{} {})", requested.height,
-                            requested.fps, videoFormatName(requestedCodec));
+                            requested.fps, videoFormatName(requestedCodec & ~VIDEO_FORMAT_MASK_10BIT));
     }
     return text;
 }

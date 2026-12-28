@@ -183,6 +183,8 @@
         "bitrate_accepted": "Host accepted the bitrate request",
         "bitrate_failed": "The host did not confirm the bitrate request",
         "abr": "Adaptive bitrate",
+        "fps_request": "FPS (reconnect)",
+        "res_request": "Resolution (reconnect)",
         "stream_stats": "Stream statistics",
         "stream_stats_compact": "Compact",
         "stream_stats_detailed": "Detailed",

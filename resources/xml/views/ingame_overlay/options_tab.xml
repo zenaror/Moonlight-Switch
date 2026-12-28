@@ -21,6 +21,8 @@
             
             <brls:SelectorCell id="runtime_bitrate"/>
             <brls:BooleanCell id="adaptive_bitrate"/>
+            <brls:SelectorCell id="runtime_fps"/>
+            <brls:SelectorCell id="runtime_resolution"/>
 
             <brls:Header
                 title="@i18n/streaming/input"/>

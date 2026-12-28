@@ -52,6 +52,8 @@ class MoonlightSession {
     int stream_fps() const { return m_stream_fps; }
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    uint64_t generation() const { return m_generation; }
+    void reconnectProfile(int height, int fps);
     std::atomic<unsigned> payloadKbps{0};
     uint64_t payloadStartUs = 0;
     uint64_t payloadBytes = 0;
@@ -104,6 +106,10 @@ class MoonlightSession {
     std::atomic<bool> m_is_active{false};
     std::atomic<bool> m_is_terminated{false};
     std::atomic<bool> m_stop_requested{false};
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    int profileHeight = 0;
+    int profileFps = 0;
+#endif
     uint64_t m_generation = 0;
     int m_termination_error = 0;
     bool m_connection_status_is_poor = false;
