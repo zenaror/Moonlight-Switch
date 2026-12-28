@@ -76,6 +76,7 @@ class StreamingView : public brls::Box {
     void sampleAdaptive();
     game::Launch launch;
     bool rememberProfile = false;
+    bool collectingTiming = false;
     void resetAdaptiveWindow();
     void submitBitrate(std::function<bool(foundation::AbrChannel&, foundation::AbrState&)> task,
                        std::function<void()> refresh = {});

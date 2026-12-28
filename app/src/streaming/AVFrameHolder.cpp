@@ -113,6 +113,9 @@ AVFrame* AVFrameQueue::pop(bool* consumed) {
         const auto drawInterval =
             std::chrono::duration_cast<std::chrono::nanoseconds>(now - lastDraw);
         lastDraw = now;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        if (timing) timing->draw(drawInterval);
+#endif
 
         // App suspension and debugger pauses must not turn into a large burst
         // of overdue video frames when drawing resumes.
@@ -203,6 +206,9 @@ AVFrame* AVFrameQueue::pop(bool* consumed) {
     }
 
     if (dueFrames == 0) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        if (timing) timing->hold(queue.size());
+#endif
         scheduledHoldStat++;
         return bufferFrame;
     }
@@ -392,6 +398,9 @@ bool AVFrameQueue::pushTransferredLocked(AVFrame* item) {
 
 void AVFrameQueue::recordArrivalLocked(
     std::chrono::steady_clock::time_point now) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (timing) timing->push(now);
+#endif
     if (!arrivalClockStarted) {
         arrivalClockStarted = true;
         arrivalWindowStart = now;
@@ -455,6 +464,9 @@ void AVFrameQueue::resetArrivalRateEstimatorLocked() {
 void AVFrameQueue::trimToPlayoutWindowLocked() {
     const size_t keepFrames = targetBufferedFrames + 1;
     while (queue.size() > keepFrames) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        if (timing) ++timing->trims;
+#endif
         AVFrame* droppedFrame = queue.front();
         queue.pop();
         recycleFrame(freeQueue, droppedFrame);
@@ -513,6 +525,9 @@ void AVFrameQueue::countPresentedLocked(const AVFrame* frame, std::chrono::stead
 
 void AVFrameQueue::cleanup() {
     std::lock_guard<std::mutex> lock(m_mutex);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (timing) timing.emplace();
+#endif
     arrivals = {};
     nextArrival = 0;
     counterStart = {};

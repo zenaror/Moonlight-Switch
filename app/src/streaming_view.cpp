@@ -480,6 +480,13 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
     }
 
     const auto statsMode = Settings::instance().stream_stats_mode();
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    const bool detailed = statsMode == StreamStatsMode::DETAILED;
+    if (collectingTiming != detailed) {
+        collectingTiming = detailed;
+        AVFrameHolder::instance().collectTiming(detailed);
+    }
+#endif
     if (statsMode != StreamStatsMode::OFF) {
         // The stats only change a few times a second; formatting them and
         // laying the text out twice (blurred shadow + text) every frame cost
@@ -573,7 +580,10 @@ void StreamingView::sampleAdaptive() {
     const bool report = abr.remote && adaptive.shouldReport(abr.target, abr.range(), fps, window);
     if (!report && local == abr.target) return;
     uint32_t rtt = 0, variance = 0;
-    if (report) LiGetEstimatedRttInfo(&rtt, &variance);
+    if (report) {
+        LiGetEstimatedRttInfo(&rtt, &variance);
+        if (collectingTiming) AVFrameHolder::instance().markFeedback();
+    }
     submitBitrate([window, rtt, target = report ? 0 : local](auto& channel, auto& state) {
         return state.update(channel, window, rtt, target);
     });
@@ -808,6 +818,20 @@ std::string StreamingView::buildStatsText() {
         memorySampleTime = now;
     }
     statistics += memorySample;
+    const auto timing = AVFrameHolder::instance().getTiming();
+    if (timing.draws.count) {
+        auto p95 = [](const switch_stats::Intervals& gaps) {
+            if (!gaps.count) return std::string("-");
+            const auto value = gaps.p95();
+            return value == gaps.overflow ? std::string(">64") : std::to_string(value);
+        };
+        statistics += fmt::format("\nGaps p95/max ms | Draw {}/{:.1f} | Push {}/{:.1f}"
+                                  "\nHolds at depth 0/1/2/3+  {}/{}/{}/{} | Trimmed {}"
+                                  "\nDraws >25 ms: {}/{} | After ABR report: {}/{}",
+            p95(timing.draws), timing.draws.maxUs / 1000., p95(timing.pushes), timing.pushes.maxUs / 1000.,
+            timing.holds[0], timing.holds[1], timing.holds[2], timing.holds[3], timing.trims,
+            timing.draws.over25, timing.draws.count, timing.slowAfterReport, timing.reports);
+    }
 #endif
     return statistics;
 }
@@ -1060,6 +1084,9 @@ void StreamingView::onLayout() {
 }
 
 StreamingView::~StreamingView() {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (collectingTiming) AVFrameHolder::instance().collectTiming(false);
+#endif
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (abrChannel) abrChannel->cancelled = true;
 #endif

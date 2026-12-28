@@ -7,6 +7,10 @@
 #include "Settings.hpp"
 #include <mutex>
 #include <queue>
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include <optional>
+#include "switch/FrameTiming.hpp"
+#endif
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -54,6 +58,9 @@ public:
 
 private:
     friend class AVFrameHolder;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    std::optional<switch_stats::FrameTiming> timing;
+#endif
     AVFrame* acquireFrameLocked();
     bool pushTransferredLocked(AVFrame* item);
     void recordArrivalLocked(std::chrono::steady_clock::time_point now);
@@ -162,6 +169,21 @@ class AVFrameHolder : public Singleton<AVFrameHolder> {
         m_frame_queue.recordArrival(pts, arrival);
     }
     [[nodiscard]] FrameCounter getFrameCounter() const { return m_frame_queue.frameCounter(); }
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    void collectTiming(bool enabled) {
+        std::lock_guard<std::mutex> lock(m_frame_queue.m_mutex);
+        if (enabled) m_frame_queue.timing.emplace();
+        else m_frame_queue.timing.reset();
+    }
+    void markFeedback() {
+        std::lock_guard<std::mutex> lock(m_frame_queue.m_mutex);
+        if (m_frame_queue.timing) m_frame_queue.timing->afterReport = true;
+    }
+    [[nodiscard]] switch_stats::FrameTiming getTiming() const {
+        std::lock_guard<std::mutex> lock(m_frame_queue.m_mutex);
+        return m_frame_queue.timing.value_or(switch_stats::FrameTiming{});
+    }
+#endif
 
   private:
     AVFrameQueue m_frame_queue;

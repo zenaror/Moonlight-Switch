@@ -28,3 +28,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B28** — últimos ajustes por PC e jogo em **ZR**. Aviso com opção de usar o bitrate sugerido por um teste recente apenas na sessão. A base e o modo ABR acompanham a reconexão. Validação física pendente.
 - **B29** — menos atualizações do ABR no teto estável, controle local quando o Foundation informa que o ABR foi desativado e percentual de dados ausentes antes da recuperação por FEC na conexão. Validação física pendente.
 - **B30** — a resolução nativa só reconecta após um segundo com a mesma dimensão válida. Os atalhos de monitor e rede dependem das capacidades atuais do PC. A lista identifica a tela principal quando informada. Validação física pendente.
+- **B31** — intervalos de desenho e de entrada na fila, profundidade nas repetições programadas e descartes de ressincronização no painel detalhado. Validação física pendente.
