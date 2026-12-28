@@ -6,7 +6,7 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 `backlight.py` checks the Switch 1 Borealis patch with a mock service. It covers an unavailable backlight service, subsequent recovery and release after each access. It does not simulate system crashes.
 
-`pacing.py` replays bursts, gaps and resynchronization through the frame queue with a synthetic clock. It compares the frame and depth at each draw with timing counters disabled and enabled, using both ownership paths. It cannot measure GPU load or display latency.
+`pacing.py` replays bursts, gaps and resynchronization through the frame queue with a synthetic clock. It compares the frame and depth at each draw with timing counters disabled and enabled, using both ownership paths. It also checks 45 combinations of 30, 59.94 and 60 Hz sources, arrival phases and jitter on a buffered 60 Hz display. It cannot measure GPU load or display latency.
 
 `launch.py` passes synthetic server information and launch responses to the client's GameStream functions. The HTTP adapter, bitrate probe and random bytes are stubs. It checks the absence of extra query parameters without negotiated support, separate display and bitrate support, fresh session names, and the lifetime of the optional RTSP URL across repeated reconnects. No server is contacted.
 

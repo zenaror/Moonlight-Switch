@@ -193,9 +193,18 @@ AVFrame* AVFrameQueue::pop(bool* consumed) {
         const double framesPerDraw =
             std::max(0.0, baseFramesPerDraw + occupancyCorrection);
 
-        if (baseFramesPerDraw >= 0.98 && baseFramesPerDraw <= 1.02 &&
-            depthError == 0.0) {
-            frameCredit = 0.0;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        // At 60 Hz the clamped arrival estimate can dip below the refresh
+        // rate when frames straddle a draw. Keep the jitter reserve and
+        // tolerate one extra queued frame. Starting at half a frame keeps
+        // a 0.99 credit on the next draw from causing a hold/skip pair.
+        const bool buffered60 = streamFps == 60 && targetBufferedFrames > 0;
+#else
+        constexpr bool buffered60 = false;
+#endif
+        if (baseFramesPerDraw >= (buffered60 ? 0.96 : 0.98) && baseFramesPerDraw <= 1.02 &&
+            (depthError == 0.0 || (buffered60 && depthError == 1.0))) {
+            frameCredit = buffered60 ? 0.5 : 0.0;
             dueFrames = 1;
         } else {
             frameCredit += framesPerDraw;

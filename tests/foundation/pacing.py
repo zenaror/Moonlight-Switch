@@ -58,7 +58,7 @@ static std::vector<int64_t> replay(bool enabled, bool transfer) {
     assert(!q.getTiming().draws.count && !q.getTiming().reports);
     return trace;
 }
-static void clocks(int sourceMilliHz, int jitterUs) {
+static void clocks(int sourceMilliHz, int jitterUs, int phaseUs = 0) {
     auto& q = AVFrameHolder::instance();
     q.cleanup();
     q.prepare(60, true);
@@ -66,12 +66,15 @@ static void clocks(int sourceMilliHz, int jitterUs) {
     const auto start = std::chrono::steady_clock::time_point{} + 1s;
     int64_t pts = 0;
     auto first = start, last = start;
+    int shows = 0, prevDraw = -1;
+    size_t skips = 0;
     for (int i = 0; i < 18000; ++i) {
+        if (i == 240) skips = q.getFrameQueuePacingSkipStat();
         const auto draw = start + std::chrono::nanoseconds(i * 1000000000LL / 60);
         for (;;) {
             // Alternate the delay in blocks, without changing the long-term rate.
             const auto next = start + std::chrono::nanoseconds(pts * 1000000000000LL / sourceMilliHz)
-                              + std::chrono::microseconds(pts % 32 < 16 ? -jitterUs : jitterUs);
+                              + std::chrono::microseconds(phaseUs + (pts % 32 < 16 ? -jitterUs : jitterUs));
             if (next > draw) break;
             if (!pts) first = next;
             nowForTest = last = next;
@@ -79,14 +82,25 @@ static void clocks(int sourceMilliHz, int jitterUs) {
             q.pushTransferred(new AVFrame{pts});
         }
         nowForTest = draw;
-        q.get([](AVFrame*) {});
+        bool consumed = false;
+        q.get([](AVFrame*) {}, &consumed);
+        if (consumed && i >= 240) {
+            if (sourceMilliHz == 30000 && !jitterUs && prevDraw >= 0) assert(i - prevDraw == 2);
+            prevDraw = i;
+            ++shows;
+        }
     }
+    // Discard four seconds of warm-up. Jitter alone shouldn't cause pairs
+    // of repeated and skipped frames. A 59.94 Hz source still needs holds.
+    assert(q.getFrameQueuePacingSkipStat() == skips);
+    const double expected = (18000 - 240) * sourceMilliHz / 60000.;
+    assert(std::abs(shows - expected) < 2.);
     const auto timing = q.getTiming();
     assert(timing.draws.count == 17999 && timing.draws.totalNs == 17999ULL * 1000000000 / 60);
     assert(timing.pushes.count == pts - 1);
     assert(timing.pushes.totalNs == uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(last - first).count()));
     assert(!q.getFrameQueueEmptyStat() && !q.getFrameQueueOverflowDropStat());
-    if (!jitterUs) {
+    if (!jitterUs && sourceMilliHz > 30000) {
         assert(timing.pushes.p95() == 17 && timing.draws.p95() == 17);
         const double rate = 1e9 * timing.pushes.count / timing.pushes.totalNs;
         assert(std::abs(rate - sourceMilliHz / 1000.) < 0.0001);
@@ -95,10 +109,10 @@ static void clocks(int sourceMilliHz, int jitterUs) {
 }
 
 int main() {
-    clocks(60000, 0);
-    clocks(59940, 0);
-    clocks(60000, 4000);
-    clocks(60000, 7000);
+    for (int phase : {0, 1000, 6400, 8300, 15200})
+        for (int jitter : {0, 4000, 7000})
+            for (int rate : {60000, 59940, 30000})
+                clocks(rate, jitter, phase);
     switch_stats::Intervals sparse;
     sparse.add(-1ns);
     sparse.add(0ns);
