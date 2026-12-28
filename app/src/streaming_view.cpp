@@ -895,10 +895,12 @@ std::string StreamingView::buildStatsText() {
         };
         statistics += fmt::format("\nGaps p95/max ms | Draw {}/{:.1f} | Push {}/{:.1f}"
                                   "\nHolds at depth 0/1/2/3+  {}/{}/{}/{} | Trimmed {}"
-                                  "\nDraws >25 ms: {}/{} | After ABR report: {}/{}",
+                                  "\nDraws >25 ms: {}/{} | After ABR report: {}/{}"
+                                  "\nIntervals | Draw {} in {:.3f}s | Push {} in {:.3f}s",
             p95(timing.draws), timing.draws.maxUs / 1000., p95(timing.pushes), timing.pushes.maxUs / 1000.,
             timing.holds[0], timing.holds[1], timing.holds[2], timing.holds[3], timing.trims,
-            timing.draws.over25, timing.draws.count, timing.slowAfterReport, timing.reports);
+            timing.draws.over25, timing.draws.count, timing.slowAfterReport, timing.reports,
+            timing.draws.count, timing.draws.totalNs / 1e9, timing.pushes.count, timing.pushes.totalNs / 1e9);
     }
 #endif
     return statistics;

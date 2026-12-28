@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "switch_status.hpp"
-#include "main_activity.hpp"
+#include <borealis.hpp>
 
 namespace {
 // BottomBar resolves its clock by ID on the first draw. Keep its existing
@@ -22,20 +22,38 @@ public:
         if (display != clock.getFullText()) clock.setText(display);
     }
 };
-}
+class SwitchFooter final : public brls::BottomBar {
+    bool placed = false;
+    void placeStatus();
 
-void placeSwitchStatus(brls::AppletFrame* frame) {
+public:
+    void willAppear(bool resetState) override {
+        if (!placed && getParent()) {
+            placed = true;
+            placeStatus();
+        }
+        brls::BottomBar::willAppear(resetState);
+    }
+};
+
+void SwitchFooter::placeStatus() {
+    auto* clock = dynamic_cast<brls::Label*>(getView("brls/hints/time"));
+    if (!clock || !clock->getParent()) return;
+    auto* status = clock->getParent();
+    if (dynamic_cast<brls::Dropdown*>(getParent())) {
+        // The frame behind the translucent picker already shows the status.
+        status->setVisibility(brls::Visibility::GONE);
+        return;
+    }
+    auto* frame = dynamic_cast<brls::AppletFrame*>(getParent());
     if (!frame) return;
-    auto* footer = frame->getFooter();
     auto* header = frame->getHeader();
-    auto* clock = dynamic_cast<brls::Label*>(footer->getView("brls/hints/time"));
-    auto* battery = footer->getView("brls/battery");
-    auto* wifi = footer->getView("brls/wireless");
+    auto* battery = getView("brls/battery");
+    auto* wifi = getView("brls/wireless");
     auto* title = dynamic_cast<brls::Label*>(header->getView("brls/applet_frame/title_label"));
     auto* hints = header->getView("brls/applet_frame/hint_box");
-    if (!clock || !battery || !wifi || !title || !hints) return;
-    auto* status = clock->getParent();
-    if (!status || status != battery->getParent() || status != wifi->getParent()) return;
+    if (!battery || !wifi || !title || !hints) return;
+    if (status != battery->getParent() || status != wifi->getParent()) return;
 
     // Keep the original widgets and their platform visibility settings.
     auto* row = status->getParent();
@@ -59,7 +77,9 @@ void placeSwitchStatus(brls::AppletFrame* frame) {
     header->addView(status);
 }
 
-void MainActivity::onContentAvailable() {
-    placeSwitchStatus(dynamic_cast<brls::AppletFrame*>(getContentView()));
+}
+
+void registerSwitchStatus() {
+    brls::Application::registerXMLView("brls:BottomBar", [] { return new SwitchFooter(); });
 }
 #endif

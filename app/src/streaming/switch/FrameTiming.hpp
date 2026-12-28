@@ -13,9 +13,12 @@ struct Intervals {
     std::array<uint32_t, overflow + 1> bins{};
     uint32_t count = 0, over25 = 0;
     int64_t maxUs = 0;
+    // Keep the actual duration: 59.94 and 60 Hz both land in the 17 ms bin.
+    uint64_t totalNs = 0;
 
     void add(std::chrono::nanoseconds elapsed) {
         if (elapsed.count() <= 0) return;
+        totalNs += static_cast<uint64_t>(elapsed.count());
         const auto ms = std::chrono::ceil<std::chrono::milliseconds>(elapsed).count();
         ++bins[std::min<int64_t>(ms, overflow)];
         ++count;

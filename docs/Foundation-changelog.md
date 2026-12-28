@@ -34,3 +34,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B34** — consulta de Super Commands ao abrir pelos Favoritos e conferência do jogo, nome e ID antes de enviar um comando confirmado. Validação física pendente.
 - **B35** — recuperação dos perfis após interrupção entre gravação e troca dos arquivos, preservando cópias anteriores. Perfil salvo e reaberto no portátil. Recuperação após interrupção simulada apenas no PC.
 - **B36** — hora, rede e bateria no canto superior direito da tela principal e do menu da transmissão. Rodapé reservado aos atalhos, indicação de ZR na capa dos jogos com perfil e atualização automática da lista após encerrar um aplicativo no Foundation. O cliente envia um único pedido de encerramento. Validação física pendente.
+- **B37** — os seletores preservam só os atalhos no rodapé. O painel detalhado registra intervalos e tempo acumulado de entrada e desenho dos quadros, sem alterar a cadência. Validação física pendente.

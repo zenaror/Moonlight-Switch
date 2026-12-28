@@ -41,6 +41,7 @@ static std::vector<int64_t> replay(bool enabled, bool transfer) {
     auto s = q.getTiming();
     if (enabled) {
         assert(s.draws.count == 17999 && s.draws.p95() == 17);
+        assert(s.draws.totalNs == 200ULL * 33000000 + 17799ULL * 16667000);
         assert(s.draws.over25 == 200 && s.draws.maxUs == 33000);
         assert(s.reports == 200 && s.slowAfterReport == 200);
         assert(s.pushes.count && s.pushes.maxUs > 64000);
@@ -49,6 +50,7 @@ static std::vector<int64_t> replay(bool enabled, bool transfer) {
         assert(holds && holds == q.getFrameQueueScheduledHoldStat());
     } else {
         assert(!s.draws.count && !s.pushes.count && !s.trims && !s.reports);
+        assert(!s.draws.totalNs && !s.pushes.totalNs);
     }
     assert(q.getFrameQueueOverflowDropStat() > 0);
     assert(q.getFrameCounter().latencyMs >= 8.0);
@@ -56,8 +58,51 @@ static std::vector<int64_t> replay(bool enabled, bool transfer) {
     assert(!q.getTiming().draws.count && !q.getTiming().reports);
     return trace;
 }
+static void clocks(int sourceMilliHz, int jitterUs) {
+    auto& q = AVFrameHolder::instance();
+    q.cleanup();
+    q.prepare(60, true);
+    q.collectTiming(true);
+    const auto start = std::chrono::steady_clock::time_point{} + 1s;
+    int64_t pts = 0;
+    auto first = start, last = start;
+    for (int i = 0; i < 18000; ++i) {
+        const auto draw = start + std::chrono::nanoseconds(i * 1000000000LL / 60);
+        for (;;) {
+            // Alternate the delay in blocks, without changing the long-term rate.
+            const auto next = start + std::chrono::nanoseconds(pts * 1000000000000LL / sourceMilliHz)
+                              + std::chrono::microseconds(pts % 32 < 16 ? -jitterUs : jitterUs);
+            if (next > draw) break;
+            if (!pts) first = next;
+            nowForTest = last = next;
+            q.recordArrival(++pts, next - 8ms);
+            q.pushTransferred(new AVFrame{pts});
+        }
+        nowForTest = draw;
+        q.get([](AVFrame*) {});
+    }
+    const auto timing = q.getTiming();
+    assert(timing.draws.count == 17999 && timing.draws.totalNs == 17999ULL * 1000000000 / 60);
+    assert(timing.pushes.count == pts - 1);
+    assert(timing.pushes.totalNs == uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(last - first).count()));
+    assert(!q.getFrameQueueEmptyStat() && !q.getFrameQueueOverflowDropStat());
+    if (!jitterUs) {
+        assert(timing.pushes.p95() == 17 && timing.draws.p95() == 17);
+        const double rate = 1e9 * timing.pushes.count / timing.pushes.totalNs;
+        assert(std::abs(rate - sourceMilliHz / 1000.) < 0.0001);
+    }
+    q.cleanup();
+}
+
 int main() {
+    clocks(60000, 0);
+    clocks(59940, 0);
+    clocks(60000, 4000);
+    clocks(60000, 7000);
     switch_stats::Intervals sparse;
+    sparse.add(-1ns);
+    sparse.add(0ns);
+    assert(!sparse.count && !sparse.totalNs);
     assert(!sparse.p95());
     for (int i = 0; i < 95; ++i) sparse.add(25ms);
     for (int i = 0; i < 5; ++i) sparse.add(100ms);
