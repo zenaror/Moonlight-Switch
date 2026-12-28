@@ -22,6 +22,9 @@
 #include "errors.h"
 
 #include <expat.h>
+#include <cerrno>
+#include <climits>
+#include <cstdlib>
 #include <string.h>
 
 #define STATUS_OK 200
@@ -143,9 +146,15 @@ static void XMLCALL _xml_write_data(void* userData, const XML_Char* s,
 
 int xml_search(const Data& data, const std::string node, int* result) {
     std::string text;
-    auto res = xml_search(data, node, &text);
-    *result = std::stoi(text);
-    return res;
+    const int status = xml_search(data, node, &text);
+    if (status != GS_OK) return status;
+    char* end = nullptr;
+    errno = 0;
+    const long value = std::strtol(text.c_str(), &end, 10);
+    if (end == text.c_str() || errno == ERANGE || value < INT_MIN || value > INT_MAX ||
+        end[strspn(end, " \t\r\n")] != '\0') return GS_INVALID;
+    *result = static_cast<int>(value);
+    return GS_OK;
 }
 
 int xml_search(const Data& data, const std::string node, std::string* result) {

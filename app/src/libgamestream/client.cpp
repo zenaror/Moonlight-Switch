@@ -117,8 +117,11 @@ static int load_serverinfo(PSERVER_DATA server, bool https) {
         goto cleanup;
 
     if (xml_search(data, "ServerCodecModeSupport",
-                   &server->serverInfo.serverCodecModeSupport) != GS_OK)
+                   &server->serverInfo.serverCodecModeSupport) != GS_OK ||
+        server->serverInfo.serverCodecModeSupport == 0) {
+        gs_set_error("Missing or invalid ServerCodecModeSupport");
         goto cleanup;
+    }
 
     if (xml_search(data, "gputype", &server->gpuType) != GS_OK)
         goto cleanup;

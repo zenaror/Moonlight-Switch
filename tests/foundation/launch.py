@@ -124,6 +124,15 @@ int main() {
     assert(run("<resume>0</resume>") == GS_FAILED && server.bitrateClient.empty());
     assert(run(launch) == GS_OK && request.find("/resume?") != std::string::npos);
     assert(run("<resume>0</resume><gamesession>1</gamesession>") == GS_FAILED);
+    // A partial /serverinfo must fail discovery instead of throwing in
+    // the XML reader or passing a zero codec mask to common-c.
+    const std::string mask = "<ServerCodecModeSupport>3</ServerCodecModeSupport>";
+    for (const char* value : {"", "0", "3oops", "2147483648", "-2147483649"}) {
+        discover(features);
+        info.replace(info.find(mask), mask.size(), *value ?
+            "<ServerCodecModeSupport>" + std::string(value) + "</ServerCodecModeSupport>" : "");
+        assert(load_serverinfo(&server, true) == GS_INVALID);
+    }
 }
 """
 
