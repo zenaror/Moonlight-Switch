@@ -12,6 +12,8 @@ Testamos o Foundation em um Switch de primeira geração, no portátil e no dock
 
 **Reconexão.** Na B50, um indicador de espera substitui os dados da transmissão anterior. Se a tentativa falhar, o cliente informa quando o pedido excedeu o tempo de espera. Confira se o jogo continua aberto no PC e tente novamente pela lista. O cliente não relança o jogo por conta própria.
 
+**Volta à lista de jogos.** A partir da B51, se a consulta do host ou do catálogo exceder o tempo limite, o cliente espera meio segundo e tenta atualizar a lista uma vez. Isso vale para uma lista do Foundation já carregada, com o mesmo PC pareado e endereço. Se a espera se repetir, feche o aviso e confira o estado do jogo antes de escolher a próxima ação. O cliente nunca repete automaticamente o pedido de abrir, retomar ou encerrar o jogo.
+
 Se ocorrer um PANIC, anote a versão do NRO, o horário, a última ação e a última resposta visível. Após reiniciar, preserve os arquivos novos em `atmosphere/fatal_errors`, `atmosphere/fatal_reports` e `atmosphere/crash_reports`, se houver. **Mostrar logs** exibe eventos na tela do Switch 1. Eles se perdem ao fechar o cliente. Mantenha os relatórios brutos, as configurações e os dados de pareamento em privado.
 
 ## Instalação e uso

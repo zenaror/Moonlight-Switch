@@ -720,8 +720,13 @@ void GameStreamClient::applist(const std::string& address,
 
             int status = gs_applist(server.get(), &list);
             if (status != CURLE_OK) {
-                brls::sync([callback, error = gs_error()] {
-                    callback(GSResult<AppInfoList>::failure(error));
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                const int failure = status;
+#else
+                const int failure = GS_FAILED;
+#endif
+                brls::sync([callback, error = gs_error(), failure] {
+                    callback(GSResult<AppInfoList>::failure(error, failure));
                 });
                 return;
             }

@@ -25,6 +25,7 @@ STUBS = r"""
 #pragma GCC diagnostic pop
 std::string info, response, request;
 bool bitrate = false;
+int readStatus = GS_OK;
 int probes = 0;
 bool foundation::supportsBitrate(const Endpoint& endpoint, AbrCapabilities& caps) {
     ++probes;
@@ -36,6 +37,7 @@ int http_request(const std::string& url, Data* out, HTTPRequestTimeout,
                  const std::atomic_bool*, const std::string& pin) {
     assert(pin == "test-pin");
     request = url;
+    if (readStatus != GS_OK) return readStatus;
     auto& reply = url.find("/serverinfo?") != std::string::npos ? info : response;
     *out = Data(reply.data(), reply.size());
     return GS_OK;
@@ -59,6 +61,18 @@ int main() {
     server.serverInfo.address = server.address.c_str();
     server.pinnedKey = "test-pin";
     server.httpsPort = 47984;
+    for (int status : {GS_TIMEOUT, GS_CERT_MISMATCH, GS_FAILED}) {
+        readStatus = status;
+        for (bool tls : {true, false}) {
+            assert(load_serverinfo(&server, tls) ==
+                   (status == GS_FAILED ? GS_IO_ERROR : status));
+            assert(request.find("/serverinfo?") != std::string::npos);
+        }
+        PAPP_LIST list = nullptr;
+        assert(gs_applist(&server, &list) == (status == GS_TIMEOUT ? GS_TIMEOUT : GS_IO_ERROR));
+        assert(!list && request.find("/applist?") != std::string::npos);
+    }
+    readStatus = GS_OK;
     STREAM_CONFIGURATION config{};
     config.width = 1280;
     config.height = 720;
@@ -150,6 +164,7 @@ def main():
     client = (src / "libgamestream/client.cpp").read_text()
     harness = STUBS + client[client.index("#define CHANNEL_COUNT_STEREO"):client.index("int extractVersionQuad")]
     harness += method(client, "static int load_serverinfo(")
+    harness += method(client, "int gs_applist(")
     harness += method(client, "int gs_start_app(")
     with tempfile.TemporaryDirectory() as tmp:
         binary = Path(tmp) / "test"

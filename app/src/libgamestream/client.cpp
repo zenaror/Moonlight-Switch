@@ -88,6 +88,9 @@ static int load_serverinfo(PSERVER_DATA server, bool https) {
 
     ret = http_request(url, &data, HTTPRequestTimeoutLow, nullptr,
                        server->pinnedKey);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (ret == GS_TIMEOUT) goto cleanup;
+#endif
     if (ret == GS_CERT_MISMATCH) {
         goto cleanup;
     } else if (ret != GS_OK) {
@@ -528,8 +531,11 @@ int gs_applist(PSERVER_DATA server, PAPP_LIST* list) {
     snprintf(url, sizeof(url), "https://%s:%u/applist?uniqueid=%s",
              server->serverInfo.address, server->httpsPort, unique_id.c_str());
 
-    if (http_request(url, &data, HTTPRequestTimeoutMedium, nullptr,
-                     server->pinnedKey) != GS_OK)
+    ret = http_request(url, &data, HTTPRequestTimeoutMedium, nullptr, server->pinnedKey);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (ret == GS_TIMEOUT) return ret;
+#endif
+    if (ret != GS_OK)
         ret = GS_IO_ERROR;
     else if (xml_status(data) != GS_OK)
         ret = GS_ERROR;

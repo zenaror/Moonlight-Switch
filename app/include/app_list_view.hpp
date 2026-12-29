@@ -13,6 +13,9 @@
 #include <Settings.hpp>
 #include <borealis.hpp>
 #include "GameStreamClient.hpp"
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "switch/CatalogRetry.hpp"
+#endif
 
 #include <optional>
 
@@ -21,6 +24,9 @@ using namespace brls;
 class AppListView : public Box {
   public:
     AppListView(const Host& host);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    ~AppListView() override;
+#endif
 
     void onLayout() override;
     void willAppear(bool resetState) override;
@@ -42,6 +48,9 @@ class AppListView : public Box {
     void updateAppList();
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     unsigned listGeneration = 0;
+    game::CatalogRetry catalogRetry;
+    void refreshAfter(int milliseconds);
+    bool retryCatalogRead(int status);
     brls::ActionIdentifier monitorAction = 0, probeAction = 0;
     void offerDisplays();
     void checkNetworkProbe(const SERVER_DATA& data);

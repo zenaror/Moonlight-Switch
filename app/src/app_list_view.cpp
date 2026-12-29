@@ -66,6 +66,11 @@ AppListView::AppListView(const Host& host) : host(host) {
 }
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+AppListView::~AppListView() {
+    // A pending read or timer skips its callback when the view goes away.
+    blockInput(false);
+}
+
 void AppListView::offerDisplays() {
     monitorAction = registerAction("app_list/monitor"_i18n, BUTTON_LB, [this](View*) {
         const auto data = GameStreamClient::instance().server_data(this->host);
@@ -152,6 +157,25 @@ void AppListView::terninateApp() {
     dialog->open();
 }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void AppListView::refreshAfter(int milliseconds) {
+    ASYNC_RETAIN
+    brls::delay(milliseconds, [ASYNC_TOKEN] {
+        ASYNC_RELEASE
+        loading = false;
+        updateAppList();
+    });
+}
+
+bool AppListView::retryCatalogRead(int status) {
+    if (!catalogRetry.take(status, GameStreamClient::instance().cachedServer(host)))
+        return false;
+    // Keep the loader and input block in place. Never repeat a game command.
+    refreshAfter(500);
+    return true;
+}
+#endif
+
 void AppListView::updateAppList() {
     if (loading)
         return;
@@ -184,12 +208,7 @@ void AppListView::updateAppList() {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
                 const auto server = result.value();
                 if (const int delay = GameStreamClient::instance().quitRefreshDelay(server)) {
-                    ASYNC_RETAIN
-                    brls::delay(delay, [ASYNC_TOKEN] {
-                        ASYNC_RELEASE
-                        loading = false;
-                        updateAppList();
-                    });
+                    refreshAfter(delay);
                     return;
                 }
                 // A new list starts at the server default. Profile reconnects
@@ -207,6 +226,11 @@ void AppListView::updateAppList() {
                     [ASYNC_TOKEN, currentGame](const GSResult<AppInfoList>& result) {
                         ASYNC_RELEASE
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                        if (!result.isSuccess() && retryCatalogRead(result.code())) return;
+                        if (result.isSuccess())
+                            catalogRetry.loaded(GameStreamClient::instance().cachedServer(host));
+#endif
                         loading = false;
                         loader->setHidden(true);
                         blockInput(false);
@@ -247,6 +271,9 @@ void AppListView::updateAppList() {
                         }
                     });
             } else {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                if (retryCatalogRead(result.code())) return;
+#endif
                 blockInput(false);
                 showError(result.error(), [this] { this->dismiss(); });
             }

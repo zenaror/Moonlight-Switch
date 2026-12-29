@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../../app/src/libgamestream/client.h"
 #include "../../app/src/streaming/switch/QuitRefresh.hpp"
+#include "../../app/src/streaming/switch/CatalogRetry.hpp"
 #include <cassert>
 
 int main() {
@@ -90,4 +91,43 @@ int main() {
     assert(refresh.delayMs(host, now) == 500);
     refresh.failed(current);
     assert(!refresh.delayMs(host, now));
+
+    game::CatalogRetry catalog;
+    assert(!catalog.take(GS_TIMEOUT, &host));
+    for (int i = 0; i < 3; ++i) {
+        catalog.loaded(&host);
+        assert(catalog.take(GS_TIMEOUT, &host));
+        assert(!catalog.take(GS_TIMEOUT, &host));
+    }
+    for (int status : {GS_FAILED, GS_CERT_MISMATCH, GS_IO_ERROR, GS_INVALID,
+                       GS_CANCELLED, GS_ERROR, GS_OK}) {
+        catalog.loaded(&host);
+        assert(!catalog.take(status, &host));
+        assert(!catalog.take(GS_TIMEOUT, &host));
+    }
+    auto refuse = [&](const SERVER_DATA* other) {
+        catalog.loaded(&host);
+        assert(!catalog.take(GS_TIMEOUT, other));
+        assert(!catalog.take(GS_TIMEOUT, &host));
+        catalog.loaded(other);
+        assert(!catalog.take(GS_TIMEOUT, &host));
+    };
+    refuse(nullptr);
+    for (int i = 0; i < 7; ++i) {
+        changed = host;
+        switch (i) {
+        case 0: changed.paired = false; break;
+        case 1: changed.foundationCandidate = false; break;
+        case 2: changed.address.clear(); break;
+        case 3: changed.httpsPort = 0; break;
+        case 4: changed.profileId.clear(); break;
+        case 5: changed.profileId = "different-pc"; break;
+        case 6: ++changed.httpsPort; break;
+        }
+        refuse(&changed);
+    }
+    catalog.loaded(&host);
+    changed = host;
+    changed.currentGame = 0;
+    assert(catalog.take(GS_TIMEOUT, &changed));
 }

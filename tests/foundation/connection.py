@@ -367,7 +367,7 @@ std::vector<foundation::Command> foundation::parseCommands(const std::string&) {
 int gs_applist(PSERVER_DATA server, PAPP_LIST*) {
     assert(server->pinnedKey == "paired");
     gs_set_error("list error");
-    return GS_FAILED;
+    return GS_TIMEOUT;
 }
 int gs_app_boxart(PSERVER_DATA server, int, Data* data) {
     assert(server->pinnedKey == "paired");
@@ -456,7 +456,10 @@ int main() {
     assert(!server.paired);
     replies.at(5)();
     assert(server.paired && server.pinnedKey == "paired" && server.serverCert == "test");
-    client.applist(address, [&](auto result) { assert(result.error() == "list error"); ++count; });
+    client.applist(address, [&](auto result) {
+        assert(result.code() == GS_TIMEOUT && result.error() == "list error");
+        ++count;
+    });
     client.app_boxart(address, 1, [&](auto result) { assert(result.value().size() == 4); ++count; });
     server.pinnedKey = "refreshed";
     std::thread(requests.at(6)).join();

@@ -12,6 +12,8 @@ We tested Foundation on a first-generation Switch in handheld and docked modes w
 
 **Reconnecting.** In B50, a spinner replaces the previous stream's statistics. If the resume request times out, the error dialog identifies the timeout. Check that the game is still running on the PC and try again from the app list. The client does not automatically launch another instance.
 
+**Returning to the app list.** Starting with B51, a timeout reading the host status or app list can trigger one refresh after 500 ms. This applies to a previously loaded Foundation catalog on the same paired host and route. The two reads share the same retry limit. A second failure shows the usual error. Check the host's current game before proceeding. The catalog refresh never repeats launch, resume or quit commands.
+
 If a panic occurs, note the build, local time, last action and last visible response. After restarting, keep any new files in `atmosphere/fatal_errors`, `atmosphere/fatal_reports` and `atmosphere/crash_reports`. On Switch 1, **Show logs** displays events on screen. The client discards them when it closes. Keep raw reports, settings and pairing data private.
 
 ## Quick start
