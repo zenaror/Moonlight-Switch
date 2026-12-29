@@ -10,9 +10,9 @@ git diff --exit-code HEAD --
 queue=build/switch/extern/foundation-common/RtpVideoQueue.c
 if [[ ! -s "$queue" || -e "$queue.original" ]] ||
    grep -Eq '\+\+arrivals|laboratoryDiscard' "$queue" ||
-   grep -aqE 'LAB (Timeout|samples|cut|\{\} s [|] Single)' build/switch/Moonlight.nro ||
+   grep -aqF 'LAB ' build/switch/Moonlight.nro ||
    compgen -G 'build/switch/TEST-ONLY-*.nro' >/dev/null; then
-    echo "Use uma árvore de distribuição separada dos ensaios de perda." >&2
+    echo "Use uma árvore de distribuição separada dos ensaios de laboratório." >&2
     exit 1
 fi
 mkdir "$out"

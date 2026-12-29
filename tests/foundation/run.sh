@@ -5,6 +5,7 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 src=app/src/foundation
 tests=tests/foundation
+bash "$tests/package.sh" "$out"
 flags=(-Wall -Werror)
 if [[ ${SANITIZE:-0} == 1 ]]; then
     flags+=(-g -O1 -fsanitize=address,undefined,float-divide-by-zero
