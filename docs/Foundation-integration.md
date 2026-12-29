@@ -59,6 +59,8 @@ From B28 on, the [V+ start warning](https://github.com/qiin2333/moonlight-vplus/
 
 The Switch 1 build uses the pinned common-c submodule. CMake patches copies of five translation units in the build directory. The portable code in `app/src/foundation/` contains no Borealis views or libnx capture logic. The common-c hooks use its existing control channel, RTP queue, input queue and session state.
 
+For Switch 1, `app/src/switch/focus.patch` also adjusts build copies of Borealis `application.cpp`, `box.cpp` and `touch/tap_gesture.cpp`. The changes cover focus restoration, child removal and the lifetime of input actions. The pinned source tree stays intact. The ZIP includes the original Borealis NOTICE and the other third-party notices under `docs/licenses/`.
+
 | Feature | Availability and message | Integration point |
 |---|---|---|
 | Host detection | Paired HTTPS server information with Foundation version or capability markers. Individual checks below decide which controls appear. | `libgamestream/client.cpp`, `FoundationHttp.cpp` |

@@ -86,6 +86,8 @@ Para montar o ZIP com documentação, licenças e hashes, use `bash scripts/foun
 
 O protocolo fica em `app/src/foundation`. O adaptador HTTPS usa o cliente pareado em `libgamestream`. O adaptador de áudio do Switch fica em `streaming/switch/Headset.cpp`. O CMake aplica o patch em cópias de cinco unidades do common-c, sem mudar o gitlink. Em atualizações do upstream, verifique o patch, os números de recursos e os formatos de pacote antes de compilar. O suporte adicional é condicionado ao Switch original. Nenhum trabalho foi iniciado para outros consoles.
 
+No Switch 1, `app/src/switch/focus.patch` também ajusta cópias de `application.cpp`, `box.cpp` e `touch/tap_gesture.cpp` do Borealis. As alterações cuidam da restauração do foco, da remoção de controles e da validade das ações de entrada. O ZIP inclui o NOTICE original do Borealis e os demais avisos em `docs/licenses/`.
+
 Preserve [a licença do cliente](../LICENSE) e os avisos originais. Referências consultadas e atribuições adicionais:
 
 - [Moonlight-Switch](https://github.com/XITRIX/Moonlight-Switch/tree/5a53717d001ef2d42b1fc67911e59cb5956e6e7e) e moonlight-common-c fixado em 0f8d8f8.
