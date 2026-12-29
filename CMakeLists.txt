@@ -249,7 +249,7 @@ elseif (PLATFORM_SWITCH)
     set(switch_wrapper "${BOREALIS_LIBRARY}/lib/platforms/switch/switch_wrapper.c")
     if (NOT PLATFORM_SWITCH2)
         include(app/src/switch/backlight.cmake)
-        include(app/src/switch/focus.cmake)
+        include(app/src/switch/borealis.cmake)
     endif ()
     list(APPEND MAIN_SRC
             "${switch_wrapper}"

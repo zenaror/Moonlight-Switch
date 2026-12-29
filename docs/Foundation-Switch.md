@@ -102,6 +102,8 @@ O protocolo fica em `app/src/foundation`. O adaptador HTTPS usa o cliente paread
 
 No Switch 1, `app/src/switch/focus.patch` também ajusta cópias de `application.cpp`, `box.cpp` e `touch/tap_gesture.cpp` do Borealis. As alterações cuidam da restauração do foco, da remoção de controles e da validade das ações de entrada. O ZIP inclui o NOTICE original do Borealis e os demais avisos em `docs/licenses/`.
 
+A partir da B52, `app/src/switch/deko3d.patch` protege o desenho da interface quando um texto vazio não gera vértices ou quando o Switch não consegue reservar memória para eles. O ajuste é aplicado a uma cópia de `dk_renderer.cpp` durante a compilação. O teste isolado no portátil abriu os dois teclados e liberou as teclas ao fechar. O teste não incluiu digitação durante uma transmissão.
+
 Preserve [a licença do cliente](../LICENSE) e os avisos originais. Referências consultadas e atribuições adicionais:
 
 - [Moonlight-Switch](https://github.com/XITRIX/Moonlight-Switch/tree/5a53717d001ef2d42b1fc67911e59cb5956e6e7e) e moonlight-common-c fixado em 0f8d8f8.

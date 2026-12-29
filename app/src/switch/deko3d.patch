@@ -1,0 +1,52 @@
+--- a/dk_renderer.cpp
++++ b/dk_renderer.cpp
+@@ -269,11 +269,13 @@
+         /* Create a new buffer if needed. */
+         if (!m_vertex_buffer) {
+-            m_vertex_buffer = m_data_mem_pool.allocate(size);
+-        }
+-
+-        /* Copy data to the vertex buffer if it exists. */
+-        if (m_vertex_buffer) {
+-            memcpy(m_vertex_buffer->getCpuAddr(), data, size);
+-        }
++            /* An empty pool handle would still engage the optional. */
++            auto buffer = m_data_mem_pool.allocate(size);
++            if (!buffer) {
++                return;
++            }
++            m_vertex_buffer = buffer;
++        }
++
++        memcpy(m_vertex_buffer->getCpuAddr(), data, size);
+     }
+
+@@ -558,11 +560,15 @@
+
+     void DkRenderer::Flush(DKNVGcontext &ctx) {
+-        if (ctx.ncalls > 0) {
+-            /* Prepare dynamic command buffer. */
++        /* NanoVG can queue text without producing any vertices. */
++        const bool hasGeometry = ctx.ncalls > 0 && ctx.nverts > 0 && ctx.verts != nullptr;
++        if (hasGeometry) {
++            /* Wait for the previous frame before changing the vertex buffer. */
+             m_dyn_cmd_mem.begin(m_dyn_cmd_buf);
+
+             /* Update buffers with data. */
+             this->UpdateVertexBuffer(ctx.verts, ctx.nverts * sizeof(NVGvertex));
+-
++        }
++
++        if (hasGeometry && m_vertex_buffer) {
+             /* Enable blending. */
+             m_dyn_cmd_buf.bindColorState(dk::ColorState{}.setBlendEnable(0, true));
+@@ -596,5 +602,8 @@
+                 }
+             }
+-
++        }
++
++        /* Even if allocation failed, signal the fence for the slice we began. */
++        if (hasGeometry) {
+             m_queue.submitCommands(m_dyn_cmd_mem.end(m_dyn_cmd_buf));
+         }

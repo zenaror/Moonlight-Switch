@@ -75,6 +75,8 @@ The Switch 1 build uses the pinned common-c submodule. CMake patches copies of f
 
 For Switch 1, `app/src/switch/focus.patch` also adjusts build copies of Borealis `application.cpp`, `box.cpp` and `touch/tap_gesture.cpp`. The changes cover focus restoration, child removal and the lifetime of input actions. The pinned source tree stays intact. The ZIP includes the original Borealis NOTICE and the other third-party notices under `docs/licenses/`.
 
+B52 applies `app/src/switch/deko3d.patch` to a build copy of NanoVG's `dk_renderer.cpp` for Switch 1. Text can queue a draw call with zero vertices. Empty batches skip submission and still reset all four counters. For nonempty batches the single command slice waits on the previous fence before any vertex write or replacement. If the pool returns an empty handle, the renderer leaves the optional empty, submits the fence without drawing and retries allocation on the next valid batch.
+
 | Feature | Availability and message | Integration point |
 |---|---|---|
 | Host detection | Paired HTTPS server information with Foundation version or capability markers. Individual checks below decide which controls appear. | `libgamestream/client.cpp`, `FoundationHttp.cpp` |
