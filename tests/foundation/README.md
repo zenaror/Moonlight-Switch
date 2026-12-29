@@ -26,6 +26,17 @@ CXX=clang++ python3 -B tests/foundation/decoder.py -g -O1 -fsanitize=thread
 CXX=clang++ python3 -B tests/foundation/connection.py -g -O1 -fsanitize=thread
 ```
 
+## Paired HTTPS on Linux
+
+Install the libcurl and OpenSSL development packages and the OpenSSL command-line tool in addition to the dependencies above. Run from the repository root.
+
+```bash
+python3 -B tests/foundation/https_loopback.py
+SANITIZE=1 python3 -B tests/foundation/https_loopback.py
+```
+
+This test runs the Switch HTTP adapter against a local HTTPS server. It creates temporary client and server identities, uses loopback only and leaves the real pairing untouched. It checks the public key pin, probe size and nonce, cancellation, connection reuse and the order of bitrate and ABR requests. Only the specific disabled-controller response should switch a running ABR session to local control. The server also returns a valid XML body with a failed HTTP status to check that a failed bitrate restore stays visible.
+
 ## Controlled video packet loss
 
 Use a disposable build directory for each client. Keep the two normal builds used for packaging and unmodified performance comparisons separate. The fixture discards incoming video packets **only on the receiver** for ten seconds, starting 45 seconds after the first packet in the process. It leaves audio, input, the host and the router alone. Restart the NRO for each run.
