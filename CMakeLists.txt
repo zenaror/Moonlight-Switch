@@ -218,6 +218,9 @@ if (MOONLIGHT_APPLE_MOBILE_USE_MULTI_SDK)
 endif ()
 
 if (PLATFORM_SWITCH AND NOT PLATFORM_SWITCH2)
+    # Register the per-worker GameStream error string's destructor on devkitA64.
+    set_property(SOURCE app/src/libgamestream/client.cpp APPEND PROPERTY
+                 COMPILE_OPTIONS -fuse-cxa-atexit)
     list(APPEND MAIN_SRC app/src/foundation/Bitrate.cpp app/src/foundation/Displays.cpp
          app/src/foundation/Commands.cpp app/src/foundation/NetworkProbe.cpp
          app/src/foundation/Abr.cpp)

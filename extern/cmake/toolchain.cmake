@@ -515,8 +515,8 @@ elseif (PLATFORM_SWITCH)
     set(DEVKITPRO $ENV{DEVKITPRO} CACHE BOOL "DEVKITPRO")
     set(__SWITCH__ ON)
     add_compile_definitions("HAS_SOCKLEN_T=1") # Requires by GitHub Workflow for Enet
-    set(CMAKE_C_FLAGS "-I${DEVKITPRO}/libnx/include -I${DEVKITPRO}/portlibs/switch/include")
-    set(CMAKE_CXX_FLAGS "${CMAKE_C_FLAGS}")
+    # Keep the SDK's architecture and thread-pointer flags for both languages.
+    include_directories("${DEVKITPRO}/libnx/include" "${DEVKITPRO}/portlibs/switch/include")
     include(${DEVKITPRO}/cmake/Switch.cmake REQUIRED)
 else()
     message(FATAL_ERROR "Please set build target. Example: -DPLATFORM_DESKTOP=ON or -DPLATFORM_SWITCH=ON")

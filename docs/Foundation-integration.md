@@ -6,7 +6,7 @@ We tested Foundation on a first-generation Switch in handheld and docked modes w
 
 **Stability warning.** Avoid B4, B23 and B35. Three system panics occurred during testing. The reports show a failure of the system error display service. The original faults remain unidentified. Live resizing was removed and the client only opens the backlight service when reading or adjusting brightness.
 
-The B39 package was withdrawn after the client closed unexpectedly while using the on-screen keyboard. This issue remains open in B40.
+**Also avoid B38 through B41.** In B41 a host query timed out while returning to the app list. The client crashed while storing the error message. B42 restores the SDK flags for access to thread-local data on Switch. The separate B39 crash while using the on-screen keyboard remains open.
 
 If a panic occurs, note the build, local time, last action and last visible response. After restarting, keep any new files in `atmosphere/fatal_errors`, `atmosphere/fatal_reports` and `atmosphere/crash_reports`. On Switch 1, **Show logs** displays events on screen. The client discards them when it closes. Keep raw reports, settings and pairing data private.
 

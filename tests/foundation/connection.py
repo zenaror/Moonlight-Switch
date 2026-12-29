@@ -274,6 +274,26 @@ int gs_app_boxart(PSERVER_DATA server, int, Data* data) {
         "void GameStreamClient::app_boxart(const std::string&")) + r"""
 int main() {
     GameStreamClient client;
+    // Force overlapping writes with non-SSO messages, then reuse fresh threads.
+    gs_set_error("main");
+    for (int run = 0; run < 8; ++run) {
+        std::atomic<int> written{0};
+        auto worker = [&](char tag) {
+            assert(gs_error() == "Unknown error...");
+            const std::string message(1024, tag);
+            gs_set_error(message);
+            ++written;
+            while (written.load() < 2) std::this_thread::yield();
+            assert(gs_error() == message);
+            gs_set_error("");
+            assert(gs_error() == "Unknown error...");
+            gs_set_error(message);
+        };
+        std::thread a(worker, 'a'), b(worker, 'b');
+        a.join();
+        b.join();
+        assert(gs_error() == "main");
+    }
     const std::string address = "test";
     auto& server = client.m_server_data[address];
     server.address = address;

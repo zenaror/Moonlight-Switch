@@ -6,7 +6,7 @@ Testamos o Foundation em um Switch de primeira geração, no portátil e no dock
 
 **Aviso de estabilidade.** Evite as versões B4, B23 e B35. Houve três PANICs durante os testes. Os relatórios registram uma falha do serviço de exibição de erros. A causa inicial permanece desconhecida. A troca de resolução ao vivo foi removida e o cliente só abre o serviço de brilho ao consultar ou ajustar a tela.
 
-O pacote B39 foi retirado após um encerramento inesperado do cliente durante o uso do teclado virtual. A falha continua em aberto na B40.
+**Evite também as versões B38 a B41.** Na B41, a consulta ao PC expirou ao voltar ao catálogo e o cliente fechou ao guardar a mensagem de erro. A B42 restabelece as opções do SDK que permitem acessar os dados de cada tarefa no Switch. A falha da B39 ao usar o teclado virtual continua em aberto.
 
 Se ocorrer um PANIC, anote a versão do NRO, o horário, a última ação e a última resposta visível. Após reiniciar, preserve os arquivos novos em `atmosphere/fatal_errors`, `atmosphere/fatal_reports` e `atmosphere/crash_reports`, se houver. **Mostrar logs** exibe eventos na tela do Switch 1. Eles se perdem ao fechar o cliente. Mantenha os relatórios brutos, as configurações e os dados de pareamento em privado.
 

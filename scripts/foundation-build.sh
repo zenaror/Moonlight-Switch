@@ -28,4 +28,5 @@ cmake -B build/switch -DCMAKE_BUILD_TYPE=Release -DPLATFORM_SWITCH=ON -DUSE_DEKO
 # in this new, disposable checkout only. No files in the working tree are changed.
 git restore --source=HEAD --worktree -- resources/shaders
 cmake --build build/switch --target Moonlight.nro -j "${JOBS:-6}"
+python3 -B tests/foundation/switch_tls.py build/switch/Moonlight.elf
 sha256sum build/switch/Moonlight.{nro,elf}
