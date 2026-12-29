@@ -36,9 +36,14 @@ void expire() { auto f=pending; pending={}; f(); }
 """
 
 scenarios = r"""
+static int startError = GS_OK;
 void MoonlightSession::start(ServerCallback<bool> cb, bool sunshine) {
     ++starts;
     m_is_sunshine = sunshine;
+    if (startError != GS_OK) {
+        cb(GSResult<bool>::failure("raw server text", startError));
+        return;
+    }
     connection_started();
     cb(GSResult<bool>::success(true));
 }
@@ -205,6 +210,49 @@ int main() {
         assert(!game.canRestoreProfile() && Settings::instance().height == 1440);
         game.stop(false);
     }
+    for (int error : {GS_TIMEOUT, GS_FAILED, GS_CANCELLED}) {
+        MoonlightSession s("host", 1);
+        s.connection_started();
+        startError = error;
+        s.reconnectFec(true);
+        assert(!s.is_active() && !s.is_terminated() && s.reconnectError() == GS_OK);
+        brls::drain();
+        assert(s.is_terminated() && !s.is_active());
+        assert(s.reconnectError() == (error == GS_CANCELLED ? GS_OK : error));
+        s.stop(false);
+    }
+    {
+        MoonlightSession s("host", 1);
+        s.connection_started();
+        startError = GS_TIMEOUT;
+        s.reconnectProfile(720, 30);
+        brls::expire();
+        s.stop(false);
+        brls::drain();
+        assert(!s.is_active() && s.reconnectError() == GS_OK);
+    }
+    {
+        MoonlightSession s("host", 1);
+        s.connection_started();
+        startError = GS_TIMEOUT;
+        s.restart();
+        startError = GS_OK;
+        s.restart();
+        brls::drain();
+        assert(s.is_active() && !s.is_terminated() && s.reconnectError() == GS_OK);
+        s.stop(false);
+    }
+    {
+        MoonlightSession s("host", 1);
+        s.connection_started();
+        startError = GS_FAILED;
+        s.restart();
+        s.m_is_terminated = true;
+        s.m_termination_error = ML_ERROR_NO_VIDEO_TRAFFIC;
+        brls::drain();
+        assert(s.reconnectError() == GS_OK && s.termination_error() == ML_ERROR_NO_VIDEO_TRAFFIC);
+        s.stop(false);
+    }
 }
 """
 
@@ -219,6 +267,10 @@ def main():
                               "struct VideoDecodeStats {unsigned network_dropped_frames = 0;};")
     support = support.replace("struct STREAM_CONFIGURATION {};",
                               "struct STREAM_CONFIGURATION { int width=0, height=0; };")
+    client = (ROOT / "app/src/streaming/GameStreamClient.hpp").read_text()
+    result = client[client.index("template <typename T> struct GSResult"):client.index("//struct Host;")]
+    support = (support[:support.index("template<class T> struct GSResult")] +
+               '#include "errors.h"\n' + result + support[support.index("struct IFFmpegVideoDecoder"):])
     support = support.replace("uint64_t LiGetMillis(){return 1000;}",
                               "uint64_t fakeMs=1000; uint64_t LiGetMillis(){return fakeMs;}")
     profiles = ROOT / "app/src/streaming/switch/GameProfiles.hpp"
@@ -242,7 +294,8 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         binary = Path(directory) / "test"
         subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", *sys.argv[1:], "-pthread",
-                        "-DPLATFORM_SWITCH", "-Iapp/src/streaming", "-x", "c++", "-", "-o", str(binary)],
+                        "-DPLATFORM_SWITCH", "-Iapp/src/streaming", "-Iapp/src/libgamestream",
+                        "-x", "c++", "-", "-o", str(binary)],
                        input=harness + scenarios, text=True, check=True)
         subprocess.run([str(binary)], check=True)
     print("PASS profile")

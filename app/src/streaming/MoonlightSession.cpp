@@ -480,7 +480,7 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
     GameStreamClient::instance().start(
         m_address, m_config, m_app_id, [this, launch, finish](auto result) {
             if (launch->cancelled() || !result.isSuccess()) {
-                finish(GSResult<bool>::failure(result.error()));
+                finish(GSResult<bool>::failure(result.error(), result.code()));
                 return;
             }
             auto server = GameStreamClient::instance().streamServer(m_address);
@@ -583,6 +583,7 @@ void MoonlightSession::restart() {
     m_connection_status_is_poor = false;
     m_session_stats = {};
     m_last_stats_update_ms = 0;
+    m_reconnect_error = GS_OK;
     if (prepareMic) {
         prepareMic = false;
         foundationMicRequest(true);
@@ -596,6 +597,13 @@ void MoonlightSession::restart() {
             if (result.isSuccess()) {
                 brls::Logger::info("MoonlightSession: Reconnected");
             } else {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                // The UI reports only the current attempt, on its next focused
+                // draw. Never retain or display arbitrary server response text.
+                if (m_active_session->m_is_terminated) return;
+                if (result.code() != GS_CANCELLED)
+                    m_active_session->m_reconnect_error = result.code();
+#endif
                 brls::Logger::info("MoonlightSession: Reconnection failed");
                 m_active_session->m_is_active = false;
                 m_active_session->m_is_terminated = true;

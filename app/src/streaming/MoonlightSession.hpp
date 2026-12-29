@@ -57,6 +57,7 @@ class MoonlightSession {
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     uint64_t generation() const { return m_generation; }
+    int reconnectError() const { return m_reconnect_error; }
     void setInitialProfile(const game::Profile& value) {
         initial = value;
         m_automatic_fec = value.automaticFec;
@@ -134,6 +135,7 @@ class MoonlightSession {
     std::atomic<bool> m_stop_requested{false};
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     std::shared_ptr<class StreamStart> m_start;
+    int m_reconnect_error = GS_OK;
     bool prepareMic = false;
     game::Profile initial;
     bool m_automatic_fec = false;

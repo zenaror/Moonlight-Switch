@@ -94,6 +94,8 @@
         "ip_not_obtained": "Can't obtain IP address...",
         "no_video": "The PC sent no video\nCheck that its firewall lets the video port through, then try again",
         "stream_start": "Failed to start stream...",
+        "reconnect_timeout": "The PC did not respond in time to resume the stream. Check the game on the PC and try again from the app list.",
+        "reconnect_failed": "Could not resume the stream. Check the game on the PC and try again from the app list.",
         "unknown_error": "Unknown problem has been occured..."
     },
     "forwarder": {

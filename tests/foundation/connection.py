@@ -159,6 +159,18 @@ int main() {
         s.stop(false);
     }
     assert(callbacks == 7 && cancelled == 4 && active == 1 && calls == 4);
+    for (auto code : {GS_TIMEOUT, GS_CANCELLED, GS_FAILED}) {
+        MoonlightSession s;
+        int delivered = 0;
+        s.start([&](GSResult<bool> result) {
+            assert(!result.isSuccess() && result.code() == code);
+            ++delivered;
+        });
+        response(GSResult<int>::failure("server response", code));
+        run();
+        assert(delivered == 1 && active == 1 && calls == 4);
+        s.stop(false);
+    }
 }
 """
 
@@ -170,6 +182,106 @@ def check(code, path, name):
                     "-x", "c++", "-", "-o", str(binary)], input=code, text=True, check=True)
     subprocess.run([str(binary)], check=True, timeout=8)
     print("PASS", name)
+
+def reconnect_fixture(src):
+    view = (src / "streaming_view.cpp").read_text()
+    return r"""
+#include "errors.h"
+#include <cassert>
+#include <cstdint>
+#include <functional>
+#include <string>
+
+constexpr int ML_ERROR_NO_VIDEO_TRAFFIC = -100;
+std::string operator""_i18n(const char* key, size_t) { return key; }
+static int dialogs;
+static std::string lastMessage;
+static std::function<void()> closeDialog;
+void showError(const std::string& message, std::function<void()> done) {
+    ++dialogs;
+    lastMessage = message;
+    closeDialog = done;
+}
+struct Session {
+    uint64_t gen = 1;
+    int error = GS_OK, termination = 0;
+    bool active = false;
+    uint64_t generation() const { return gen; }
+    bool is_active() const { return active; }
+    int reconnectError() const { return error; }
+    int termination_error() const { return termination; }
+};
+struct Loader {
+    int calls = 0;
+    bool hidden = false;
+    void setHidden(bool value) { hidden = value; ++calls; }
+};
+struct StreamingView {
+    Session state;
+    Loader spinner;
+    Session* session = &state;
+    Loader* loader = &spinner;
+    std::string statsText;
+    uint64_t controlGeneration = 0;
+    bool reconnectLoading = false, terminated = false, terminationReported = false;
+    int exits = 0;
+    void terminate(bool quit) { assert(!quit); terminated = true; ++exits; }
+    void updateReconnectIndicator();
+    void reportTermination();
+    void draw() {
+        updateReconnectIndicator();
+        controlGeneration = state.gen;
+    }
+};
+""" + method(view, "void StreamingView::updateReconnectIndicator()") + method(
+        view, "void StreamingView::reportTermination()") + r"""
+int main() {
+    StreamingView v;
+    v.draw();
+    assert(v.spinner.calls == 0); // initial launch owns the spinner
+    v.state.active = true;
+    v.spinner.setHidden(true);
+    v.statsText = "previous FEC";
+    v.draw();
+    assert(v.spinner.calls == 1 && !v.statsText.empty());
+    v.state.active = false;
+    ++v.state.gen;
+    for (int i=0;i<120;++i) v.draw();
+    assert(v.spinner.calls == 2 && !v.spinner.hidden && v.statsText.empty());
+    ++v.state.gen;
+    v.draw();
+    assert(v.spinner.calls == 2);
+    v.state.active = true;
+    for (int i=0;i<120;++i) v.draw();
+    assert(v.spinner.calls == 3 && v.spinner.hidden);
+    v.statsText = "from before sleep";
+    ++v.state.gen;
+    v.draw();
+    assert(v.statsText.empty() && v.spinner.calls == 3);
+    for (int error : {GS_TIMEOUT, GS_FAILED, GS_OK}) {
+        StreamingView failed;
+        dialogs = 0;
+        failed.state.error = error;
+        failed.reportTermination();
+        failed.reportTermination();
+        if (error == GS_OK) {
+            assert(dialogs == 0 && failed.exits == 1);
+            continue;
+        }
+        assert(dialogs == 1 && failed.spinner.hidden && failed.exits == 0);
+        assert(lastMessage == (error == GS_TIMEOUT ? "error/reconnect_timeout" : "error/reconnect_failed"));
+        closeDialog();
+        assert(failed.exits == 1);
+    }
+    StreamingView video;
+    dialogs = 0;
+    video.state.termination = ML_ERROR_NO_VIDEO_TRAFFIC;
+    video.reportTermination();
+    assert(lastMessage == "error/no_video" && dialogs == 1);
+    closeDialog();
+    assert(video.exits == 1);
+}
+"""
 
 def touch_fixture(src):
     view = (ROOT / "extern/borealis/library/include/borealis/core/view.hpp").read_text()
@@ -364,6 +476,7 @@ def main():
     start = 'void MoonlightSession::start(ServerCallback<bool> callback) {\n' + start[start.rindex("#if", 0, start.index("    auto launch =")):]
     stop = method(session, "void MoonlightSession::stop(")
     with tempfile.TemporaryDirectory() as folder:
+        check(reconnect_fixture(src), Path(folder), "switch-reconnect")
         check(touch_fixture(src), Path(folder), "switch-touch")
         check(launch_fixture(src), Path(folder), "launch-queue")
         check(fixture + result + stubs + start + stop + scenarios,

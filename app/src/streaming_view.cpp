@@ -165,12 +165,27 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
 #endif
 
             ASYNC_RETAIN
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            session->start([ASYNC_TOKEN, generation = session->generation()](GSResult<bool> result) {
+#else
             session->start([ASYNC_TOKEN](GSResult<bool> result) {
+#endif
                 ASYNC_RELEASE
 
                 if (terminated) return;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                // The replacement owns the spinner even if the old worker
+                // only finishes its cancellation on this frame.
+                if (session->generation() != generation) return;
+#endif
                 loader->setHidden(true);
-                if (result.code() == GS_CANCELLED) return;
+                if (result.code() == GS_CANCELLED) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                    // The endpoint changed while this launch was in flight.
+                    terminate(false);
+#endif
+                    return;
+                }
                 if (!result.isSuccess()) {
                     showError(result.error(), [this]() { terminate(false); });
                 }
@@ -412,6 +427,23 @@ void StreamingView::onWindowFocusChanged(bool focused) {
     session->set_suspended(!focused);
 }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void StreamingView::updateReconnectIndicator() {
+    if (controlGeneration != session->generation()) {
+        // The cached HUD and the common-c counters can outlive the stream.
+        statsText.clear();
+        if (controlGeneration && !session->is_active() && !reconnectLoading) {
+            reconnectLoading = true;
+            loader->setHidden(false);
+        }
+    }
+    if (reconnectLoading && session->is_active()) {
+        reconnectLoading = false;
+        loader->setHidden(true);
+    }
+}
+#endif
+
 void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
                          float height, Style style, FrameContext* ctx) {
     // Off screen, run nothing: no stream, input or overlays. This comes before
@@ -428,6 +460,7 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
 
     session->draw(vg, (int) width, (int) height);
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    updateReconnectIndicator();
     if (controlGeneration != session->generation()) {
         // Never forward a previous session's pending contacts to a new host.
         MoonlightInputManager::instance().resetPad();
@@ -498,14 +531,16 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
     }
 
     const auto statsMode = Settings::instance().stream_stats_mode();
+    bool showStats = statsMode != StreamStatsMode::OFF;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    showStats = showStats && session->is_active();
     const bool detailed = statsMode == StreamStatsMode::DETAILED;
     if (collectingTiming != detailed) {
         collectingTiming = detailed;
         AVFrameHolder::instance().collectTiming(detailed);
     }
 #endif
-    if (statsMode != StreamStatsMode::OFF) {
+    if (showStats) {
         // The stats only change a few times a second; formatting them and
         // laying the text out twice (blurred shadow + text) every frame cost
         // a noticeable part of the frame. Rebuild the text every 250 ms and
@@ -951,6 +986,15 @@ void StreamingView::reportTermination() {
         return;
     terminationReported = true;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (!terminated && session->reconnectError() != GS_OK) {
+        loader->setHidden(true);
+        const auto message = session->reconnectError() == GS_TIMEOUT
+            ? "error/reconnect_timeout"_i18n : "error/reconnect_failed"_i18n;
+        showError(message, [this]() { terminate(false); });
+        return;
+    }
+#endif
     if (session->termination_error() != ML_ERROR_NO_VIDEO_TRAFFIC) {
         terminate(false);
         return;

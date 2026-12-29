@@ -2,11 +2,15 @@
 
 **Experimental.** This branch builds on XITRIX/Moonlight-Switch `5a53717d` and retains the Switch hardware decoder, Deko3D, Audren and the existing input modes.
 
-We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy briefly interrupts audio and video while the game stays open on the PC. Physical tests use Foundation. Standard Sunshine compatibility checks use simulated responses.
+We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy interrupts audio and video. The client asks the PC to resume the same game. Physical tests use Foundation. Standard Sunshine compatibility checks use simulated responses.
 
 **Stability warning.** Avoid B4, B23 and B35. Three system panics occurred during testing. The reports show a failure of the system error display service. The original faults remain unidentified. Live resizing was removed and the client only opens the backlight service when reading or adjusting brightness.
 
 **Also avoid B38 through B41.** In B41 a host query timed out while returning to the app list. The client crashed while storing the error message. B42 restores the SDK flags for access to thread-local data on Switch. The separate B39 crash while using the on-screen keyboard remains open.
+
+**Avoid B45 and B45a.** A freeze with an orange screen occurred during B45 testing. B45a contains the same executable. The cause is unknown.
+
+**Reconnecting.** In B50, a spinner replaces the previous stream's statistics. If the resume request times out, the error dialog identifies the timeout. Check that the game is still running on the PC and try again from the app list. The client does not automatically launch another instance.
 
 If a panic occurs, note the build, local time, last action and last visible response. After restarting, keep any new files in `atmosphere/fatal_errors`, `atmosphere/fatal_reports` and `atmosphere/crash_reports`. On Switch 1, **Show logs** displays events on screen. The client discards them when it closes. Keep raw reports, settings and pairing data private.
 
@@ -31,7 +35,7 @@ The FEC value describes the latest video block. Small blocks can require more pa
 
 Detailed statistics from B31 include gaps between draws and between decoded frame submissions. The 95th percentile rounds up to milliseconds, with a final bucket above 64 ms. The HUD shows scheduled holds by queue depth, frames trimmed during resync and draw intervals over 25 ms. The subset immediately after an ABR sample was queued measures timing only and cannot establish causation. These counters reset on reconnect or when detailed statistics are re-enabled. From B37, **Intervals** shows cumulative counts and elapsed seconds for both Draw and Push. Divide the change in count by the change in seconds between two readings to measure each rate.
 
-B44 adds two rows while the stream is active. **Video packets expected** counts the data and parity packets described by blocks the receiver saw. A whole missing block can escape both counts. **Audio packets** counts received RTP audio packets. **Recovered** counts audio data packets restored by FEC. **Failed blocks** counts audio blocks that the receiver gave up trying to repair. All five counters restart on reconnect. They do not measure speaker output or microphone capture.
+B44 adds two rows while the stream is active. **Video packets expected** counts the data and parity packets described by blocks the receiver saw. A whole missing block can escape both counts. **Audio packets** counts received RTP audio packets in the recovery queue. If common-c bypasses that queue due to an incompatible audio FEC format, playback can continue while this counter stays at zero. **Recovered** counts audio data packets restored by FEC. **Failed blocks** counts audio blocks that the receiver gave up trying to repair. All five counters restart on reconnect. They do not measure speaker output or microphone capture.
 
 **FEC** defaults to **Host**, which follows the PC's fixed or automatic policy. **Adaptive** asks Foundation to adjust protection based on the client's loss reports. Parity can reach zero on a clean link, leaving some frames exposed to sudden loss before protection ramps up. Changing FEC reconnects and keeps the app open. The preference survives profile changes until you leave the session. The HUD labels show the requested policy and the actual percentage in the last block. ABR is independent.
 

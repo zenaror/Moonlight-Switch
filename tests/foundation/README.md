@@ -26,7 +26,7 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 `applist.cpp` and `command_session.py` test per-app menu discovery, changed IDs and labels, duplicate confirmation, cancellation, view destruction and lost acknowledgements. The command sender is a stub.
 
-`connection.py` runs the connection, launch and touch paths against local workers. It covers out-of-order replies, cancellation before and during startup, a destroyed view, cache updates, error isolation and touch input without home indicator timers.
+`connection.py` runs the connection, launch and touch paths against local workers. It covers out-of-order replies, cancellation before and during startup, a destroyed view, cache updates, error isolation and touch input without home indicator timers. The reconnect tests cover stale HUD text, spinner transitions, one dialog per failure and the separate no-video warning. `profile.py` checks the FEC and profile restart paths with timeouts, cancellation and stale results.
 
 `focus.py` applies the Switch 1 patch to a temporary copy of the pinned Borealis files. It exercises input dispatch, focus restoration and keyboard removal with checked iterators, a mock view tree and a stub keyboard sender. It checks a saved focus from a removed view, actions changed by their own callbacks, the end of an interrupted touch and held keys on close. It cannot establish the cause of the B39 crash.
 

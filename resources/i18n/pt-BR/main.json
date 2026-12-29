@@ -94,6 +94,8 @@
         "ip_not_obtained": "Não foi possível obter o endereço IP...",
         "no_video": "O PC não enviou vídeo\nVerifique se o firewall dele libera a porta de vídeo e tente novamente",
         "stream_start": "Falha ao iniciar stream...",
+        "reconnect_timeout": "O PC não respondeu a tempo de retomar a transmissão. Verifique o jogo no PC e tente novamente pela lista.",
+        "reconnect_failed": "Não foi possível retomar a transmissão. Verifique o jogo no PC e tente novamente pela lista.",
         "unknown_error": "Ocorreu um problema desconhecido..."
     },
     "forwarder": {

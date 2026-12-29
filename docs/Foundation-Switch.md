@@ -2,11 +2,15 @@
 
 **Versão experimental.** O desenvolvimento parte de XITRIX/Moonlight-Switch em `5a53717d001ef2d42b1fc67911e59cb5956e6e7e`, no fork zenaror. A branch é `dev/foundation-switch`. Não execute a B4 nem arquivos com prefixo TEST-ONLY.
 
-Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe brevemente o áudio e o vídeo e mantém o jogo aberto no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.
+Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe o áudio e o vídeo. O cliente pede para retomar o mesmo jogo no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.
 
 **Aviso de estabilidade.** Evite as versões B4, B23 e B35. Houve três PANICs durante os testes. Os relatórios registram uma falha do serviço de exibição de erros. A causa inicial permanece desconhecida. A troca de resolução ao vivo foi removida e o cliente só abre o serviço de brilho ao consultar ou ajustar a tela.
 
 **Evite também as versões B38 a B41.** Na B41, a consulta ao PC expirou ao voltar ao catálogo e o cliente fechou ao guardar a mensagem de erro. A B42 restabelece as opções do SDK que permitem acessar os dados de cada tarefa no Switch. A falha da B39 ao usar o teclado virtual continua em aberto.
+
+**Evite a B45 e a B45a.** Houve um travamento com tela laranja durante os testes da B45. A B45a tem o mesmo executável. A causa permanece desconhecida.
+
+**Reconexão.** Na B50, um indicador de espera substitui os dados da transmissão anterior. Se a tentativa falhar, o cliente informa quando o pedido excedeu o tempo de espera. Confira se o jogo continua aberto no PC e tente novamente pela lista. O cliente não relança o jogo por conta própria.
 
 Se ocorrer um PANIC, anote a versão do NRO, o horário, a última ação e a última resposta visível. Após reiniciar, preserve os arquivos novos em `atmosphere/fatal_errors`, `atmosphere/fatal_reports` e `atmosphere/crash_reports`, se houver. **Mostrar logs** exibe eventos na tela do Switch 1. Eles se perdem ao fechar o cliente. Mantenha os relatórios brutos, as configurações e os dados de pareamento em privado.
 
@@ -124,7 +128,7 @@ Na B47, **Frame data** mede em Mbps os quadros completos de vídeo após a recup
 
 A partir da B44, **Video packets expected** soma os pacotes de dados e de paridade previstos nos blocos observados. Um bloco que não chegou pode ficar fora das duas contagens. O percentual de FEC é relativo aos dados do bloco. Em blocos pequenos, a paridade pode superar 100%.
 
-**Audio packets** conta os pacotes de áudio recebidos. **Recovered** indica quantos pacotes de áudio o cliente recuperou por FEC. **Failed blocks** indica em quantos blocos de áudio o cliente desistiu da recuperação. Os contadores recomeçam a cada conexão. Para avaliar o som, confira também os alto-falantes ou a TV. A transmissão do microfone tem um indicador próprio.
+**Audio packets** conta os pacotes de áudio que passam pela fila de recuperação. Quando a biblioteca envia o áudio diretamente ao decodificador por incompatibilidade do FEC, a contagem pode ficar em zero. **Recovered** indica quantos pacotes de áudio o cliente recuperou por FEC. **Failed blocks** indica em quantos blocos de áudio o cliente desistiu da recuperação. Os contadores recomeçam a cada conexão. Para avaliar o som, confira também os alto-falantes ou a TV. A transmissão do microfone tem um indicador próprio.
 
 ## Memória no painel detalhado
 
