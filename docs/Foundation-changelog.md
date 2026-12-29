@@ -44,3 +44,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B44** — o painel detalhado mostra os pacotes de vídeo previstos por tipo, os pacotes de áudio recebidos e recuperados e os blocos de áudio sem recuperação. O cliente reutiliza os contadores do common-c.
 - **B45** — o FEC distingue uma janela sem perdas visíveis de uma janela em que faltou um quadro inteiro. O painel separa as lacunas observadas nos blocos de vídeo dos saltos na entrada do decodificador. O modo Servidor continua como padrão.
 - **B45a** — o empacotador verifica também a presença do painel de laboratório no próprio NRO. Os guias explicam os contadores usados pelo ABR e pelo FEC. O aplicativo é idêntico ao da B45.
+- **B46** — corrigido o preenchimento duplicado nos pacotes Opus do microfone TRRS. O teste de transporte local confere os bytes recebidos após a descriptografia. A qualidade da voz e o retorno do mudo ainda precisam de confirmação no console com o host.

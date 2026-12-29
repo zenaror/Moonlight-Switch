@@ -82,7 +82,7 @@ JOBS=6 bash scripts/foundation-build.sh
 
 O segundo script clona o HEAD local em diretório temporário, baixa os submódulos fixados, configura Release com Deko3D e usa os shaders versionados na cópia. Imprime o diretório e hashes de `client/build/switch/Moonlight.nro` e do ELF para símbolos. Não inclui modificações sem commit. Mantenha o diretório relativo `build/switch` do script. O GCC normaliza os caminhos temporários do código e do SDK para que o identificador de compilação seja reproduzível. Para depurar no GDB, use `set substitute-path /src/Moonlight-Switch /caminho/do/clone`. Confira o SHA-256 do pacote recebido no diretório que contém SHA256SUMS. Não use o hash de uma compilação diferente.
 
-Para os testes locais, use GCC/G++, libexpat e Jansson de desenvolvimento. Rode `bash tests/foundation/run.sh` e os scripts Python `scripts/test_*.py`. O gerador de perda é exclusivo de árvores descartáveis de laboratório. Nunca empacote sua saída.
+Para os testes locais, use GCC/G++ e os pacotes de desenvolvimento de libexpat, Jansson e OpenSSL. Rode `bash tests/foundation/run.sh` e os scripts Python `scripts/test_*.py`. Com Mbed TLS de desenvolvimento, use `TEST_MBEDTLS=1 bash tests/foundation/run.sh` para cobrir também a biblioteca usada pelo Switch. O gerador de perda é exclusivo de árvores descartáveis de laboratório. Nunca empacote sua saída.
 
 Para montar o ZIP com documentação, licenças e hashes, use `bash scripts/foundation-package.sh /caminho/temporario/client /caminho/novo/pacote`. O primeiro argumento aponta para o clone compilado pelo script de build. Use um diretório de saída novo e uma árvore que não tenha sido usada para injeção de perda. O empacotamento requer zip e unzip. Verifique o conteúdo extraído com `sha256sum -c SHA256SUMS`.
 
@@ -101,6 +101,8 @@ Preserve [a licença do cliente](../LICENSE) e os avisos originais. Referências
 - [libnx](https://github.com/switchbrew/libnx/blob/v4.12.0/nx/source/services/audin.c) para captura. O pipeline de reprodução continua em Audren.
 
 ## Confirmar o microfone no Windows
+
+Para testar voz, use a B46 ou posterior. Até a B45a, o envio podia deixar bytes extras no fim de cada quadro Opus recebido pelo servidor. O medidor de nível podia reagir mesmo com áudio distorcido. Com um ouvinte no PC, confira a clareza da fala, o silêncio no mudo, a volta da voz e o fim da transmissão ao desligar. A correção foi conferida localmente com dados sintéticos. A escuta no hardware continua pendente.
 
 Abra `mmsys.cpl` no computador do Foundation e selecione **Gravação**. Observe o medidor de **Sunshine Virtual Microphone** quando o destino automático usar o dispositivo virtual do servidor, ou de **CABLE Output** se o backend ativo for VB-CABLE. O dispositivo padrão do Windows pode ser diferente da entrada ativa da sessão. A opção USB/IP exibida no painel do Foundation descreve o dispositivo virtual criado no PC. O console usa somente o conector TRRS. Não é necessário mudar o dispositivo padrão para medir o nível.
 

@@ -40,7 +40,17 @@ touch "$out/stubs"/{switch.h,borealis/core/logger.hpp,opus/opus.h}
 "${cc[@]}" -std=gnu11 -ffunction-sections -fdata-sections \
     -Iextern/moonlight-common-c/src -Iextern/moonlight-common-c/enet/include \
     "$tests/microphone.c" "$src/Microphone.c" -Wl,--gc-sections -o "$out/microphone"
-for test in bitrate adaptive abr network fec rtp_stats displays commands applist session touchpad contacts microphone headset; do
+common=extern/moonlight-common-c
+transport_flags=(-std=gnu11 -pthread -ffunction-sections -fdata-sections -I"$src" -I"$common/src"
+    -I"$common/enet/include" "$tests/mic_transport.c" "$src/Microphone.c"
+    "$common/src/PlatformSockets.c" "$common/src/PlatformCrypto.c" -Wl,--gc-sections -lcrypto)
+"${cc[@]}" "${transport_flags[@]}" -o "$out/mic_transport"
+if [[ ${TEST_MBEDTLS:-0} == 1 ]]; then
+    "${cc[@]}" -DUSE_MBEDTLS "${transport_flags[@]}" -lmbedcrypto -o "$out/mic_mbedtls"
+    "$out/mic_mbedtls"
+    echo "PASS mic_mbedtls"
+fi
+for test in bitrate adaptive abr network fec rtp_stats displays commands applist session touchpad contacts microphone mic_transport headset; do
     "$out/$test"
     echo "PASS $test"
 done

@@ -59,6 +59,8 @@ From B28 on, the [V+ start warning](https://github.com/qiin2333/moonlight-vplus/
 
 ## Protocol and implementation
 
+In B46 the sender passes the original Opus length to the [pinned common-c padding routine](https://github.com/XITRIX/moonlight-common-c/blob/0f8d8f8a8ea174920790dfd46185483ccbe87a3a/src/PlatformCrypto.c#L23-L41). Earlier builds padded each packet twice. The [Foundation receiver](https://github.com/AlkaidLab/foundation-sunshine/blob/344242d644835f6b00880cce5558d277a30a146c/src/stream.cpp#L3038-L3066) removes one pad before validating the Opus frame. [The local transport test](../tests/foundation/mic_transport.c) checks the recovered bytes. To verify speech on hardware, listen on the PC before and after unmuting. A moving level meter alone cannot establish clarity.
+
 The Switch 1 build uses the pinned common-c submodule. CMake patches copies of five translation units in the build directory. The portable code in `app/src/foundation/` contains no Borealis views or libnx capture logic. The common-c hooks use its existing control channel, RTP queue, input queue and session state.
 
 For Switch 1, `app/src/switch/focus.patch` also adjusts build copies of Borealis `application.cpp`, `box.cpp` and `touch/tap_gesture.cpp`. The changes cover focus restoration, child removal and the lifetime of input actions. The pinned source tree stays intact. The ZIP includes the original Borealis NOTICE and the other third-party notices under `docs/licenses/`.

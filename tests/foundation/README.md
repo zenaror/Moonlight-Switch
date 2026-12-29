@@ -4,7 +4,7 @@
 
 `rtp_stats.cpp` checks the detailed HUD with the pinned common-c types, stub counters and the vendored fmt library. It distinguishes expected video packets, incoming audio packets, recovered audio data and failed audio blocks across reconnects.
 
-Run `bash tests/foundation/run.sh` from the repository root for the local protocol and session tests. Use a C++17 compiler, GCC, Python 3, patch, Expat and Jansson development files. Run the upstream checks in `scripts/test_*.py` separately. Neither set measures the console.
+Run `bash tests/foundation/run.sh` from the repository root for the local protocol and session tests. Use a C++17 compiler, GCC, Python 3, patch and development files for Expat, Jansson and OpenSSL. Run the upstream checks in `scripts/test_*.py` separately. Neither set measures the console.
 
 `games.cpp` exercises the real profile store in a disposable directory. It covers app and PC isolation, native scaling, approved starting rates, changed endpoints, stale probes, resume behavior, interrupted writes, invalid files and removing a single profile.
 
@@ -15,6 +15,8 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 `launch.py` passes synthetic server information and launch responses to the client's GameStream functions. The HTTP adapter, bitrate probe and random bytes are stubs. It checks the absence of extra query parameters without negotiated support, separate display and bitrate support, fresh session names, and the lifetime of the optional RTSP URL across repeated reconnects. No server is contacted.
 
 `headset.cpp` runs the actual capture thread with synthetic sample markers and stubs for audio input, Opus and transport. It checks pending buffers across mute, mute during an encode, capture format, setup failures, shutdown and retry. No audio device is opened.
+
+`mic_transport.c` sends synthetic payloads of 1 through 1375 bytes to an ephemeral UDP port on loopback through the real sender and pinned common-c. It checks the header, timestamp rollover, payload after standard decryption, session restart, rejected sizes and missing negotiation. OpenSSL is the reference receiver. With Mbed TLS development files installed, set `TEST_MBEDTLS=1` to exercise both OpenSSL and the Switch's Mbed TLS sender path. This test opens no audio device and does not measure voice quality.
 
 `contacts.cpp` checks that the touchpad tracks at most five contacts, sends lifts before slot reuse and retries failed cancellations within the active session. `touchpad.c` checks the wire format and the ordered queue.
 
