@@ -62,6 +62,10 @@ Em **Foundation → FEC (reconectar)**, **Servidor** usa a política definida no
 
 O controle só aparece com suporte negociado. Mudar a preferência reconecta sem fechar o aplicativo no PC. A escolha sobrevive às trocas de perfil da mesma sessão. No painel, `FEC host` ou `FEC auto` identifica a preferência pedida, e o percentual mostra o bloco recebido. Não é necessário alterar a configuração do servidor. Desde a B29, **Session** mostra a porcentagem de pacotes de dados ausentes antes da correção entre todos os blocos observados na conexão. Um quadro totalmente ausente pode ficar fora desse cálculo. O contador de quadros perdidos é separado.
 
+A partir da B45, **Frame gaps** conta números de quadro ausentes entre os blocos observados. Se houve um salto e os blocos medidos não mostraram perdas, o cliente deixa de enviar o resumo daquele segundo. O Foundation consegue distinguir essa lacuna de um período sem perdas. O tamanho do quadro ausente continua desconhecido.
+
+**Frames missing at decoder input** conta saltos na numeração dos quadros entregues ao decodificador. A espera por uma nova referência de vídeo ou a limpeza de uma fila cheia também pode aumentar esse total. Não some os dois contadores.
+
 ### Configurar um Super Command no Foundation
 
 Na interface do Foundation, abra **Applications**, edite o aplicativo desejado e procure **Menu Commands**. Para um teste simples no Windows, adicione o nome `Abrir Calculadora` e o comando `calc.exe`, com a elevação do comando desligada. Mantenha o campo de execução principal do aplicativo como está. Salve a entrada. No Switch, atualize a lista com **X**, inicie ou retome esse aplicativo e abra **− e + → Foundation → Super Commands**. Selecione o nome, confira o identificador e confirme. O comando só existe para os aplicativos em que foi configurado. O menu de opções do Moonlight continua acessível mesmo sem comandos.

@@ -1,6 +1,12 @@
 #include "../../app/src/foundation/FoundationFec.h"
 #include <assert.h>
 #include <string.h>
+static bool hasGap(void) {
+    bool gap;
+    uint64_t copy = foundationFecReadWindow(&gap);
+    assert(copy == foundationFecWindow());
+    return gap;
+}
 int main(void) {
     uint32_t out[3];
     assert(!strcmp(foundationFecPreference(), "-2"));
@@ -21,10 +27,11 @@ int main(void) {
     assert(!foundationFecSummary(2100,out));
     assert(foundationFecSessionLoss() == 1000 && !foundationFecWindow());
     // Minimum parity on small blocks can put the wire field above 100.
-    foundationFecBlock(3,0,1,1,101);
+    // The invalid frame 2 sample above did not advance the tracker.
+    foundationFecBlock(2,0,1,1,101);
     assert(foundationFecPercentage()==101);
     assert(foundationFecSummary(3100,out));
-    assert(out[0]==2 && out[1]==1 && out[2]==0);
+    assert(out[0]==3 && out[1]==1 && out[2]==0);
     assert(foundationFecSessionLoss() == 952); // 2 / 21, not (10% + 0%) / 2
     assert(foundationFecWindow()==((uint64_t)1 << 32));
     // No old sequence number, counters or duplicate block key on reconnect.
@@ -42,7 +49,45 @@ int main(void) {
     assert(!foundationFecSummary(0, out));
     foundationFecBlock(1,0,50,0,10);
     assert(foundationFecSummary(1000, out) && foundationFecSessionLoss() == 10000);
+    // Complete loss of a one-packet frame is invisible to block counters.
+    // Preserve the known counts, signal an unknown interval via the sequence
+    // number, and do not turn a frame gap into an invented packet estimate.
+    foundationFecConfigure(true);
+    assert(!foundationFecSummary(0,out));
+    foundationFecBlock(100,0,1,1,0);
+    assert(foundationFecSummary(1000,out) && out[0]==1);
+    foundationFecBlock(102,0,1,1,0);
+    foundationFecBlock(102,0,1,1,0);
+    foundationFecBlock(102,1,2,2,0);
+    foundationFecBlock(102,0,1,1,0);
+    foundationFecBlock(101,0,1,1,0);
+    foundationFecBlock(105,0,1,1,0);
+    assert(!foundationFecSummary(2000,out));
+    assert(foundationFecWindow()==(UINT64_C(4)<<32));
+    assert(foundationFecFrameGaps()==3 && hasGap());
+    assert(foundationFecSessionLoss()==0);
+    foundationFecBlock(106,0,10,10,34);
+    assert(foundationFecSummary(3000,out));
+    assert(out[0]==3 && out[1]==10 && out[2]==0);
+    assert(!hasGap());
+    // Real partial losses still reach the controller, even with a gap.
+    foundationFecBlock(108,0,5,4,20);
+    assert(foundationFecSummary(4000,out));
+    assert(out[0]==4 && out[1]==5 && out[2]==1);
+    assert(foundationFecFrameGaps()==4 && hasGap());
+    assert(foundationFecSessionLoss()==500);
+    foundationFecConfigure(true);
+    assert(!foundationFecFrameGaps() && !hasGap());
+    assert(!foundationFecSummary(20,out));
+    foundationFecBlock(UINT32_MAX,0,1,1,0);
+    foundationFecBlock(0,0,1,1,0);
+    foundationFecBlock(UINT32_MAX,0,1,1,0);
+    assert(foundationFecSummary(1020,out));
+    assert(out[0]==1 && out[1]==2 && !foundationFecFrameGaps());
+    foundationFecBlock(2,0,1,1,0);
+    assert(!foundationFecSummary(2020,out) && hasGap());
     foundationFecConfigure(false);
+    assert(!foundationFecFrameGaps() && !hasGap());
     assert(!foundationFecActive() && !foundationFecWindow());
     assert(foundationFecSessionLoss() == -1);
 }

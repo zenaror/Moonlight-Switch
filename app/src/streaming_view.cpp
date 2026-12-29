@@ -637,11 +637,12 @@ void StreamingView::sampleAdaptive() {
         resetAdaptiveWindow();
         return;
     }
-    const auto fec = foundationFecActive() ? foundationFecWindow() : 0;
+    bool frameGap = false;
+    const auto fec = foundationFecActive() ? foundationFecReadWindow(&frameGap) : 0;
     const foundation::Window window{stats.total_received_frames - lastReceived,
         stats.network_dropped_frames - lastLost, stats.current_received_fps,
         stats.current_decoded_fps, stats.current_decoding_time, session->connection_status_is_poor(),
-        uint64_t(uint32_t(fec)) * 200 > (fec >> 32)};
+        frameGap || uint64_t(uint32_t(fec)) * 200 > (fec >> 32)};
     lastReceived = stats.total_received_frames;
     lastLost = stats.network_dropped_frames;
     nextWindow = now + std::chrono::seconds(1);
@@ -800,7 +801,12 @@ std::string StreamingView::buildStatsText() {
                 stats->video_decode_stats.current_decoded_fps, 2,
                 stats->video_render_stats.rendered_fps, 2);
 
-    statistics += fmt::format("Frames dropped by your network connection: {}\n"
+    statistics += fmt::format(
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                              "Frames missing at decoder input: {}\n"
+#else
+                              "Frames dropped by your network connection: {}\n"
+#endif
                               "Average receive time: {:.{}f} | {:.{}f} ms\n"
                               "Average decode time: {:.{}f} | {:.{}f} ms\n"
                               "Average decoder delay: {:.{}f} | {:.{}f} ms\n"
@@ -878,6 +884,7 @@ std::string StreamingView::buildStatsText() {
             uint32_t(counts), uint32_t(counts >> 32));
         const int loss = foundationFecSessionLoss();
         if (loss >= 0) statistics += fmt::format(" | Session {:.2f}%", loss / 100.);
+        statistics += fmt::format(" | Frame gaps {}", foundationFecFrameGaps());
     }
     // libnx can reserve most available process memory up front. The newlib
     // allocator's in-use count is more useful when comparing reconnects.

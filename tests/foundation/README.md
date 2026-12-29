@@ -1,5 +1,7 @@
 # Switch 1 validation tools
 
+`fec.c` covers sequence gaps, frame counter rollover, duplicate and reordered blocks, partial loss, missing entire frames, and session resets. A skipped frame with no measurable packet loss must leave a gap in the summaries, while the local HUD retains the observed totals.
+
 `rtp_stats.cpp` checks the detailed HUD with the pinned common-c types, stub counters and the vendored fmt library. It distinguishes expected video packets, incoming audio packets, recovered audio data and failed audio blocks across reconnects.
 
 Run `bash tests/foundation/run.sh` from the repository root for the local protocol and session tests. Use a C++17 compiler, GCC, Python 3, patch, Expat and Jansson development files. Run the upstream checks in `scripts/test_*.py` separately. Neither set measures the console.
