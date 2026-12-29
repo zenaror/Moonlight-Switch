@@ -48,6 +48,8 @@ O teto do PC e o limite do cliente de 100 Mbps prevalecem. Um teto alto não gar
 
 Na B29, quando a rede permanece estável e o bitrate fica no teto, o cliente envia ao Foundation uma em cada cinco amostras saudáveis. Continua avaliando perdas e tempo de decodificação a cada segundo. Na B40, a recusa específica do Foundation por ABR desativado também transfere o controle para o Switch. Uma resposta incerta ao feedback interrompe a adaptação para evitar aplicar a mesma alteração duas vezes. Se o PC confirmar que desligou o ABR e falhar ao restaurar o bitrate, o menu mostra o último alvo confirmado. A próxima conexão inicia com ABR desligado.
 
+Na B48, se o Switch precisar reduzir o bitrate por sobrecarga do decodificador ou alerta de conexão ruim, uma perda de até 2% dos quadros permite que ele envie a redução diretamente. Acima desse valor, o Foundation continua recebendo o aviso de perda para decidir o ajuste. O modo, o bitrate inicial e os limites permanecem os mesmos.
+
 ### Testar a rede
 
 Com o PC pareado e sem aplicativo em execução, pressione **R** na lista de aplicativos. **Testar rede** aparece quando o Foundation anuncia o teste v1. **B** cancela. Cada teste recebe até 4 MiB do PC por HTTPS. Dispensa iPerf.

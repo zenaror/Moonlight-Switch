@@ -652,7 +652,8 @@ void StreamingView::sampleAdaptive() {
     const int local = adaptive.next(abr.target, abr.range(), fps, window, abr.mode);
     // Feedback v1 can raise bitrate on its own. Withhold a growth sample if
     // the decoder or FEC needs headroom, or when a desktop is nearly idle.
-    const bool report = abr.remote && adaptive.shouldReport(abr.target, abr.range(), fps, window);
+    const bool report = abr.remote &&
+        adaptive.shouldReport(abr.target, abr.range(), fps, window, local < abr.target);
     if (!report && local == abr.target) return;
     uint32_t rtt = 0, variance = 0;
     if (report) {

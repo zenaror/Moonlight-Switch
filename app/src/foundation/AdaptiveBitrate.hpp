@@ -65,10 +65,16 @@ public:
     // Evaluate the network and decoder every second. At the negotiated
     // ceiling the host cannot probe higher, so send one out of five clean
     // samples. Report losses and the first healthy window after them promptly.
-    bool shouldReport(int current, AbrRange range, int fps, const Window& w) {
+    bool shouldReport(int current, AbrRange range, int fps, const Window& w,
+                      bool reducing = false) {
         if (!w.canIncrease(fps)) {
             quietWindows = 0;
-            return w.lost && w.lost * 200.0 >= double(w.received) + w.lost;
+            const double frames = double(w.received) + w.lost;
+            // Foundation v1 reduces only above 2% loss. A smaller gap must
+            // not displace a local cut for decoder or connection pressure.
+            if (reducing && (w.poor || w.overloaded(fps)) && w.lost * 50.0 <= frames)
+                return false;
+            return w.lost && w.lost * 200.0 >= frames;
         }
         if (current < range.maximum) {
             quietWindows = 0;

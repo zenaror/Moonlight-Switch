@@ -43,6 +43,36 @@ int main() {
     assert(!a.shouldReport(7000, range, 60, idle));
     assert(!a.shouldReport(7000, range, 60, protectedStream));
     for (int n = 0; n < 20; ++n) assert(a.shouldReport(7000, range, 60, ok));
+    // A gap alone still goes to the server. With sustained local pressure
+    // only substitute a direct reduction when its loss rule would do nothing.
+    auto reportOnSecond = [&](Window window, int fps, int expected) {
+        a.reset();
+        assert(a.next(10000, range, fps, window, balanced) == 10000);
+        assert(a.shouldReport(10000, range, fps, window, false));
+        const int local = a.next(10000, range, fps, window, balanced);
+        assert(local == expected);
+        const bool report = a.shouldReport(10000, range, fps, window, local < 10000);
+        assert(a.shouldReport(10000, range, fps, ok, false));
+        return report;
+    };
+    assert(reportOnSecond({59,1,59,59,9,false}, 60, 9000));
+    assert(!reportOnSecond({59,1,59,50,9,false}, 60, 9000));
+    assert(!reportOnSecond({59,1,59,59,18,false,true}, 60, 9000));
+    assert(!reportOnSecond({59,1,59,59,9,true}, 60, 9000));
+    assert(!reportOnSecond({49,1,49,49,9,true}, 60, 9000)); // exactly 2%
+    assert(reportOnSecond({48,1,48,48,9,true}, 60, 9000));
+    assert(reportOnSecond({29,1,29,20,39,true}, 30, 9000));
+    a.reset();
+    Window emergency{56,4,56,44,19,true};
+    assert(a.next(10000, range, 60, emergency, balanced) == 7000);
+    assert(a.shouldReport(10000, range, 60, emergency, true));
+    a.reset();
+    Window atFloor{59,1,59,59,9,true};
+    for (int n = 0; n < 5; ++n) {
+        const int local = a.next(2000, range, 60, atFloor, balanced);
+        assert(local == 2000);
+        assert(a.shouldReport(2000, range, 60, atFloor, local < 2000));
+    }
     a.reset();
     assert(a.shouldReport(10000, range, 60, ok));
     assert(!a.shouldReport(10000, range, 60, ok));
