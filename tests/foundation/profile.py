@@ -12,7 +12,11 @@ stubs = r"""
 #include <memory>
 #include "switch/StreamStart.hpp"
 void LiInterruptConnection() { assert(false); }
-struct Application { static inline int windowWidth = 1280, windowHeight = 720; };
+struct Application {
+    static inline int windowWidth = 1280, windowHeight = 720;
+    static void notify(const std::string&) { assert(false); }
+};
+std::string operator""_i18n(const char* key, size_t) { return key; }
 struct Settings {
     static Settings& instance() { static Settings s; return s; }
     int height=540, scale=100, rate=60;
@@ -21,11 +25,12 @@ struct Settings {
     int fps() const { return rate; }
 };
 constexpr int CONN_STATUS_POOR = 1;
-namespace headset { void stop() {} }
+namespace headset { void stop() {} bool failed() { return false; } }
 void foundationMicRequest(bool) {}
 bool offersFec = true;
 bool foundationFecActive() { return offersFec; }
 namespace brls {
+using ::Application;
 std::function<void()> pending;
 void delay(long ms, const std::function<void()>& callback) {
     assert(ms >= 500 && ms < 1000 && !pending);
@@ -46,6 +51,84 @@ void MoonlightSession::start(ServerCallback<bool> cb, bool sunshine) {
     }
     connection_started();
     cb(GSResult<bool>::success(true));
+}
+static void failure(bool decoder) {
+    std::thread([=] {
+        if (decoder) MoonlightSession::requestRestart();
+        else MoonlightSession::connection_terminated(-101); // packets but no full frame
+    }).join();
+    brls::drain();
+    brls::drain();
+}
+static void frames(MoonlightSession& s, int count, bool fresh) {
+    freshFrame = fresh;
+    while (count-- > 0) {
+        fakeMs += 17;
+        s.draw(nullptr, 1280, 720);
+    }
+}
+static void recovery() {
+    Settings::instance() = {};
+    startError = GS_OK;
+    for (int fps : {30, 40, 60}) {
+        MoonlightSession s("host", 1);
+        s.connection_started();
+        s.m_stream_fps = fps;
+        const int before = starts;
+        for (int i = 0; i < 3; ++i) {
+            failure(i == 1);
+            assert(s.is_active() && !s.is_terminated());
+            frames(s, fps - 1, true);
+            frames(s, 120, false); // repainting doesn't prove recovery
+        }
+        events.clear();
+        failure(false);
+        assert(starts == before + 3 && !s.is_active() && s.is_terminated());
+        assert(s.reconnectError() == GS_FAILED);
+        failure(true);
+        s.stop(false);
+        assert((events == std::vector<std::string>{"invalidate", "stop"}));
+    }
+    // Replenish the budget only on a single generation of new frames.
+    MoonlightSession s("host", 1);
+    s.connection_started();
+    s.m_stream_fps = 40;
+    for (int i = 0; i < 6; ++i) {
+        failure(true);
+        assert(s.is_active());
+        frames(s, 40, true);
+    }
+    for (int i = 0; i < 3; ++i) failure(false);
+    s.reconnectProfile(720, 60);
+    brls::expire();
+    brls::drain();
+    for (int i = 0; i < 3; ++i) failure(true);
+    assert(s.is_active());
+    s.reconnectFec(true);
+    failure(true);
+    assert(s.is_active());
+    const int before = starts;
+    s.set_suspended(true);
+    events.clear();
+    for (int i = 0; i < 5; ++i) failure(i % 2);
+    assert(events.empty() && s.m_restart_pending && !s.is_terminated());
+    s.set_suspended(false);
+    frames(s, 1, false);
+    brls::drain();
+    assert(starts == before + 1 && s.is_active());
+    // Two independent workers can report the same generation's failure.
+    for (int i = 0; i < 3; ++i) {
+        MoonlightSession::requestRestart();
+        MoonlightSession::connection_terminated(-1);
+        brls::drain();
+        brls::drain();
+    }
+    assert(starts == before + 4 && s.is_active());
+    MoonlightSession::connection_terminated(ML_ERROR_NO_VIDEO_TRAFFIC);
+    brls::drain();
+    assert(s.is_terminated() && s.reconnectError() == GS_OK);
+    assert(s.termination_error() == ML_ERROR_NO_VIDEO_TRAFFIC);
+    s.stop(false);
 }
 int main() {
     MoonlightSessionDecoderAndRenderProvider provider;
@@ -253,6 +336,7 @@ int main() {
         assert(s.reconnectError() == GS_OK && s.termination_error() == ML_ERROR_NO_VIDEO_TRAFFIC);
         s.stop(false);
     }
+    recovery();
 }
 """
 
@@ -267,6 +351,9 @@ def main():
                               "struct VideoDecodeStats {unsigned network_dropped_frames = 0;};")
     support = support.replace("struct STREAM_CONFIGURATION {};",
                               "struct STREAM_CONFIGURATION { int width=0, height=0; };")
+    support = support.replace("struct AVFrameHolder {", "bool freshFrame = true; struct AVFrameHolder {")
+    support = support.replace("*consumed=true;", "*consumed=freshFrame;")
+    support = support.replace("void quit(const std::string&,F){}", "void quit(const std::string&,F){assert(false);}")
     client = (ROOT / "app/src/streaming/GameStreamClient.hpp").read_text()
     result = client[client.index("template <typename T> struct GSResult"):client.index("//struct Host;")]
     support = (support[:support.index("template<class T> struct GSResult")] +
@@ -281,9 +368,14 @@ def main():
         "MoonlightSession::MoonlightSession(",
         "MoonlightSession::~MoonlightSession()",
         "void MoonlightSession::connection_started()",
+        "void MoonlightSession::requestRestart()",
+        "void MoonlightSession::connection_terminated(",
+        "void MoonlightSession::handle_connection_terminated(",
         "void MoonlightSession::connection_status_update(",
         "void MoonlightSession::stop(",
+        "void MoonlightSession::recover()",
         "void MoonlightSession::restart()",
+        "void MoonlightSession::draw(",
         "static void stream_size(",
         "void MoonlightSession::follow_display_size(",
         "bool MoonlightSession::canRestoreProfile()",

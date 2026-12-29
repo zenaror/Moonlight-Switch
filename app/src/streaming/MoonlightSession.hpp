@@ -74,7 +74,7 @@ class MoonlightSession {
         value.automaticFec = m_automatic_fec;
         return value;
     }
-    void prepareHeadset() { prepareMic = true; restart(); }
+    void prepareHeadset() { prepareMic = true; restartForChange(); }
     bool automaticFec() const { return m_automatic_fec; }
     void reconnectFec(bool automatic);
     bool hasProfileOverride() const { return profileHeight || profileFps; }
@@ -136,6 +136,11 @@ class MoonlightSession {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     std::shared_ptr<class StreamStart> m_start;
     int m_reconnect_error = GS_OK;
+    // Only the UI thread counts failed recoveries and consumes video frames.
+    int m_auto_restarts = 0;
+    int m_recovery_frames = 0;
+    void recover();
+    void restartForChange() { m_auto_restarts = 0; restart(); }
     bool prepareMic = false;
     game::Profile initial;
     bool m_automatic_fec = false;

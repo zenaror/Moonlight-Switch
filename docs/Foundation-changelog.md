@@ -54,3 +54,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B53** — no modo mouse, abrir o teclado, sair do painel ou perder o foco libera os cliques de ZL e ZR. Para clicar de novo depois de uma interrupção, solte o gatilho antes de apertá-lo novamente. A correção é específica do Switch 1.
 - **B54** — o Switch 1 mostra **Moonlight V+** no menu e na tela inicial. O NRO e a aba Sobre dão crédito a **XITRIX & zenaror**. O diretório de configuração e os pareamentos permanecem os mesmos.
 - **B55** — corrige a volta à lista quando a sessão termina com uma janela sobre o menu. O cliente aguarda as animações, fecha cada janela e mantém o aviso de falha até a confirmação.
+- **B56** — limita a três as retomadas automáticas seguidas quando a conexão volta e o vídeo continua falhando. Repetir a imagem congelada não zera o contador. Se as falhas persistirem, o Switch volta à lista após o aviso, sem pedir para fechar o jogo no PC.

@@ -14,9 +14,11 @@ Testamos o Foundation em um Switch de primeira geração, no portátil e no dock
 
 **Reconexão.** Na B50, um indicador de espera substitui os dados da transmissão anterior. Se a tentativa falhar, o cliente informa quando o pedido excedeu o tempo de espera. Confira se o jogo continua aberto no PC e tente novamente pela lista. O cliente não relança o jogo por conta própria.
 
+**Quedas em sequência.** Na B56, se a conexão volta mas o vídeo continua falhando, o Switch faz até três retomadas automáticas. Se a falha persistir, ele para a transmissão e mostra um aviso. Feche o aviso para voltar à lista. O jogo no PC não recebe uma ordem de encerramento. O contador zera quando a mesma conexão entrega o equivalente a um segundo de quadros novos, por exemplo, 60 quadros a 60 FPS. A troca de perfil ou FEC, a preparação do microfone e o repouso também zeram o contador. Uma falha no próprio pedido de retomada continua sendo informada de imediato.
+
 **Interrupção com o menu aberto.** A partir da B55, se a sessão terminar com uma janela de ajuste sobre o menu, o cliente fecha as janelas em ordem e descarta a prévia pendente. Se aparecer um aviso de erro, feche-o para voltar à lista. Essa saída não pede para encerrar o jogo no PC.
 
-**Volta à lista de jogos.** A partir da B51, se a consulta do host ou do catálogo exceder o tempo limite, o cliente espera meio segundo e tenta atualizar a lista uma vez. Isso vale para uma lista do Foundation já carregada, com o mesmo PC pareado e endereço. Se a espera se repetir, feche o aviso e confira o estado do jogo antes de escolher a próxima ação. O cliente nunca repete automaticamente o pedido de abrir, retomar ou encerrar o jogo.
+**Volta à lista de jogos.** A partir da B51, se a consulta do host ou do catálogo exceder o tempo limite, o cliente espera meio segundo e tenta atualizar a lista uma vez. Isso vale para uma lista do Foundation já carregada, com o mesmo PC pareado e endereço. Se a espera se repetir, feche o aviso e confira o estado do jogo antes de escolher a próxima ação. A atualização do catálogo nunca repete um pedido de abrir, retomar ou encerrar o jogo.
 
 Se ocorrer um PANIC, anote a versão do NRO, o horário, a última ação e a última resposta visível. Após reiniciar, preserve os arquivos novos em `atmosphere/fatal_errors`, `atmosphere/fatal_reports` e `atmosphere/crash_reports`, se houver. **Mostrar logs** exibe eventos na tela do Switch 1. Eles se perdem ao fechar o cliente. Mantenha os relatórios brutos, as configurações e os dados de pareamento em privado.
 

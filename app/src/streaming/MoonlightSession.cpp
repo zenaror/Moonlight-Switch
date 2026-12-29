@@ -39,8 +39,13 @@ void MoonlightSession::requestRestart() {
     // to the main thread and may be gone by the time this task is processed.
     const uint64_t generation = m_session_generation.load();
     brls::sync([generation] {
-        if (m_active_session && m_active_session->m_generation == generation)
+        if (m_active_session && m_active_session->m_generation == generation) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            m_active_session->recover();
+#else
             m_active_session->restart();
+#endif
+        }
     });
 }
 
@@ -157,8 +162,12 @@ void MoonlightSession::handle_connection_terminated(int error_code) {
     }
 
     if (error_code != 0) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        recover();
+#else
         brls::Logger::info("MoonlightSession: Reconnection attempt");
         restart();
+#endif
         return;
     }
 
@@ -552,6 +561,30 @@ void MoonlightSession::stop(int terminate_app) {
     LiStopConnection();
 }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void MoonlightSession::recover() {
+    if (m_stop_requested || m_is_terminated) return;
+    if (m_suspended) {
+        m_restart_pending = true;
+        return;
+    }
+
+    // A successful handshake can still be followed by another decoder or
+    // transport failure before playback resumes. Don't loop on /resume.
+    constexpr int maxAttempts = 3;
+    if (m_auto_restarts >= maxAttempts) {
+        brls::Logger::info("MoonlightSession: giving up after repeated playback failures");
+        m_reconnect_error = GS_FAILED;
+        m_is_terminated = true;
+        stop(false);
+        return;
+    }
+    ++m_auto_restarts;
+    brls::Logger::info("MoonlightSession: recovery attempt {}/{}", m_auto_restarts, maxAttempts);
+    restart();
+}
+#endif
+
 void MoonlightSession::restart() {
     // Queued from the decoder thread with brls::sync; the user may have
     // stopped the stream before it ran. Don't bring it back.
@@ -581,6 +614,7 @@ void MoonlightSession::restart() {
     // workers have stopped, discard their warning and the sampled counters
     // before the UI or ABR can observe the replacement connection.
     m_connection_status_is_poor = false;
+    m_recovery_frames = 0;
     m_session_stats = {};
     m_last_stats_update_ms = 0;
     m_reconnect_error = GS_OK;
@@ -640,7 +674,7 @@ void MoonlightSession::reconnectFec(bool automatic) {
     if (!m_is_active || m_suspended || m_stop_requested || m_is_terminated ||
         !foundationFecActive() || m_automatic_fec == automatic) return;
     m_automatic_fec = automatic;
-    restart();
+    restartForChange();
 }
 
 bool MoonlightSession::canRestoreProfile() const {
@@ -665,7 +699,7 @@ void MoonlightSession::reconnectProfile(int height, int fps) {
     if (height) profileHeight = height;
     if (fps) profileFps = fps;
     changingProfile = true;
-    restart();
+    restartForChange();
 }
 #endif
 
@@ -715,8 +749,10 @@ void MoonlightSession::follow_display_size() {
                        m_config.width, m_config.height, width, height);
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     changingProfile = true;
-#endif
+    restartForChange();
+#else
     restart();
+#endif
 }
 
 void MoonlightSession::set_suspended(bool suspended) {
@@ -725,7 +761,10 @@ void MoonlightSession::set_suspended(bool suspended) {
 
     m_suspended = suspended;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    if (suspended) headset::stop();
+    if (suspended) {
+        headset::stop();
+        m_auto_restarts = 0;
+    }
 #endif
     brls::Logger::info("MoonlightSession: rendering {}",
                        suspended ? "suspended" : "resumed");
@@ -769,6 +808,13 @@ void MoonlightSession::draw(NVGcontext* vg, int width, int height) {
             [this, vg, width, height](AVFrame* frame) {
                 m_video_renderer->draw(vg, width, height, frame, m_video_format);
             }, &consumed);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        // Count one nominal second of new frames on a single connection.
+        // Repainting the old frame during a stall is not recovery.
+        if (m_auto_restarts && consumed &&
+            ++m_recovery_frames >= (m_stream_fps > 0 ? m_stream_fps : 60))
+            m_auto_restarts = 0;
+#endif
 #ifdef __SWITCH2__
         if (auto* context = Switch2VulkanContext::current())
             context->videoFrameChanged(consumed);
