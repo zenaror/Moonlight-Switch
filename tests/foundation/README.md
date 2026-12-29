@@ -38,6 +38,8 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 `scripts/foundation-build.sh` also runs `python3 -B tests/foundation/switch_tls.py build/switch/Moonlight.elf` with devkitA64 on PATH. It checks both GameStream error functions in the linked Switch 1 binary for the libnx thread pointer helper and C++ destructor registration. Direct reads of TPIDR_EL0 here can crash the client on a network error. Check timeout handling and thread exit on the console separately.
 
+`nro_labels.py` checks all populated title records and verifies that the staged translations are embedded in the Switch 1 NRO. It checks the app name, author credits and version placeholder and compares the other translation keys to the original resources.
+
 Run the same fixtures with AddressSanitizer and UndefinedBehaviorSanitizer on Linux. For a separate ThreadSanitizer pass on the statistics producer and reader, use Clang with its compiler runtime installed.
 
 ```bash

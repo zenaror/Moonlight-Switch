@@ -29,4 +29,5 @@ cmake -B build/switch -DCMAKE_BUILD_TYPE=Release -DPLATFORM_SWITCH=ON -DUSE_DEKO
 git restore --source=HEAD --worktree -- resources/shaders
 cmake --build build/switch --target Moonlight.nro -j "${JOBS:-6}"
 python3 -B tests/foundation/switch_tls.py build/switch/Moonlight.elf
+python3 -B tests/foundation/nro_labels.py build/switch/Moonlight.nro
 sha256sum build/switch/Moonlight.{nro,elf}

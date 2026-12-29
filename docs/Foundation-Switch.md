@@ -1,4 +1,6 @@
-# Foundation no Switch de primeira geração
+# Moonlight V+ no Switch de primeira geração
+
+O menu de aplicativos mostra **Moonlight V+**. O NRO e a aba **Sobre** identificam **XITRIX & zenaror**. A pasta de configurações continua sendo `Moonlight-Switch`. Preserve a pasta ao atualizar para manter os pareamentos.
 
 **Versão experimental.** O desenvolvimento parte de XITRIX/Moonlight-Switch em `5a53717d001ef2d42b1fc67911e59cb5956e6e7e`, no fork zenaror. A branch é `dev/foundation-switch`. Não execute a B4 nem arquivos com prefixo TEST-ONLY.
 

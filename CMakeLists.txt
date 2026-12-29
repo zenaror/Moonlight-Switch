@@ -419,15 +419,28 @@ elseif (PLATFORM_SWITCH)
         gen_dksh("${PROJECT_RESOURCES}/shaders")
     endif ()
     set(MOONLIGHT_NRO_NAME "${PROJECT_NAME}")
+    set(MOONLIGHT_NRO_TITLE "${PROJECT_NAME}")
+    set(MOONLIGHT_NRO_AUTHOR "${PROJECT_AUTHOR}")
+    set(MOONLIGHT_NRO_LABELS)
     if (PLATFORM_SWITCH2)
         set(MOONLIGHT_NRO_NAME "Moonlight-Switch")
+    else ()
+        # The visible name is independent of the build target and the settings directory.
+        set(MOONLIGHT_NRO_TITLE "${PROJECT_NAME} V+")
+        set(MOONLIGHT_NRO_AUTHOR "${PROJECT_AUTHOR} & zenaror")
+        find_package(Python3 COMPONENTS Interpreter REQUIRED)
+        set(MOONLIGHT_NRO_LABELS
+            COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/app/src/switch/nro_labels.py"
+                    "${CMAKE_BINARY_DIR}/resources/i18n" "${MOONLIGHT_NRO_TITLE}" "${MOONLIGHT_NRO_AUTHOR}")
     endif ()
     add_custom_target(${MOONLIGHT_NRO_NAME}.nro DEPENDS ${PROJECT_NAME}
-        COMMAND ${NX_NACPTOOL_EXE} --create "${PROJECT_NAME}" "${PROJECT_AUTHOR}" "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_ALTER}" ${PROJECT_NAME}.nacp --titleid=${PROJECT_TITLEID}
+        COMMAND ${NX_NACPTOOL_EXE} --create "${MOONLIGHT_NRO_TITLE}" "${MOONLIGHT_NRO_AUTHOR}" "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_ALTER}" ${PROJECT_NAME}.nacp --titleid=${PROJECT_TITLEID}
         COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_BINARY_DIR}/resources
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_RESOURCES} ${CMAKE_BINARY_DIR}/resources
         COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_BINARY_DIR}/resources/font
+        ${MOONLIGHT_NRO_LABELS}
         COMMAND ${NX_ELF2NRO_EXE} ${PROJECT_NAME}.elf ${MOONLIGHT_NRO_NAME}.nro --icon=${PROJECT_ICON} --nacp=${PROJECT_NAME}.nacp --romfsdir=${CMAKE_BINARY_DIR}/resources
+        VERBATIM
     )
     if (PLATFORM_SWITCH2)
         list(APPEND APP_PLATFORM_LIB ZLIB::ZLIB)
