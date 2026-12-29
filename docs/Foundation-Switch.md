@@ -106,6 +106,12 @@ Em Opções, ative **Mostrar logs** para ver os eventos do cliente. Se a negocia
 
 O campo Active backend no painel administrativo do Foundation identifica a rota do Windows. No modo Automatic o servidor tenta o dispositivo virtual próprio antes do cabo e preserva as entradas padrão do sistema. Se o jogo usar o padrão CABLE Output e o servidor indicar USB/IP microphone, selecione Sunshine Virtual Microphone no jogo ou configure o destino VB-CABLE no servidor, quando desejado. Cada escolha deve ser conferida no medidor do dispositivo correspondente. A API administrativa de estado não integra a sessão GameStream pareada.
 
+## Pacotes no painel detalhado
+
+A partir da B44, **Video packets expected** soma os pacotes de dados e de paridade previstos nos blocos observados. Um bloco que não chegou pode ficar fora das duas contagens. O percentual de FEC é relativo aos dados do bloco. Em blocos pequenos, a paridade pode superar 100%.
+
+**Audio packets** conta os pacotes de áudio recebidos. **Recovered** indica quantos pacotes de áudio o cliente recuperou por FEC. **Failed blocks** indica em quantos blocos de áudio o cliente desistiu da recuperação. Os contadores recomeçam a cada conexão. Para avaliar o som, confira também os alto-falantes ou a TV. A transmissão do microfone tem um indicador próprio.
+
 ## Memória no painel detalhado
 
 A partir da B13, a linha **Heap used / arena** indica quanto o alocador da newlib mantém ocupado e o tamanho da área obtida do sistema, em MiB. **Process** é o total reportado pelo kernel, que pode incluir a área reservada pela libnx. Não some os valores. Uma área reservada constante pode esconder crescimento do heap. Recursos alocados fora da newlib podem escapar dessa contagem.

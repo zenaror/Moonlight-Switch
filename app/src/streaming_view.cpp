@@ -21,6 +21,7 @@
 #include "ingame_overlay_view.hpp"
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "streaming/switch/Headset.hpp"
+#include "streaming/switch/RtpStats.hpp"
 #include "foundation/Microphone.h"
 #include "foundation/FoundationFec.h"
 #include "libgamestream/AppCommands.hpp"
@@ -909,6 +910,7 @@ std::string StreamingView::buildStatsText() {
             timing.draws.over25, timing.draws.count, timing.slowAfterReport, timing.reports,
             timing.draws.count, timing.draws.totalNs / 1e9, timing.pushes.count, timing.pushes.totalNs / 1e9);
     }
+    switch_stats::appendRtpStats(statistics, session->is_active());
 #endif
     return statistics;
 }

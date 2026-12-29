@@ -21,6 +21,8 @@ cc=("${CC:-gcc}" "${flags[@]}")
 "$out/games" "$out"
 echo "PASS games"
 "${cc[@]}" -std=c11 "$tests/fec.c" "$src/FoundationFec.c" -o "$out/fec"
+"${cxx[@]}" -Iextern/moonlight-common-c/src -Iextern/borealis/library/lib/extern/fmt/include \
+    -DFMT_HEADER_ONLY "$tests/rtp_stats.cpp" -o "$out/rtp_stats"
 for name in displays commands; do
     "${cxx[@]}" "$tests/$name.cpp" "$src/${name^}.cpp" -l:libjansson.so.4 -lexpat -o "$out/$name"
 done
@@ -37,7 +39,7 @@ touch "$out/stubs"/{switch.h,borealis/core/logger.hpp,opus/opus.h}
 "${cc[@]}" -std=gnu11 -ffunction-sections -fdata-sections \
     -Iextern/moonlight-common-c/src -Iextern/moonlight-common-c/enet/include \
     "$tests/microphone.c" "$src/Microphone.c" -Wl,--gc-sections -o "$out/microphone"
-for test in bitrate adaptive abr network fec displays commands applist session touchpad contacts microphone headset; do
+for test in bitrate adaptive abr network fec rtp_stats displays commands applist session touchpad contacts microphone headset; do
     "$out/$test"
     echo "PASS $test"
 done
