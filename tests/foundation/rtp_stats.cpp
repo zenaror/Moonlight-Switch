@@ -42,4 +42,14 @@ int main() {
     assert(videoReads == 2 && audioReads == 2);
     assert(text == "\nVideo packets expected | Data 4294967295 | Parity 0"
                    "\nAudio packets 0 | Recovered 0 | Failed blocks 0");
+    text.clear();
+    switch_stats::appendRtpStats(text, true, 10716);
+    assert(text == "\nVideo packets expected | Data 4294967295 | Parity 0 | Frame data 10.72 Mbps"
+                   "\nAudio packets 0 | Recovered 0 | Failed blocks 0");
+    text.clear();
+    switch_stats::appendRtpStats(text, true, -1);
+    assert(text.find("Frame data N/A\nAudio packets") != std::string::npos);
+    text.clear();
+    switch_stats::appendRtpStats(text, false, 5000);
+    assert(text.empty());
 }

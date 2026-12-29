@@ -22,6 +22,8 @@ cc=("${CC:-gcc}" "${flags[@]}")
 "$out/games" "$out"
 echo "PASS games"
 "${cc[@]}" -std=c11 "$tests/fec.c" "$src/FoundationFec.c" -o "$out/fec"
+"${cc[@]}" -std=gnu11 -Iextern/moonlight-common-c/src -Iextern/moonlight-common-c/enet/include \
+    "$tests/frame_bytes.c" "$src/FrameBytes.c" -o "$out/frame_bytes"
 "${cxx[@]}" -Iextern/moonlight-common-c/src -Iextern/borealis/library/lib/extern/fmt/include \
     -DFMT_HEADER_ONLY "$tests/rtp_stats.cpp" -o "$out/rtp_stats"
 for name in displays commands; do
@@ -50,7 +52,7 @@ if [[ ${TEST_MBEDTLS:-0} == 1 ]]; then
     "$out/mic_mbedtls"
     echo "PASS mic_mbedtls"
 fi
-for test in bitrate adaptive abr network fec rtp_stats displays commands applist session touchpad contacts microphone mic_transport headset; do
+for test in bitrate adaptive abr network fec frame_bytes rtp_stats displays commands applist session touchpad contacts microphone mic_transport headset; do
     "$out/$test"
     echo "PASS $test"
 done

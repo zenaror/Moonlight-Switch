@@ -95,12 +95,23 @@
      err |= addAttributeString(&optionHead, "x-nv-video[0].rateControlMode", "4");
 --- a/RtpVideoQueue.c
 +++ b/RtpVideoQueue.c
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
  #include "Limelight-internal.h"
 +#include "FoundationFec.h"
++#include "FrameBytes.h"
 
  #include <rs.h>
-@@ -92,4 +93,7 @@
+@@ -20,3 +22,4 @@
+ void RtpvInitializeQueue(PRTP_VIDEO_QUEUE queue) {
++    foundationResetFrameBytes();
+     reed_solomon_init();
+     memset(queue, 0, sizeof(*queue));
+@@ -39,3 +42,4 @@
+ void RtpvCleanupQueue(PRTP_VIDEO_QUEUE queue) {
++    foundationResetFrameBytes();
+     purgeListEntries(&queue->pendingFecBlockList);
+     purgeListEntries(&queue->completedFecBlockList);
+@@ -92,4 +96,7 @@
 
  static void reportFinalFrameFecStatus(PRTP_VIDEO_QUEUE queue) {
 +    if (foundationFecActive())
@@ -108,7 +119,7 @@
 +                           queue->bufferDataPackets, queue->receivedDataPackets, queue->fecPercentage);
      SS_FRAME_FEC_STATUS fecStatus;
 
-@@ -248,4 +252,7 @@
+@@ -248,4 +255,7 @@
      if (queue->receivedDataPackets == queue->bufferDataPackets) {
  #endif
 +        if (foundationFecActive())
@@ -116,6 +127,13 @@
 +                               queue->bufferDataPackets, queue->receivedDataPackets, queue->fecPercentage);
          // We've received a full frame with no need for FEC.
          return 0;
+@@ -527,3 +537,6 @@
+ static void submitCompletedFrame(PRTP_VIDEO_QUEUE queue) {
++    if (foundationFecActive() &&
++        (NegotiatedVideoFormat & (VIDEO_FORMAT_MASK_H264 | VIDEO_FORMAT_MASK_H265)))
++        foundationObserveFrame(&queue->completedFecBlockList, StreamConfig.packetSize);
+     while (queue->completedFecBlockList.count > 0) {
+         PRTPV_QUEUE_ENTRY entry = queue->completedFecBlockList.head;
 --- a/InputStream.c
 +++ b/InputStream.c
 @@ -72,4 +72,5 @@

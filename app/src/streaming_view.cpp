@@ -22,6 +22,8 @@
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "streaming/switch/Headset.hpp"
 #include "streaming/switch/RtpStats.hpp"
+#include "foundation/FrameBytes.h"
+#include <optional>
 #include "foundation/Microphone.h"
 #include "foundation/FoundationFec.h"
 #include "libgamestream/AppCommands.hpp"
@@ -861,7 +863,7 @@ std::string StreamingView::buildStatsText() {
                               AVFrameHolder::instance().getFrameQueueCapacity());
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     const auto payload = session->payloadKbps.load(std::memory_order_relaxed);
-    statistics += fmt::format("\n{} | Video payload: {:.2f} Mbps", buildCompactStatsText(), payload / 1000.0);
+    statistics += fmt::format("\n{} | Decoder input: {:.2f} Mbps", buildCompactStatsText(), payload / 1000.0);
     uint32_t rtt = 0, variance = 0;
     if (session->is_active() && LiGetEstimatedRttInfo(&rtt, &variance))
         statistics += fmt::format(" | RTT {} ± {} ms", rtt, variance);
@@ -917,7 +919,11 @@ std::string StreamingView::buildStatsText() {
             timing.draws.over25, timing.draws.count, timing.slowAfterReport, timing.reports,
             timing.draws.count, timing.draws.totalNs / 1e9, timing.pushes.count, timing.pushes.totalNs / 1e9);
     }
-    switch_stats::appendRtpStats(statistics, session->is_active());
+    const bool active = session->is_active();
+    std::optional<int> frameKbps;
+    if (active && foundationFecActive())
+        frameKbps = foundationFrameKbps(LiGetMicroseconds());
+    switch_stats::appendRtpStats(statistics, active, frameKbps);
 #endif
     return statistics;
 }
