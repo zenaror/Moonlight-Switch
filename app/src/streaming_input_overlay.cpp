@@ -34,6 +34,14 @@ StreamingInputOverlay::StreamingInputOverlay(StreamingView* streamView)
 
     populateHintWithDefaultItems();
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    windowFocusSubscription = Application::getWindowFocusChangedEvent()->subscribe(
+        [this](bool focused) {
+            windowFocused = focused;
+            if (!focused) mouseButtons.cancel();
+        });
+#endif
+
     inner->registerAction("hints/back"_i18n, ControllerButton::BUTTON_B,
                           [this](View* view) {
                               if (this->isKeyboardOpen) {
@@ -45,6 +53,24 @@ StreamingInputOverlay::StreamingInputOverlay(StreamingView* streamView)
                           });
 }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+StreamingInputOverlay::~StreamingInputOverlay() {
+    Application::getWindowFocusChangedEvent()->unsubscribe(windowFocusSubscription);
+    mouseButtons.cancel();
+}
+
+void StreamingInputOverlay::willAppear(bool resetState) {
+    leaving = false;
+    Box::willAppear(resetState);
+}
+
+void StreamingInputOverlay::willDisappear(bool resetState) {
+    leaving = true;
+    mouseButtons.cancel();
+    Box::willDisappear(resetState);
+}
+#endif
+
 void StreamingInputOverlay::onFocusGained() {
     View::onFocusGained();
     Application::giveFocus(this);
@@ -53,6 +79,14 @@ void StreamingInputOverlay::onFocusGained() {
 void StreamingInputOverlay::draw(NVGcontext* vg, float x, float y, float width,
                                  float height, Style style, FrameContext* ctx) {
     Box::draw(vg, x, y, width, height, style, ctx);
+
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // Borealis can draw the outgoing overlay during the fade.
+    if (leaving || !windowFocused || isKeyboardOpen)
+        mouseButtons.cancel();
+    if (leaving || !windowFocused)
+        return;
+#endif
 
     // Keyboard
     if (keyboard) {
@@ -105,9 +139,6 @@ void StreamingInputOverlay::draw(NVGcontext* vg, float x, float y, float width,
             LiSendMouseMoveEvent(x * multiplier, y * multiplier);
         }
 
-        static bool old_l_pressed;
-        static bool old_r_pressed;
-
         float scroll_y = controller.axes[brls::RIGHT_Y];
         bool l_pressed = controller.buttons[brls::BUTTON_RT];
         bool r_pressed = controller.buttons[brls::BUTTON_LT];
@@ -116,6 +147,11 @@ void StreamingInputOverlay::draw(NVGcontext* vg, float x, float y, float width,
         if (scroll_y < 0.2f && scroll_y > -0.2f)
             scroll_y = 0;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        mouseButtons.update(l_pressed, r_pressed, Settings::instance().swap_mouse_keys());
+#else
+        static bool old_l_pressed;
+        static bool old_r_pressed;
         // Left mouse button
         if (l_pressed != old_l_pressed) {
             old_l_pressed = l_pressed;
@@ -135,6 +171,7 @@ void StreamingInputOverlay::draw(NVGcontext* vg, float x, float y, float width,
             LiSendMouseButtonEvent(
                 r_pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, rb);
         }
+#endif
 
         // Scroll
         if (Settings::instance().swap_mouse_scroll())
@@ -163,6 +200,9 @@ void StreamingInputOverlay::toggleHintsVisibility() {
 
 void StreamingInputOverlay::toggleKeyboard() {
     isKeyboardOpen = !isKeyboardOpen;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (isKeyboardOpen) mouseButtons.cancel();
+#endif
     refreshKeyboard();
 }
 

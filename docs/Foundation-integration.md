@@ -77,6 +77,8 @@ For Switch 1, `app/src/switch/focus.patch` also adjusts build copies of Borealis
 
 B52 applies `app/src/switch/deko3d.patch` to a build copy of NanoVG's `dk_renderer.cpp` for Switch 1. Text can queue a draw call with zero vertices. Empty batches skip submission and still reset all four counters. For nonempty batches the single command slice waits on the previous fence before any vertex write or replacement. If the pool returns an empty handle, the renderer leaves the optional empty, submits the fence without drawing and retries allocation on the next valid batch.
 
+On Switch 1, B53 tracks mouse clicks per input overlay. The overlay releases the buttons it pressed when it opens the keyboard, leaves the activity or loses window focus. A failed release stays pending for the next update while the overlay exists. The player must let go of a held trigger before it can click again. No host changes are required.
+
 | Feature | Availability and message | Integration point |
 |---|---|---|
 | Host detection | Paired HTTPS server information with Foundation version or capability markers. Individual checks below decide which controls appear. | `libgamestream/client.cpp`, `FoundationHttp.cpp` |

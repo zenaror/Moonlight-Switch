@@ -36,6 +36,7 @@ done
     "$tests/session.cpp" -o "$out/session"
 "${cc[@]}" -std=gnu11 -Iextern/moonlight-common-c/src "$tests/touchpad.c" -o "$out/touchpad"
 "${cxx[@]}" -Iextern/moonlight-common-c/src "$tests/contacts.cpp" -o "$out/contacts"
+"${cxx[@]}" -Iextern/moonlight-common-c/src "$tests/overlay_mouse.cpp" -o "$out/overlay_mouse"
 mkdir -p "$out/stubs/borealis/core" "$out/stubs/opus"
 touch "$out/stubs"/{switch.h,borealis/core/logger.hpp,opus/opus.h}
 "${cxx[@]}" -pthread -DPLATFORM_SWITCH -I"$out/stubs" "$tests/headset.cpp" -o "$out/headset"
@@ -61,7 +62,7 @@ if [[ ${TEST_MBEDTLS:-0} == 1 ]]; then
     "$out/mic_mbedtls"
     echo "PASS mic_mbedtls"
 fi
-for test in bitrate adaptive abr network fec fec_queue frame_bytes rtp_stats displays commands applist session touchpad contacts microphone mic_transport headset; do
+for test in bitrate adaptive abr network fec fec_queue frame_bytes rtp_stats displays commands applist session touchpad contacts overlay_mouse microphone mic_transport headset; do
     "$out/$test"
     echo "PASS $test"
 done

@@ -32,6 +32,8 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 `focus.py` applies the Switch 1 patch to a temporary copy of the pinned Borealis files. It exercises input dispatch, focus restoration and keyboard removal with checked iterators, a mock view tree and a stub keyboard sender. It checks a saved focus from a removed view, actions changed by their own callbacks, the end of an interrupted touch and held keys on close. It cannot establish the cause of the B39 crash.
 
+`overlay_mouse.cpp` runs the Switch 1 mouse button handler against a local sender. It checks both triggers, swapped buttons, interrupted clicks, failed sends, duplicate releases and resuming with a trigger held. It does not connect to a PC or send physical input.
+
 `vertices.py` runs the patched Switch 1 NanoVG vertex upload and flush paths against a checked memory pool and command ring. It covers empty text on startup, an empty batch after a draw, failed allocations, recovery, resizing, data reuse and the order of the wait and submission. GPU draw commands are replaced by a check of the vertex binding and its contents.
 
 `scripts/foundation-build.sh` also runs `python3 -B tests/foundation/switch_tls.py build/switch/Moonlight.elf` with devkitA64 on PATH. It checks both GameStream error functions in the linked Switch 1 binary for the libnx thread pointer helper and C++ destructor registration. Direct reads of TPIDR_EL0 here can crash the client on a network error. Check timeout handling and thread exit on the console separately.
