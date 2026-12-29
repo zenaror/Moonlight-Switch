@@ -516,7 +516,8 @@ elseif (PLATFORM_SWITCH)
     set(__SWITCH__ ON)
     add_compile_definitions("HAS_SOCKLEN_T=1") # Requires by GitHub Workflow for Enet
     # Keep the SDK's architecture and thread-pointer flags for both languages.
-    include_directories("${DEVKITPRO}/libnx/include" "${DEVKITPRO}/portlibs/switch/include")
+    # Local dependency headers (notably tinyxml2) must precede portlibs.
+    add_compile_options("-I${DEVKITPRO}/libnx/include" "-I${DEVKITPRO}/portlibs/switch/include")
     include(${DEVKITPRO}/cmake/Switch.cmake REQUIRED)
 else()
     message(FATAL_ERROR "Please set build target. Example: -DPLATFORM_DESKTOP=ON or -DPLATFORM_SWITCH=ON")
