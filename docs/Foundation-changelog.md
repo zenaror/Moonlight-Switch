@@ -53,3 +53,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B52** — ao desenhar a interface, o Deko3D ignora textos que não geram vértices. Se faltar memória para os vértices, o cliente descarta o desenho daquele lote e pode tentar de novo no próximo quadro. A causa do encerramento da B39 continua em aberto.
 - **B53** — no modo mouse, abrir o teclado, sair do painel ou perder o foco libera os cliques de ZL e ZR. Para clicar de novo depois de uma interrupção, solte o gatilho antes de apertá-lo novamente. A correção é específica do Switch 1.
 - **B54** — o Switch 1 mostra **Moonlight V+** no menu e na tela inicial. O NRO e a aba Sobre dão crédito a **XITRIX & zenaror**. O diretório de configuração e os pareamentos permanecem os mesmos.
+- **B55** — corrige a volta à lista quando a sessão termina com uma janela sobre o menu. O cliente aguarda as animações, fecha cada janela e mantém o aviso de falha até a confirmação.

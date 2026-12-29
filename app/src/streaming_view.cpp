@@ -353,6 +353,10 @@ void StreamingView::onFocusGained() {
 #endif
     Box::onFocusGained();
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // Popping a dialog can briefly restore focus to a dead stream.
+    if (terminated || session->is_terminated()) return;
+#endif
     MoonlightInputManager::instance().setInputEnabled(true);
     MoonlightInputManager::instance().setRumbleEnabled(windowFocused && !terminated);
 
@@ -453,10 +457,17 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
     if (!windowFocused)
         return;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (terminated || session->is_terminated()) {
+        finishExit();
+        return;
+    }
+#else
     if (session->is_terminated()) {
         reportTermination();
         return;
     }
+#endif
 
     session->draw(vg, (int) width, (int) height);
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
@@ -981,6 +992,33 @@ void StreamingView::removeKeyboard() {
     Application::giveFocus(this);
 }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void StreamingView::finishExit() {
+    // Only the user may dismiss the error shown by reportTermination().
+    if (terminationReported && !terminated) return;
+
+    // The stream is still drawn under its translucent menu, picker and
+    // dialogs. A fading activity stays on the stack until its callback runs.
+    // Recheck the stack on each focused frame instead of popping twice or
+    // retaining the view across an animation.
+    auto* owner = getParentActivity();
+    const auto stack = Application::getActivitiesStack();
+    if (!owner || std::find(stack.begin(), stack.end(), owner) == stack.end() ||
+        owner->isHidden()) return;
+    auto* top = stack.back();
+    auto* content = top->getContentView();
+    if (!content || top->isHidden() || content->alpha.isRunning()) return;
+    if (top != owner) {
+        if (top->isTranslucent()) Application::popActivity(TransitionAnimation::FADE);
+        return;
+    }
+    if (terminated)
+        dismiss();
+    else
+        reportTermination();
+}
+#endif
+
 void StreamingView::reportTermination() {
     if (terminationReported)
         return;
@@ -1024,14 +1062,14 @@ void StreamingView::terminate(bool terminateApp) {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (save && !game::profiles().save(launch.pc, app.app_id, profile))
         brls::Application::notify("app_list/save_failed"_i18n);
-#endif
-
+#else
     bool hasOverlays =
         Application::getActivitiesStack().back() != this->getParentActivity();
     this->dismiss([this, hasOverlays] {
         if (hasOverlays)
             this->dismiss();
     });
+#endif
 }
 
 void StreamingView::handleInput() {

@@ -81,6 +81,8 @@ On Switch 1, B53 tracks mouse clicks per input overlay. The overlay releases the
 
 B54 uses **Moonlight V+** and **XITRIX & zenaror** in the Switch 1 NRO metadata and the staged home and About labels. The CMake project, original translations, settings directory and pairing identities are unchanged.
 
+On Switch 1, B55 checks the activity stack on each focused frame after the stream ends. A picker or dialog can sit above the overlay. A fading activity remains on the stack until its callback runs. The client waits for the transition, dismisses one translucent layer at a time and stops at the stream's own activity. A reconnect error remains visible until acknowledged. The exit path does not invoke the pending selection or send a host quit request.
+
 | Feature | Availability and message | Integration point |
 |---|---|---|
 | Host detection | Paired HTTPS server information with Foundation version or capability markers. Individual checks below decide which controls appear. | `libgamestream/client.cpp`, `FoundationHttp.cpp` |

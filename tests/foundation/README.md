@@ -28,6 +28,8 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 `connection.py` runs the connection, launch and touch paths against local workers. It covers out-of-order replies, cancellation before and during startup, a destroyed view, cache updates, error isolation and touch input without home indicator timers. The reconnect tests cover stale HUD text, spinner transitions, one dialog per failure and the separate no-video warning. `profile.py` checks the FEC and profile restart paths with timeouts, cancellation and stale results.
 
+The same test runs the Switch 1 exit path against a simulated activity stack. It checks nested dialogs, pending animations, loss of focus, an unrelated full-screen activity, user acknowledgment of errors and preservation of the catalog underneath the stream.
+
 `catalog.py` runs the Switch app list methods against local host and timer stubs. It verifies recovery from one read timeout, errors in both reads, a host change, input blocking, destruction during the wait and interaction with the poll after a quit. `session.cpp` checks host and route matching. `launch.py` and `connection.py` check that the transport timeout reaches the UI callback.
 
 `focus.py` applies the Switch 1 patch to a temporary copy of the pinned Borealis files. It exercises input dispatch, focus restoration and keyboard removal with checked iterators, a mock view tree and a stub keyboard sender. It checks a saved focus from a removed view, actions changed by their own callbacks, the end of an interrupted touch and held keys on close. It cannot establish the cause of the B39 crash.

@@ -185,12 +185,16 @@ def check(code, path, name):
 
 def reconnect_fixture(src):
     view = (src / "streaming_view.cpp").read_text()
+    draw = method(view, "void StreamingView::draw(")
+    before_video = draw[draw.index("if (!windowFocused)"):draw.index("session->draw(")]
     return r"""
 #include "errors.h"
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 constexpr int ML_ERROR_NO_VIDEO_TRAFFIC = -100;
 std::string operator""_i18n(const char* key, size_t) { return key; }
@@ -205,9 +209,10 @@ void showError(const std::string& message, std::function<void()> done) {
 struct Session {
     uint64_t gen = 1;
     int error = GS_OK, termination = 0;
-    bool active = false;
+    bool active = false, ended = false;
     uint64_t generation() const { return gen; }
     bool is_active() const { return active; }
+    bool is_terminated() const { return ended; }
     int reconnectError() const { return error; }
     int termination_error() const { return termination; }
 };
@@ -215,6 +220,27 @@ struct Loader {
     int calls = 0;
     bool hidden = false;
     void setHidden(bool value) { hidden = value; ++calls; }
+};
+struct Activity {
+    bool hidden = false, overlay = true;
+    struct Content {
+        struct Fade {
+            bool moving = false;
+            bool isRunning() const { return moving; }
+        } alpha;
+    } content;
+    Content* getContentView() { return &content; }
+    bool isHidden() const { return hidden; }
+    bool isTranslucent() const { return overlay; }
+};
+enum class TransitionAnimation { FADE };
+struct Application {
+    inline static std::vector<Activity*> stack;
+    static auto getActivitiesStack() { return stack; }
+    static void popActivity(TransitionAnimation) {
+        assert(stack.size() > 1 && !stack.back()->hidden);
+        stack.back()->hidden = true; // still on the stack until the fade completes
+    }
 };
 struct StreamingView {
     Session state;
@@ -225,17 +251,77 @@ struct StreamingView {
     uint64_t controlGeneration = 0;
     bool reconnectLoading = false, terminated = false, terminationReported = false;
     int exits = 0;
+    bool windowFocused = true;
+    Activity owner;
+    Activity* getParentActivity() { return &owner; }
+    void dismiss() {
+        assert(Application::stack.back() == &owner);
+        Application::popActivity(TransitionAnimation::FADE);
+    }
     void terminate(bool quit) { assert(!quit); terminated = true; ++exits; }
     void updateReconnectIndicator();
     void reportTermination();
+    void finishExit();
     void draw() {
+""" + before_video + r"""
         updateReconnectIndicator();
         controlGeneration = state.gen;
     }
 };
 """ + method(view, "void StreamingView::updateReconnectIndicator()") + method(
+        view, "void StreamingView::finishExit()") + method(
         view, "void StreamingView::reportTermination()") + r"""
+static void nestedExit(bool manual, int error) {
+    StreamingView stream;
+    Activity catalog, menu, picker, confirm, alert;
+    auto& stack = Application::stack;
+    stack = {&catalog, &stream.owner, &menu, &picker, &confirm};
+    dialogs = 0;
+    stream.state.error = error;
+    if (manual) stream.terminate(false);
+    else stream.state.ended = true;
+    stream.windowFocused = false;
+    stream.draw();
+    assert(!confirm.hidden && !dialogs);
+    stream.windowFocused = true;
+    confirm.overlay = false; // unrelated full-screen activity
+    stream.draw();
+    assert(!confirm.hidden && !dialogs);
+    confirm.overlay = true;
+    for (auto* top : {&confirm, &picker, &menu}) {
+        assert(stack.back() == top);
+        top->content.alpha.moving = true;
+        stream.draw();
+        assert(!top->hidden);
+        top->content.alpha.moving = false;
+        stream.draw();
+        stream.draw();
+        assert(top->hidden && !dialogs && !stream.owner.hidden);
+        stack.pop_back();
+    }
+    stream.draw();
+    if (error != GS_OK) {
+        assert(dialogs == 1 && !stream.terminated);
+        stack.push_back(&alert);
+        for (int i=0; i<30; ++i) stream.draw();
+        assert(!alert.hidden && !stream.owner.hidden && dialogs == 1);
+        stack.pop_back();
+        closeDialog();
+        closeDialog = {};
+    }
+    stream.draw();
+    stream.draw();
+    assert(stream.owner.hidden && stream.exits == 1);
+    stack.pop_back();
+    stream.draw();
+    assert(stack.size() == 1 && !catalog.hidden);
+    stack.clear();
+}
 int main() {
+    nestedExit(false, GS_OK);
+    nestedExit(false, GS_TIMEOUT);
+    nestedExit(false, GS_FAILED);
+    nestedExit(true, GS_OK);
     StreamingView v;
     v.draw();
     assert(v.spinner.calls == 0); // initial launch owns the spinner
