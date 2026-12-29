@@ -86,6 +86,23 @@ int main(void) {
     assert(out[0]==1 && out[1]==2 && !foundationFecFrameGaps());
     foundationFecBlock(2,0,1,1,0);
     assert(!foundationFecSummary(2020,out) && hasGap());
+    // Skipped blocks have unknown lengths. A new frame index is still
+    // evidence of that frame, even if no complete block was accepted.
+    foundationFecConfigure(true);
+    assert(!foundationFecSummary(0,out));
+    foundationFecBlock(UINT32_MAX,0,3,3,34);
+    foundationFecBlockGap(UINT32_MAX,1);
+    foundationFecBlockGap(0,0);
+    foundationFecBlock(1,0,2,2,50);
+    assert(!foundationFecSummary(1000,out) && hasGap());
+    assert(foundationFecWindow()==(UINT64_C(5)<<32) && !foundationFecFrameGaps());
+    foundationFecBlockGap(UINT32_MAX,2);
+    foundationFecBlockGap(1,0);
+    foundationFecBlockGap(1,4);
+    assert(!foundationFecSummary(2000,out) && !hasGap());
+    foundationFecBlockGap(3,0);
+    assert(!foundationFecSummary(3000,out) && hasGap() && !foundationFecWindow());
+    assert(foundationFecPercentage()==50 && foundationFecFrameGaps()==1);
     foundationFecConfigure(false);
     assert(!foundationFecFrameGaps() && !hasGap());
     assert(!foundationFecActive() && !foundationFecWindow());

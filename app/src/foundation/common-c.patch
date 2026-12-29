@@ -111,15 +111,16 @@
 +    foundationResetFrameBytes();
      purgeListEntries(&queue->pendingFecBlockList);
      purgeListEntries(&queue->completedFecBlockList);
-@@ -92,4 +96,7 @@
+@@ -92,4 +96,8 @@
 
  static void reportFinalFrameFecStatus(PRTP_VIDEO_QUEUE queue) {
-+    if (foundationFecActive())
++    // An empty queue can still hold the previous block's counters.
++    if (queue->pendingFecBlockList.count && foundationFecActive())
 +        foundationFecBlock(queue->currentFrameNumber, queue->multiFecCurrentBlockNumber,
 +                           queue->bufferDataPackets, queue->receivedDataPackets, queue->fecPercentage);
      SS_FRAME_FEC_STATUS fecStatus;
 
-@@ -248,4 +255,7 @@
+@@ -248,4 +256,7 @@
      if (queue->receivedDataPackets == queue->bufferDataPackets) {
  #endif
 +        if (foundationFecActive())
@@ -127,13 +128,29 @@
 +                               queue->bufferDataPackets, queue->receivedDataPackets, queue->fecPercentage);
          // We've received a full frame with no need for FEC.
          return 0;
-@@ -527,3 +537,6 @@
+@@ -527,3 +538,6 @@
  static void submitCompletedFrame(PRTP_VIDEO_QUEUE queue) {
 +    if (foundationFecActive() &&
 +        (NegotiatedVideoFormat & (VIDEO_FORMAT_MASK_H264 | VIDEO_FORMAT_MASK_H265)))
 +        foundationObserveFrame(&queue->completedFecBlockList, StreamConfig.packetSize);
      while (queue->completedFecBlockList.count > 0) {
          PRTPV_QUEUE_ENTRY entry = queue->completedFecBlockList.head;
+@@ -639,6 +653,15 @@
++        // An earlier block was staged, but a new frame arrived before any
++        // packet from the next block. No packet total is known for the tail.
++        if (queue->multiFecCurrentBlockNumber && !queue->pendingFecBlockList.count &&
++                queue->currentFrameNumber != nvPacket->frameIndex && foundationFecActive()) {
++            foundationFecBlockGap(queue->currentFrameNumber, queue->multiFecCurrentBlockNumber);
++        }
++
+         // We must either start on the current FEC block number for the current frame,
+         // or block 0 of a new frame.
+         uint8_t expectedFecBlockNumber = (queue->currentFrameNumber == nvPacket->frameIndex ? queue->multiFecCurrentBlockNumber : 0);
+         if (fecCurrentBlockNumber != expectedFecBlockNumber) {
++            if (foundationFecActive())
++                foundationFecBlockGap(nvPacket->frameIndex, expectedFecBlockNumber);
+             // Report the final status of the FEC queue before dropping this frame
+             reportFinalFrameFecStatus(queue);
 --- a/InputStream.c
 +++ b/InputStream.c
 @@ -72,4 +72,5 @@

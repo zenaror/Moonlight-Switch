@@ -43,6 +43,15 @@ touch "$out/stubs"/{switch.h,borealis/core/logger.hpp,opus/opus.h}
     -Iextern/moonlight-common-c/src -Iextern/moonlight-common-c/enet/include \
     "$tests/microphone.c" "$src/Microphone.c" -Wl,--gc-sections -o "$out/microphone"
 common=extern/moonlight-common-c
+rs="$common/nanors"
+mkdir "$out/stage"
+cp "$common"/src/{ControlStream,InputStream,RtspConnection,SdpGenerator,RtpVideoQueue}.c "$out/stage/"
+patch -s --batch --fuzz=0 -d "$out/stage" -p1 < "$src/common-c.patch"
+"${cc[@]}" -std=gnu11 -ffunction-sections -fdata-sections -I"$src" -I"$common/src" \
+    -I"$common/enet/include" -I"$rs" -I"$rs/deps/obl" -I"$rs/deps" \
+    "$tests/fec_queue.c" "$out/stage/RtpVideoQueue.c" "$src/FrameBytes.c" "$src/FoundationFec.c" \
+    "$rs/rs.c" "$rs/deps/obl/oblas_common.c" "$rs/deps/obl/oblas_lite.c" \
+    -Wl,--gc-sections -o "$out/fec_queue"
 transport_flags=(-std=gnu11 -pthread -ffunction-sections -fdata-sections -I"$src" -I"$common/src"
     -I"$common/enet/include" "$tests/mic_transport.c" "$src/Microphone.c"
     "$common/src/PlatformSockets.c" "$common/src/PlatformCrypto.c" -Wl,--gc-sections -lcrypto)
@@ -52,7 +61,7 @@ if [[ ${TEST_MBEDTLS:-0} == 1 ]]; then
     "$out/mic_mbedtls"
     echo "PASS mic_mbedtls"
 fi
-for test in bitrate adaptive abr network fec frame_bytes rtp_stats displays commands applist session touchpad contacts microphone mic_transport headset; do
+for test in bitrate adaptive abr network fec fec_queue frame_bytes rtp_stats displays commands applist session touchpad contacts microphone mic_transport headset; do
     "$out/$test"
     echo "PASS $test"
 done

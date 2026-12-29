@@ -11,13 +11,15 @@ const char* foundationFecPreference(void);
 void foundationFecConfigure(bool supported);
 bool foundationFecActive(void);
 void foundationFecBlock(uint32_t frame, unsigned block, unsigned data, unsigned received, unsigned percentage);
+// The queue skipped an entire block. Its packet count is unknown.
+void foundationFecBlockGap(uint32_t frame, unsigned block);
 bool foundationFecSummary(uint64_t nowMs, uint32_t words[3]);
 unsigned foundationFecPercentage(void);
 uint64_t foundationFecWindow(void);
 // Frame numbers skipped between observed FEC blocks. Missing frames have
 // unknown packet counts and are not added to the packet-loss estimate.
 uint32_t foundationFecFrameGaps(void);
-// Read both packet counts and the frame-gap flag from one snapshot.
+// Read both packet counts and the missing-frame-or-block flag from one snapshot.
 uint64_t foundationFecReadWindow(bool* hasGap);
 // Weighted missing data before recovery, in hundredths of one percent.
 // Returns -1 until a complete sample has been observed in this connection.

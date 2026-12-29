@@ -639,12 +639,12 @@ void StreamingView::sampleAdaptive() {
         resetAdaptiveWindow();
         return;
     }
-    bool frameGap = false;
-    const auto fec = foundationFecActive() ? foundationFecReadWindow(&frameGap) : 0;
+    bool fecGap = false;
+    const auto fec = foundationFecActive() ? foundationFecReadWindow(&fecGap) : 0;
     const foundation::Window window{stats.total_received_frames - lastReceived,
         stats.network_dropped_frames - lastLost, stats.current_received_fps,
         stats.current_decoded_fps, stats.current_decoding_time, session->connection_status_is_poor(),
-        frameGap || uint64_t(uint32_t(fec)) * 200 > (fec >> 32)};
+        fecGap || uint64_t(uint32_t(fec)) * 200 > (fec >> 32)};
     lastReceived = stats.total_received_frames;
     lastLost = stats.network_dropped_frames;
     nextWindow = now + std::chrono::seconds(1);

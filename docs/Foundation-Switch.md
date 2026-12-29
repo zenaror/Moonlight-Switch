@@ -66,6 +66,8 @@ O controle só aparece com suporte negociado. Mudar a preferência reconecta sem
 
 A partir da B45, **Frame gaps** conta números de quadro ausentes entre os blocos observados. Se houve um salto e os blocos medidos não mostraram perdas, o cliente deixa de enviar o resumo daquele segundo. O Foundation consegue distinguir essa lacuna de um período sem perdas. O tamanho do quadro ausente continua desconhecido. Um mesmo quadro pode aparecer nos dois contadores. Evite somá-los.
 
+Na B49, o cliente também pode omitir o resumo se faltar um bloco inteiro de um quadro recebido em partes. Se o número desse quadro chegou, ele fica fora da contagem de **Frame gaps**. Os pacotes dos blocos observados continuam na estatística. Se houver perdas mensuráveis no mesmo intervalo, o cliente as envia ao Foundation.
+
 **Frames missing at decoder input** conta saltos na numeração dos quadros entregues ao decodificador. A espera por uma nova referência de vídeo ou a limpeza de uma fila cheia também pode aumentar esse total. Não some os dois contadores.
 
 ### Configurar um Super Command no Foundation
