@@ -1,0 +1,123 @@
+--- a/application.cpp
++++ b/application.cpp
+@@ -288,2 +288,6 @@
+
++    // A container can rebuild the focused subtree between input frames.
++    if (!currentFocus && !activitiesStack.empty() && inputType == InputType::GAMEPAD)
++        giveFocus(activitiesStack.back()->getContentView());
++
+     // Input
+@@ -347,3 +351,4 @@
+         }
+-        else if (!i.view || i.phase == TouchPhase::START)
++        // An interrupted finger must not finish its gesture on a new view.
++        else if (i.phase == TouchPhase::START)
+         {
+@@ -666,3 +671,6 @@
+         Application::setDrawCoursor(false);
+-        Application::currentFocus->onFocusGained();
++        if (currentFocus)
++            currentFocus->onFocusGained();
++        else if (!activitiesStack.empty())
++            giveFocus(activitiesStack.back()->getContentView());
+     }
+@@ -740,3 +748,2 @@
+     View* hintParent = Application::currentFocus;
+-    std::set<int> consumedButtons;
+
+@@ -755,17 +762,24 @@
+
+-            if (consumedButtons.find(action->getButton()) != consumedButtons.end())
+-                continue;
+-
+             if (action->isAvailable() && (!repeating || action->isAllowRepeating()))
+             {
+-                if (action->getActionListener()(hintParent))
+-                {
++                // The keyboard replaces its own actions inside this call.
++                // Keep the selected action and never advance an old iterator.
++                const auto selected = action;
++                const auto* parent = hintParent->getParent();
++                const auto* activity = activitiesStack.back();
++                hintParent->ptrLock();
++                const bool handled = selected->getActionListener()(hintParent);
++                if (handled)
+                     setInputType(InputType::GAMEPAD);
+-                    if (type == ACTION_GAMEPAD && button == BUTTON_A)
+-                        hintParent->playClickAnimation();
+-
+-                    getAudioPlayer()->play(action->getSound());
+-
+-                    consumedButtons.insert(action->getButton());
+-                }
++                const bool attached = !activitiesStack.empty() && activitiesStack.back() == activity
++                    && hintParent->getParent() == parent
++                    && std::find(deletionPool.begin(), deletionPool.end(), hintParent) == deletionPool.end();
++                if (handled && attached && type == ACTION_GAMEPAD && button == BUTTON_A)
++                    hintParent->playClickAnimation();
++                hintParent->ptrUnlock();
++                if (handled)
++                    getAudioPlayer()->play(selected->getSound());
++                if (handled || !attached)
++                    return handled;
++                break;
+             }
+@@ -776,3 +790,3 @@
+
+-    return !consumedButtons.empty();
++    return false;
+ }
+@@ -983,3 +997,3 @@
+
+-        if (!toShow || newFocus->getParentActivity() == toShow)
++        if (newFocus && (!toShow || newFocus->getParentActivity() == toShow))
+         {
+@@ -1033,5 +1047,5 @@
+     // Focus
+-    if (!Application::activitiesStack.empty() && Application::currentFocus != nullptr)
+-    {
+-        Logger::debug("Pushing {} to the focus stack", Application::currentFocus->describe());
++    if (!Application::activitiesStack.empty())
++    {
++        // Match every push with a pop, even when there is no focused child.
+         Application::focusStack.push_back(Application::currentFocus);
+@@ -1089,2 +1103,3 @@
+     Application::activitiesStack.clear();
++    Application::focusStack.clear();
+ }
+@@ -1128,2 +1143,12 @@
+         return;
++
++    // The destructor calls giveFocus(nullptr), which ignores empty targets.
++    // Forget references without sending focus events to a dying view.
++    if (currentFocus == view)
++        currentFocus = nullptr;
++    if (repetitionOldFocus == view)
++        repetitionOldFocus = nullptr;
++    for (auto& focus : focusStack)
++        if (focus == view)
++            focus = nullptr;
+
+--- a/box.cpp
++++ b/box.cpp
+@@ -219,2 +219,5 @@
+
++    if (lastFocusedView == view)
++        lastFocusedView = nullptr;
++
+     // Remove it
+--- a/touch/tap_gesture.cpp
++++ b/touch/tap_gesture.cpp
+@@ -47,5 +47,9 @@
+                     case GestureState::END:
+-                        if (action->getActionListener()(view))
+-                            *soundToPlay = action->getSound();
+-                        break;
++                    {
++                        // The callback may rebuild the action vector.
++                        const auto selected = action;
++                        if (selected->getActionListener()(view))
++                            *soundToPlay = selected->getSound();
++                        return;
++                    }
+                     default:

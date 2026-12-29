@@ -61,6 +61,9 @@ class ButtonView : public brls::Box {
     void applyTitle();
     KeyboardLocale getCurrentLocale();
     KeyboardView* keyboardView;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    bool* const keysState;
+#endif
 };
 
 class KeyboardView : public brls::Box {
@@ -72,6 +75,10 @@ class KeyboardView : public brls::Box {
     ~KeyboardView() override;
     KeyboardState getKeyboardState();
     short getKeyCode(KeyboardKeys key);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    void forwardKeys();
+    void willDisappear(bool resetState = false) override;
+#endif
 
     View* getParentNavigationDecision(View* from, View* newFocus,
                                       brls::FocusDirection direction) override;
@@ -79,6 +86,10 @@ class KeyboardView : public brls::Box {
               brls::Style style, brls::FrameContext* ctx) override;
 
   private:
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    bool keysState[_VK_KEY_MAX]{};
+    KeyboardState sent{};
+#endif
     int keyboardLangLock = -1;
     bool needFocus = false;
     void createEnglishLayout();

@@ -981,6 +981,9 @@ void StreamingView::handleInput() {
     }
 
     if (keyboard) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        keyboard->forwardKeys();
+#else
         static KeyboardState oldKeyboardState;
         KeyboardState keyboardState = keyboard->getKeyboardState();
 
@@ -992,6 +995,7 @@ void StreamingView::handleInput() {
                     keyboardState.keys[i] ? KEY_ACTION_DOWN : KEY_ACTION_UP, 0);
             }
         }
+#endif
 
         // Drop input if keyboard overlay presented
 //        MoonlightInputManager::instance().dropInput();

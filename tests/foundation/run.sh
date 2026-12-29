@@ -43,6 +43,7 @@ for test in bitrate adaptive abr network fec displays commands applist session t
 done
 python3 -B "$tests/profile.py" "${flags[@]}"
 python3 -B "$tests/connection.py" "${flags[@]}"
+python3 -B "$tests/focus.py" "${flags[@]}"
 python3 -B "$tests/pacing.py" "${flags[@]}"
 python3 -B "$tests/decoder.py" "${flags[@]}"
 python3 -B "$tests/launch.py" "${flags[@]}"

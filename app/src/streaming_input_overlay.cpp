@@ -56,6 +56,9 @@ void StreamingInputOverlay::draw(NVGcontext* vg, float x, float y, float width,
 
     // Keyboard
     if (keyboard) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        keyboard->forwardKeys();
+#else
         static KeyboardState oldKeyboardState;
         KeyboardState keyboardState = keyboard->getKeyboardState();
 
@@ -67,6 +70,7 @@ void StreamingInputOverlay::draw(NVGcontext* vg, float x, float y, float width,
                     keyboardState.keys[i] ? KEY_ACTION_DOWN : KEY_ACTION_UP, 0);
             }
         }
+#endif
     }
 
     if (!isKeyboardOpen) {
@@ -176,6 +180,10 @@ void StreamingInputOverlay::refreshKeyboard() {
 
     // Show/Hide keyboard
     if (!isKeyboardOpen) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        // Leave the key while its parent and focus chain are still valid.
+        if (keyboard) Application::giveFocus(inner);
+#endif
         inner->removeView(keyboard);
         keyboard = nullptr;
         Application::giveFocus(this);

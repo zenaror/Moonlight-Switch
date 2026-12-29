@@ -1,0 +1,294 @@
+"""Exercise the linked Switch 1 focus and keyboard paths with a mock view tree."""
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from test_stream_lifecycle import ROOT, method
+
+prefix = r"""
+#include <algorithm>
+#include <cassert>
+#include <cstdlib>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+struct View;
+struct Activity;
+struct Point {};
+using Sound = int;
+constexpr int SOUND_TOUCH = 9, BUTTON_A = 1, BUTTON_X = 2, BUTTON_B = 3;
+enum class InputType { TOUCH, GAMEPAD };
+enum class TouchPhase { NONE, START, STAY, END };
+enum class GestureState { UNSURE, FAILED, INTERRUPTED, END };
+struct TouchState { View* view{}; TouchPhase phase{}; Point position{}; };
+struct MouseState { View* view{}; };
+struct TapGestureStatus { GestureState state; };
+struct TapGestureConfig { bool highlightOnSelect{}; int unsureSound{}, failedSound{}; };
+struct TapGestureRecognizer {
+    TapGestureRecognizer(View*, TapGestureConfig);
+    struct {
+        std::function<void(TapGestureStatus, Sound*)> fire;
+        void subscribe(decltype(fire) f) { fire = f; }
+    } tapEvent;
+};
+enum ActionType { ACTION_GAMEPAD };
+struct Action {
+    int button, sound;
+    std::function<bool(View*)> callback;
+    ActionType getType() const { return ACTION_GAMEPAD; }
+    int getButton() const { return button; }
+    bool isAvailable() const { return true; }
+    bool isAllowRepeating() const { return false; }
+    auto getActionListener() const { return callback; }
+    int getSound() const { return sound; }
+};
+struct Audio { int last{}; void play(int sound, float = 1) { last = sound; } };
+struct Logger { template<class... T> static void debug(T...) {} };
+struct Event { template<class... T> void fire(T...) {} };
+struct Application {
+    inline static Audio audio;
+    inline static Event globalHintsUpdateEvent, globalFocusChangeEvent, globalInputTypeChangeEvent;
+    inline static std::vector<Activity*> activitiesStack;
+    inline static std::vector<View*> focusStack;
+    inline static std::deque<View*> deletionPool;
+    inline static View *currentFocus{}, *repetitionOldFocus{};
+    inline static std::vector<TouchState> currentTouchState;
+    inline static MouseState currentMouseState;
+    inline static InputType inputType = InputType::TOUCH;
+    static void giveFocus(View*);
+    static View* getCurrentFocus() { return currentFocus; }
+    static void setDrawCoursor(bool) {}
+    static Audio* getAudioPlayer() { return &audio; }
+    static void tryDeinitFirstResponder(View*);
+    static bool handleAction(ActionType, int, bool);
+    static bool setInputType(InputType);
+    static void touches(std::vector<TouchState>);
+    static void save();
+    static void restore(Activity*);
+};
+struct View {
+    View* parent{};
+    View* defaultChild{};
+    Activity* owner{};
+    std::vector<std::shared_ptr<Action>> actions;
+    bool focusable = true;
+    int gained{}, lost{}, clicks{}, touches{}, locks{};
+    View* getParent() { return parent; }
+    void* getParentUserData() { return nullptr; }
+    Activity* getParentActivity() { return owner; }
+    void ptrLock() { ++locks; }
+    void ptrUnlock() { assert(locks); --locks; }
+    View* getDefaultFocus() { return focusable ? this : defaultChild; }
+    View* hitTest(Point) { return this; }
+    int gestureRecognizerRequest(TouchState, MouseState, View*) { ++touches; return 0; }
+    void playClickAnimation(bool = false) { ++clicks; }
+    void onFocusGained() { ++gained; }
+    void onFocusLost() { ++lost; }
+    void interruptGestures(bool) {}
+    bool isDetached() const { return true; }
+    void* getYGNode() { return nullptr; }
+    const char* describe() { return "view"; }
+    virtual void willDisappear(bool) {}
+    const auto& getActions() { return actions; }
+    void freeView() { Application::deletionPool.push_back(this); }
+    virtual ~View();
+};
+struct Activity { View* root; View* getContentView() { return root; } };
+void YGNodeRemoveChild(void*, void*) { assert(false); }
+struct Box : View {
+    std::vector<View*> children;
+    View* lastFocusedView{};
+    void* ygNode{};
+    void removeView(View*, bool = true);
+    void addView(View* child) { children.push_back(child); child->parent = this; }
+    void invalidate() {}
+};
+enum KeyboardKeys { Shift, Letter, _VK_KEY_MAX };
+constexpr int KEY_ACTION_DOWN = 1, KEY_ACTION_UP = 2;
+static bool refuse;
+static std::vector<int> events;
+int LiSendKeyboardEvent(int key, int action, int) {
+    if (refuse) return -1;
+    events.push_back(10*key + action);
+    return 0;
+}
+struct KeyboardView : Box {
+    bool keysState[_VK_KEY_MAX]{};
+    struct { bool keys[_VK_KEY_MAX]{}; } sent;
+    explicit KeyboardView(bool) {}
+    int getKeyCode(KeyboardKeys key) { return key; }
+    void forwardKeys();
+    void willDisappear(bool) override;
+};
+struct StreamingInputOverlay : Box {
+    Box* inner;
+    KeyboardView* keyboard{};
+    bool isKeyboardOpen{};
+    void showHide();
+};
+"""
+
+cases = r"""
+using App = Application;
+int main() {
+    Box inner;
+    Activity session{&inner};
+    App::activitiesStack = {&session};
+    inner.owner = &session;
+    App::giveFocus(&inner);
+    View hint;
+    hint.focusable = false;
+    App::giveFocus(&hint);
+    assert(App::currentFocus == &inner);
+
+    // A covered view is replaced while its saved focus is on the stack.
+    auto* old = new View;
+    old->owner = &session;
+    App::giveFocus(old);
+    App::repetitionOldFocus = old;
+    App::save();
+    App::currentTouchState = {{old, TouchPhase::STAY}};
+    App::currentMouseState = {old};
+    delete old;
+    assert(!App::currentFocus && !App::repetitionOldFocus);
+    assert(!App::currentTouchState[0].view && !App::currentMouseState.view);
+    App::save();
+    assert(App::focusStack.size() == 2 && !App::focusStack[0] && !App::focusStack[1]);
+    App::restore(&session);
+    App::restore(&session);
+    assert(App::currentFocus == &inner && App::focusStack.empty());
+    App::touches({{nullptr, TouchPhase::END}});
+    assert(!inner.touches);
+    App::touches({{nullptr, TouchPhase::START}});
+    assert(inner.touches == 1);
+    App::currentTouchState.clear();
+
+    // Both forms of activation can replace their own action in the callback.
+    for (int button : {BUTTON_X, BUTTON_A}) {
+        int original = 0, replacement = 0;
+        inner.actions.clear();
+        inner.actions.push_back(std::make_shared<Action>(Action{button, 41, [&](View* v) {
+            ++original;
+            v->actions.clear();
+            v->actions.shrink_to_fit();
+            v->actions.push_back(std::make_shared<Action>(Action{button, 52, [&](View*) {
+                ++replacement;
+                return true;
+            }}));
+            return true;
+        }}));
+        if (button == BUTTON_A) {
+            Sound sound{};
+            TapGestureRecognizer tap(&inner, {});
+            tap.tapEvent.fire({GestureState::END}, &sound);
+            assert(sound == 41);
+        } else {
+            assert(App::handleAction(ACTION_GAMEPAD, button, false));
+            assert(App::audio.last == 41);
+        }
+        assert(original == 1 && !replacement && !inner.locks);
+        assert(App::handleAction(ACTION_GAMEPAD, button, false));
+        assert(original == 1 && replacement == 1 && App::audio.last == 52);
+    }
+    inner.actions.clear();
+    StreamingInputOverlay menu;
+    // stream_input_overlay.xml makes the inner box the default focus.
+    menu.focusable = false;
+    menu.defaultChild = &inner;
+    menu.inner = &inner;
+    inner.actions.push_back(std::make_shared<Action>(Action{BUTTON_X, 1, [&](View*) {
+        menu.isKeyboardOpen = true;
+        menu.showHide();
+        return true;
+    }}));
+    inner.actions.push_back(std::make_shared<Action>(Action{BUTTON_B, 2, [&](View*) {
+        menu.isKeyboardOpen = false;
+        menu.showHide();
+        return true;
+    }}));
+    for (int round=0; round<20; ++round) {
+        events.clear();
+        assert(App::handleAction(ACTION_GAMEPAD, BUTTON_X, false));
+        auto* keyboard = menu.keyboard;
+        assert(keyboard && !keyboard->sent.keys[Shift] && !keyboard->keysState[Letter]);
+        inner.lastFocusedView = keyboard;
+        App::giveFocus(keyboard);
+        App::currentTouchState = {{keyboard, TouchPhase::STAY}};
+        keyboard->keysState[Letter] = keyboard->keysState[Shift] = true;
+        refuse = true;
+        keyboard->forwardKeys();
+        assert(events.empty());
+        refuse = false;
+        keyboard->forwardKeys();
+        keyboard->forwardKeys();
+        assert(App::handleAction(ACTION_GAMEPAD, BUTTON_B, false));
+        assert(!inner.lastFocusedView && !menu.keyboard && keyboard->lost == 1);
+        assert(App::currentFocus == &inner && App::deletionPool.front() == keyboard);
+        assert((events == std::vector<int>{1,11,2,12}));
+        App::deletionPool.pop_front();
+        delete keyboard;
+        assert(!App::currentTouchState[0].view);
+        App::touches({{nullptr, TouchPhase::END}});
+        assert(inner.touches == round + 1);
+        App::touches({{nullptr, TouchPhase::START}});
+        assert(inner.touches == round + 2);
+        App::currentTouchState.clear();
+    }
+}
+"""
+
+def fragment(source, start, end):
+    begin = source.index(start)
+    return source[begin:source.index(end, begin)]
+
+
+def fixture(path):
+    core = ROOT / "extern/borealis/library/lib/core"
+    for unit in ("application.cpp", "box.cpp", "touch/tap_gesture.cpp"):
+        (path / unit).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(core / unit, path / unit)
+    subprocess.run(["patch", "-s", "--batch", "--fuzz=0", "-p1", "-i",
+                    ROOT / "app/src/switch/focus.patch"], cwd=path, check=True)
+    app = (path / "application.cpp").read_text()
+    tap = (path / "touch/tap_gesture.cpp").read_text()
+    keys = (ROOT / "app/src/keyboard_view.cpp").read_text()
+    overlay = (ROOT / "app/src/streaming_input_overlay.cpp").read_text()
+    view = (core / "view.cpp").read_text()
+    return "\n".join((prefix,
+        method(app, "void Application::giveFocus("),
+        method(app, "bool Application::setInputType("),
+        method(app, "bool Application::handleAction("),
+        method(app, "void Application::tryDeinitFirstResponder("),
+        method((path / "box.cpp").read_text(), "void Box::removeView("),
+        method(tap, "TapGestureRecognizer::TapGestureRecognizer(View* view, TapGestureConfig"),
+        method(keys, "void KeyboardView::forwardKeys("),
+        method(keys, "void KeyboardView::willDisappear("),
+        "View::~View() {",
+        fragment(view, "// Focus sanity check", "    for (GestureRecognizer*"),
+        "}\nvoid Application::save() {",
+        fragment(method(app, "void Application::pushActivity("), "// Focus", "// Create the activity"),
+        "}\nvoid Application::restore(Activity* toShow) {",
+        fragment(method(app, "bool Application::popActivity("), "// Focus", "// A resumed view"),
+        "}\nvoid Application::touches(std::vector<TouchState> touchState) {",
+        fragment(app, "    for (auto& i : touchState)", "    MouseState mouseState ="),
+        "}\nvoid StreamingInputOverlay::showHide() {",
+        fragment(overlay, "// Show/Hide keyboard", "// Clear old actions"),
+        "}", cases))
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder)
+        exe = output / "focus"
+        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", *sys.argv[1:],
+                        "-D_GLIBCXX_DEBUG", "-DPLATFORM_SWITCH", "-x", "c++", "-",
+                        "-o", exe], input=fixture(output), text=True, check=True)
+        subprocess.run([exe], check=True, timeout=8)
+        print("PASS focus and keyboard lifetime")

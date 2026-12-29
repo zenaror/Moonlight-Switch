@@ -10,6 +10,9 @@
 #include <chrono>
 #include <cmath>
 #include <libretro-common/retro_timers.h>
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include <Limelight.h>
+#endif
 
 using namespace brls;
 
@@ -28,8 +31,10 @@ short KeyboardCodes[_VK_KEY_MAX]
 std::chrono::high_resolution_clock::time_point rumbleLastButtonClicked;
 bool rumblingActive = false;
 
+#if !defined(PLATFORM_SWITCH) || defined(PLATFORM_SWITCH2)
 bool keysState[_VK_KEY_MAX];
 bool keysStateInited = false;
+#endif
 brls::InputManager* inputManager = nullptr;
 
 void startRumbling() {
@@ -41,7 +46,11 @@ void startRumbling() {
 }
 
 ButtonView::ButtonView(KeyboardView* keyboardView)
-    : keyboardView(keyboardView) {
+    : keyboardView(keyboardView)
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    , keysState(keyboardView->keysState)
+#endif
+{
     setFocusable(true);
     setHideHighlightBackground(true);
     setHighlightCornerRadius(11);
@@ -231,11 +240,13 @@ KeyboardView::KeyboardView(bool focusable)
     : Box(Axis::COLUMN), needFocus(focusable) {
     createLocales();
 
+#if !defined(PLATFORM_SWITCH) || defined(PLATFORM_SWITCH2)
     if (!keysStateInited) {
         keysStateInited = true;
         for (int i = 0; i < _VK_KEY_MAX; i++)
             keysState[i] = false;
     }
+#endif
 
     setBackgroundColor(nvgRGBA(120, 120, 120, 200));
     setAlignItems(AlignItems::CENTER);
@@ -261,6 +272,24 @@ KeyboardView::~KeyboardView() {
     if (rumblingActive)
         inputManager->sendRumble(0, 0, 0);
 }
+
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void KeyboardView::forwardKeys() {
+    for (int i = 0; i < _VK_KEY_MAX; ++i) {
+        if (keysState[i] == sent.keys[i]) continue;
+        if (LiSendKeyboardEvent(getKeyCode(static_cast<KeyboardKeys>(i)),
+                                keysState[i] ? KEY_ACTION_DOWN : KEY_ACTION_UP, 0) == 0)
+            sent.keys[i] = keysState[i];
+    }
+}
+
+void KeyboardView::willDisappear(bool resetState) {
+    // The parent stops drawing the keyboard immediately, including on Back.
+    for (bool& key : keysState) key = false;
+    forwardKeys();
+    Box::willDisappear(resetState);
+}
+#endif
 
 void KeyboardView::draw(NVGcontext* vg, float x, float y, float width,
                         float height, brls::Style style,
