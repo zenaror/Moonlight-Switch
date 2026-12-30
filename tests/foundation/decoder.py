@@ -36,12 +36,18 @@ int main() {
     publish();
     const auto* first = decoder.video_decode_stats();
     check(*first);
+    const auto firstTime = LiGetMillis();
+    assert(first->publishedAtMs == firstTime && first->recent(firstTime));
+    assert(first->recent(firstTime + 2000));
+    assert(!first->recent(firstTime + 2001));
+    assert(!first->recent(firstTime - 1) && !VideoDecodeStats{}.recent(firstTime));
     assert(first->total_received_frames == 2);
     publish();
     // The producer must not overwrite storage while the UI copies it.
     assert(first->total_received_frames == 2);
     const auto second = *decoder.video_decode_stats();
     check(second);
+    assert(second.publishedAtMs > firstTime && second.recent(LiGetMillis()));
     assert(second.total_received_frames == 3 && second.network_dropped_frames == 2);
     // A quiet desktop may deliver a single frame after a half second gap.
     assert(second.current_received_fps > 1.9f && second.current_received_fps < 2.0f);

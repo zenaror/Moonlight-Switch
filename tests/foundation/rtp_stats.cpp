@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../../app/src/streaming/switch/RtpStats.hpp"
+#include "../../app/src/streaming/switch/DecoderInput.hpp"
 #include <cassert>
 
 static RTP_VIDEO_STATS video;
@@ -16,7 +17,43 @@ void LiGetRTPAudioStats(PRTP_AUDIO_STATS out) {
     *out = audio;
 }
 
+static void checkDecoderInput() {
+    switch_stats::DecoderInput rate;
+    std::string text;
+    switch_stats::appendDecoderInput(text, rate.kbps(0));
+    assert(text == " | Decoder input: N/A");
+    rate.submit(0, 500);
+    rate.submit(500000, 750000);
+    assert(!rate.kbps(999999));
+    rate.submit(1000000, 1053750);
+    text.clear();
+    switch_stats::appendDecoderInput(text, rate.kbps(1000000));
+    assert(text == " | Decoder input: 14.43 Mbps");
+    assert(rate.kbps(3000000) == 14430);
+    assert(!rate.kbps(3001000));
+    rate.submit(35650000, 12345);
+    assert(!rate.kbps(35650000));
+    rate.submit(36650000, 1250000);
+    assert(rate.kbps(36650000) == 10000);
+    rate.reset();
+    assert(!rate.kbps(36650000));
+
+    // A real zero is possible on a mostly idle desktop. It is not N/A.
+    const uint64_t wrap = (uint64_t{1} << 32) * 1000;
+    rate.submit(wrap - 1200000, 100);
+    rate.submit(wrap - 200000, 100);
+    assert(rate.kbps(wrap + 100000) == 0);
+    assert(!rate.kbps(wrap + 1801000));
+    rate.submit(2000000, 20000);
+    assert(!rate.kbps(2000000));
+    rate.submit(3000000, 125000);
+    assert(rate.kbps(3000000) == 1000);
+    rate.submit(3000001, -1);
+    assert(!rate.kbps(3000001));
+}
+
 int main() {
+    checkDecoderInput();
     std::string text = "HUD";
     switch_stats::appendRtpStats(text, false);
     assert(text == "HUD" && !videoReads && !audioReads);

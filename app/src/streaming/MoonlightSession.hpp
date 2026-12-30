@@ -6,6 +6,7 @@
 #include <nanovg.h>
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include <memory>
+#include "switch/DecoderInput.hpp"
 #include "switch/GameProfiles.hpp"
 #endif
 
@@ -81,9 +82,7 @@ class MoonlightSession {
     bool canRestoreProfile() const;
     // A zero component leaves it unchanged. Two zeros restore both settings.
     void reconnectProfile(int height, int fps);
-    std::atomic<unsigned> payloadKbps{0};
-    uint64_t payloadStartUs = 0;
-    uint64_t payloadBytes = 0;
+    switch_stats::DecoderInput decoderInput;
 #endif
     SessionStats* session_stats() const {
         return (SessionStats*)&m_session_stats;

@@ -54,6 +54,23 @@ static std::vector<int64_t> replay(bool enabled, bool transfer) {
     }
     assert(q.getFrameQueueOverflowDropStat() > 0);
     assert(q.getFrameCounter().latencyMs >= 8.0);
+    // A repaint must not keep the last measured latency alive forever.
+    for (int i = 0; i < 180; ++i) {
+        nowForTest += 16667us;
+        bool used = false;
+        q.get([](AVFrame*) {}, &used);
+    }
+    assert(!q.getFrameCounter().presented && q.getFrameCounter().latencyMs < 0);
+    for (int i = 0; i < 120; ++i) {
+        nowForTest += 16667us;
+        AVFrame frame{++pts};
+        q.recordArrival(pts, nowForTest - 12ms);
+        if (transfer) q.pushTransferred(new AVFrame(frame));
+        else q.push(&frame);
+        bool used = false;
+        q.get([](AVFrame*) {}, &used);
+    }
+    assert(q.getFrameCounter().presented && q.getFrameCounter().latencyMs >= 12.0);
     q.cleanup();
     assert(!q.getTiming().draws.count && !q.getTiming().reports);
     return trace;

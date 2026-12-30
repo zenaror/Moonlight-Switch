@@ -785,6 +785,7 @@ std::string StreamingView::buildCompactStatsText() {
                             videoFormatName(session->stream_format()),
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
                             (abr.target ? abr.target : requested.bitrate) / 1000.0);
+    text += " target";
 #else
                             requested.bitrate / 1000.0);
 #endif
@@ -812,6 +813,11 @@ std::string StreamingView::buildFrameCounterText() {
     if (counter.latencyMs >= 0) {
         text += fmt::format(" | arrival to draw {:.1f} ms", counter.latencyMs);
     }
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    else {
+        text += " | arrival to draw N/A";
+    }
+#endif
     return text;
 }
 
@@ -869,6 +875,22 @@ std::string StreamingView::buildStatsText() {
                               stats->video_decode_stats.current_decoder_delay, 2,
                               stats->video_decode_stats.session_decoder_delay, 2,
                               stats->video_render_stats.rendering_time, 2);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    const auto sampleUs = LiGetMicroseconds();
+    const bool recent = stats->video_decode_stats.recent(sampleUs / 1000);
+    // Rendering can continue at 60 Hz with no new decode samples. Keep
+    // the cumulative counters, but do not present the last rates as live.
+    if (!recent) {
+        statistics = fmt::format(
+            "Host / incoming / decoding FPS: N/A (no recent sample)\n"
+            "Rendering frame rate: {:.2f} FPS\n"
+            "Frames missing at decoder input: {}\n"
+            "Average rendering time: {:.2f} ms\n",
+            stats->video_render_stats.rendered_fps,
+            stats->video_decode_stats.network_dropped_frames,
+            stats->video_render_stats.rendering_time);
+    }
+#endif
 
     if (stats->video_render_stats.gpu_timed_frames > 0) {
         statistics += fmt::format("Average GPU render time: {:.{}f} ms\n",
@@ -892,7 +914,11 @@ std::string StreamingView::buildStatsText() {
                               "Queue overflow | paced skips: {} | {}\n"
                               "Scheduled frame holds: {}\n"
                               "Frames presented by local clock: {}\n"
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                              "Playout resyncs | estimated source: {} | {}\n"
+#else
                               "Playout resyncs | estimated source: {} | {:.2f} FPS\n"
+#endif
                               "Max pushes between draws: {}\n"
                               "Frames queue depth | target | capacity: {} | {} | {}",
                               AVFrameHolder::instance().getFakeFrameStat(),
@@ -904,16 +930,20 @@ std::string StreamingView::buildStatsText() {
                               AVFrameHolder::instance().getFrameQueueScheduledHoldStat(),
                               AVFrameHolder::instance().getFrameQueueLocalClockPacedFrameStat(),
                               AVFrameHolder::instance().getFrameQueuePlayoutResyncStat(),
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                              recent ? fmt::format("{:.2f} FPS", AVFrameHolder::instance().getFrameQueueEstimatedSourceFps()) : "N/A",
+#else
                               AVFrameHolder::instance().getFrameQueueEstimatedSourceFps(),
+#endif
                               AVFrameHolder::instance().getFrameQueueMaxPushBurstStat(),
                               AVFrameHolder::instance().getFrameQueueSize(),
                               AVFrameHolder::instance().getFrameQueueTargetDepth(),
                               AVFrameHolder::instance().getFrameQueueCapacity());
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    const auto payload = session->payloadKbps.load(std::memory_order_relaxed);
-    statistics += fmt::format("\n{} | Decoder input: {:.2f} Mbps", buildCompactStatsText(), payload / 1000.0);
+    statistics += "\n" + buildCompactStatsText();
+    switch_stats::appendDecoderInput(statistics, session->decoderInput.kbps(sampleUs));
     uint32_t rtt = 0, variance = 0;
-    if (session->is_active() && LiGetEstimatedRttInfo(&rtt, &variance))
+    if (recent && session->is_active() && LiGetEstimatedRttInfo(&rtt, &variance))
         statistics += fmt::format(" | RTT {} ± {} ms", rtt, variance);
     if (adaptiveEnabled()) {
         const auto bounds = abr.range();
@@ -970,7 +1000,7 @@ std::string StreamingView::buildStatsText() {
     const bool active = session->is_active();
     std::optional<int> frameKbps;
     if (active && foundationFecActive())
-        frameKbps = foundationFrameKbps(LiGetMicroseconds());
+        frameKbps = foundationFrameKbps(sampleUs);
     switch_stats::appendRtpStats(statistics, active, frameKbps);
 #endif
     return statistics;

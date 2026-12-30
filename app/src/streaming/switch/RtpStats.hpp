@@ -8,6 +8,13 @@
 #include <string>
 
 namespace switch_stats {
+inline void appendDecoderInput(std::string& text, std::optional<uint32_t> kbps) {
+    if (kbps)
+        fmt::format_to(std::back_inserter(text), " | Decoder input: {:.2f} Mbps", *kbps / 1000.0);
+    else
+        text += " | Decoder input: N/A";
+}
+
 // Read existing atomic counters only during a detailed HUD refresh. The video
 // queue counts expected shards for blocks it saw, not packets on the wire.
 inline void appendRtpStats(std::string& text, bool active, std::optional<int> frameKbps = {}) {

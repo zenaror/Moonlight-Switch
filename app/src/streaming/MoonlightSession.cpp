@@ -272,17 +272,7 @@ int MoonlightSession::video_decoder_submit_decode_unit(
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
         // Single video producer. Count completed video payloads, excluding
         // audio, FEC and transport headers. Reuse the existing monotonic clock.
-        auto& s = *m_active_session;
-        if (!s.payloadStartUs) s.payloadStartUs = now;
-        else {
-            s.payloadBytes += decode_unit->fullLength;
-            const uint64_t elapsed = now - s.payloadStartUs;
-            if (elapsed >= 1000000) {
-                s.payloadKbps.store(unsigned(s.payloadBytes * 8000 / elapsed), std::memory_order_relaxed);
-                s.payloadStartUs = now;
-                s.payloadBytes = 0;
-            }
-        }
+        m_active_session->decoderInput.submit(now, decode_unit->fullLength);
 #endif
         return m_active_session->m_video_decoder->submit_decode_unit(
             decode_unit);
@@ -390,8 +380,7 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
     }
     if (profileFps) m_config.fps = profileFps;
     foundationFecRequest(m_automatic_fec);
-    payloadBytes = payloadStartUs = 0;
-    payloadKbps = 0;
+    decoderInput.reset();
 #else
     stream_size(m_config.width, m_config.height);
 #endif

@@ -10,6 +10,7 @@ from test_stream_lifecycle import FIXTURE, ROOT, method, stripped_header
 
 stubs = r"""
 #include <memory>
+#include "switch/DecoderInput.hpp"
 #include "switch/StreamStart.hpp"
 void LiInterruptConnection() { assert(false); }
 struct Application {

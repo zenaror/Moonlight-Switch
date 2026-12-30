@@ -34,6 +34,13 @@ struct VideoDecodeStats {
     float session_decoder_delay;
 
     uint64_t measurement_start_timestamp;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    uint64_t publishedAtMs;
+
+    bool recent(uint64_t nowMs) const {
+        return publishedAtMs && nowMs >= publishedAtMs && nowMs - publishedAtMs <= 2000;
+    }
+#endif
 };
 
 class IFFmpegVideoDecoder {

@@ -508,6 +508,10 @@ void AVFrameQueue::updateFrameCounterLocked(std::chrono::steady_clock::time_poin
     lastFrameCounter.second++;
     lastFrameCounter.presented = counterPresented;
     lastFrameCounter.skipped = framesDroppedStat - counterSkippedBase;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // An interval of repeated draws has no new arrival-to-draw measurement.
+    lastFrameCounter.latencyMs = -1.0;
+#endif
     if (counterLatencySamples > 0) {
         lastFrameCounter.latencyMs =
             std::chrono::duration<double, std::milli>(counterLatency).count() / counterLatencySamples;

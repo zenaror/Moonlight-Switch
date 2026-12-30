@@ -885,6 +885,7 @@ int FFmpegVideoDecoder::submit_decode_unit(PDECODE_UNIT decode_unit) {
                 m_video_decode_stats_cache.session_decoder_delay = (float) m_video_decode_stats_cache.total_decoder_delay_time /
                                                                    (float) m_video_decode_stats_cache.total_decoded_frames;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                sample.publishedAtMs = statsNow;
                 std::lock_guard<std::mutex> lock(m_stats_mutex);
                 m_published_stats = sample;
 #endif
