@@ -7,6 +7,8 @@
 // complete frame. Only the video receive thread reads it through this hook.
 uint32_t foundationLastCompleteFrame(void);
 
+enum { FOUNDATION_VIDEO_POLL_GAP_MS = 1000 };
+
 typedef struct {
     uint64_t sinceMs, lastPollMs;
     uint32_t lastFrame;
@@ -20,7 +22,7 @@ typedef enum {
 } FoundationVideoAction;
 
 static inline FoundationVideoAction foundationPollVideoWithGap(FoundationVideoProgress* p,
-        uint64_t nowMs, uint32_t completeFrame, unsigned timeoutMs, unsigned maxGapMs) {
+        uint64_t nowMs, uint32_t completeFrame, unsigned timeoutMs, uint64_t maxGapMs) {
     if (!p->initialized || nowMs < p->lastPollMs || nowMs - p->lastPollMs > maxGapMs ||
             completeFrame != p->lastFrame) {
         p->initialized = true;
@@ -42,5 +44,5 @@ static inline FoundationVideoAction foundationPollVideoWithGap(FoundationVideoPr
 // suspension there is not evidence that the stream stopped progressing.
 static inline FoundationVideoAction foundationPollVideo(FoundationVideoProgress* p,
         uint64_t nowMs, uint32_t completeFrame, unsigned timeoutMs) {
-    return foundationPollVideoWithGap(p, nowMs, completeFrame, timeoutMs, 1000);
+    return foundationPollVideoWithGap(p, nowMs, completeFrame, timeoutMs, FOUNDATION_VIDEO_POLL_GAP_MS);
 }

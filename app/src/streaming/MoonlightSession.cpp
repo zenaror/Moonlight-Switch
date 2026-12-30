@@ -856,6 +856,11 @@ void MoonlightSession::draw(NVGcontext* vg, int width, int height) {
         const uint64_t now = LiGetMillis();
 #endif
         if (m_last_stats_update_ms == 0 || now - m_last_stats_update_ms >= 250) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            // This tick runs independently of the HUD, including on repaints.
+            if (brls::Application::windowWidth > 0 && brls::Application::windowHeight > 0)
+                m_video_decoder->note_render_tick(now);
+#endif
             m_session_stats.video_decode_stats =
                 *m_video_decoder->video_decode_stats();
             m_session_stats.video_render_stats =

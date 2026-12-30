@@ -73,3 +73,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B72** — o contador de quadros novos, a latência e a recuperação passam a considerar o envio do desenho final. Se o Deko3D recusar todos os desenhos por dez segundos seguidos, o cliente usa a mesma regra de até três retomadas das falhas de vídeo nas sessões com FEC v1.
 - **B73** — ao retomar, o painel descarta a amostra de desenho anterior e exclui a pausa do cálculo de FPS. Uma conexão nova começa com a própria contagem de perdas.
 - **B74** — corrige a espera indefinida quando o decodificador deixa de produzir imagens e os quadros completos chegam com mais de um segundo de intervalo. Ao recuperar o foco, o cliente começa uma nova contagem.
+- **B75** — corrige uma espera sem fim quando o decodificador não produz imagem e o intervalo entre entregas varia em torno de dez segundos. O cliente confirma que o desenho continuou durante os intervalos maiores. Verificação com dados simulados.

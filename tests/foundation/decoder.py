@@ -10,6 +10,54 @@ from test_stream_lifecycle import FFMPEG, FFMPEG_SCENARIOS, ROOT, method, stripp
 
 
 SCENARIO = r"""
+static void checkRenderContinuity() {
+    // The receiver samples after packet delivery. A complete unit just past
+    // ten seconds can beat that poll even though the codec produces nothing.
+    for (int jitter : {1, 50, 100, 250, 499}) {
+        for (int scenario = 0; scenario < 10; ++scenario) {
+            FFmpegVideoDecoder d;
+            char byte = 0;
+            LENTRY e{nullptr, &byte, 1};
+            DECODE_UNIT u{1, &e, 0, 0, 0};
+            negotiated = scenario != 2;
+            restarts = flushes = 0;
+            auto submit = [&](int ms, bool picture) {
+                nowUs = 1000000ULL + ms * 1000ULL;
+                u.receiveTimeUs = nowUs;
+                ++u.frameNumber;
+                decodedResult = picture;
+                return d.submit_decode_unit(&u);
+            };
+            assert(submit(0, true) == DR_OK);
+            const int first = 10000 - jitter;
+            d.note_render_tick(1000 + first);
+            assert(submit(first, false) == DR_OK);
+            for (int ms = first + 250; ms <= 20000; ms += 250) {
+                if (scenario == 3 && ms < 14000) continue; // late start
+                if (scenario == 4 && ms > 18000) continue; // stale at the end
+                if (scenario == 5 && ms > 14000 && ms < 16000) continue;
+                if (ms == first + 500) {
+                    if (scenario == 6) {
+                        d.set_output_suspended(true);
+                        d.set_output_suspended(false);
+                    }
+                    if (scenario == 7) d.set_output_suspended(true);
+                    if (scenario == 8) d.note_render_tick(1000 + ms + 500);
+                }
+                d.note_render_tick(1000 + ms);
+            }
+            assert(!restarts); // UI ticks may not initiate recovery
+            assert(submit(20000, scenario == 1) == DR_OK);
+            assert(restarts == int(scenario == 0 || scenario == 9));
+            if (scenario == 9) {
+                for (int i = 1; i <= 16; ++i)
+                    assert(submit(20000 + i*10000 - (i%2)*jitter, false) == DR_OK);
+                assert(restarts == 1 && !flushes);
+            }
+        }
+    }
+}
+
 static void checkSparseOutput() {
     negotiated = true;
     for (int gap : {500, 1000, 1001, 1500, 2000, 3500, 4900, 5000, 5500, 8500, 10000}) {
@@ -133,6 +181,7 @@ static void checkOutputRecovery() {
 }
 
 int main() {
+    checkRenderContinuity();
     checkSparseOutput();
     checkOutputRecovery();
     FFmpegVideoDecoder decoder;

@@ -404,6 +404,7 @@ int FFmpegVideoDecoder::setup(int video_format, int width, int height,
     {
         std::lock_guard<std::mutex> lock(m_stats_mutex);
         m_published_stats = {};
+        m_render_first_ms = m_render_last_ms = 0;
     }
 #endif
     m_stream_fps = redraw_rate;

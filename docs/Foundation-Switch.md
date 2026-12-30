@@ -36,6 +36,8 @@ Durante a transmissão com Foundation, a troca de modo recalcula a taxa da sess�
 
 **Se o decodificador ficar sem produzir imagens.** A partir da B74, o Switch também tenta recuperar o vídeo quando chegam quadros completos com intervalos de até dez segundos e o decodificador aceita os dados sem produzir imagem. O cliente verifica a saída a cada entrega. Se a espera atingir cinco segundos, pede um quadro de referência. Se atingir dez segundos, solicita uma retomada. Uma imagem válida tem prioridade, mesmo no limite do prazo. Ao voltar do repouso ou do menu HOME, o prazo recomeça.
 
+Na B75, se o aplicativo continua desenhando enquanto o decodificador fica sem produzir imagens, a espera também conta quando o intervalo entre duas entregas ultrapassa dez segundos. O pedido só ocorre ao terminar uma entrega sem imagem. Uma pausa longa no desenho ou uma mudança de foco interrompe essa verificação adicional.
+
 A recuperação exige a extensão de FEC v1 do Foundation e um decodificador que continue respondendo. O teste de entregas espaçadas simulou as respostas do decodificador no PC. A causa da tela laranja continua em aberto.
 
 **Se a conexão mudar com o menu aberto.** As seleções da aba Foundation feitas na conexão anterior são descartadas. Reabra a aba para conferir as opções da nova conexão. Os botões de desconectar e encerrar continuam no menu.

@@ -28,6 +28,15 @@ class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
     void set_output_suspended(bool suspended) override {
         std::lock_guard<std::mutex> lock(m_stats_mutex);
         m_output_state = suspended ? OutputState::Paused : OutputState::Resume;
+        m_render_first_ms = m_render_last_ms = 0;
+    }
+    void note_render_tick(uint64_t nowMs) override {
+        std::lock_guard<std::mutex> lock(m_stats_mutex);
+        if (m_output_state == OutputState::Paused) return;
+        if (!m_render_last_ms || nowMs < m_render_last_ms ||
+            nowMs - m_render_last_ms > FOUNDATION_VIDEO_POLL_GAP_MS)
+            m_render_first_ms = nowMs;
+        m_render_last_ms = nowMs;
     }
 #endif
 
@@ -90,6 +99,9 @@ class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
     // when no decode unit arrived while the application was in the background.
     enum class OutputState { Active, Paused, Resume };
     OutputState m_output_state = OutputState::Active; // protected by m_stats_mutex
+    // Bounds of the current uninterrupted series of render ticks. Protected
+    // by m_stats_mutex. A tick alone never initiates a reconnect.
+    uint64_t m_render_first_ms = 0, m_render_last_ms = 0;
     // Owned exclusively by the decoder thread between setup and cleanup.
     FoundationVideoProgress m_output_progress = {};
     FoundationVideoAction poll_output() {
@@ -99,13 +111,16 @@ class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
             m_output_progress.initialized = false;
             m_output_state = OutputState::Active;
         }
-        // Unlike the receiver, we run only when a complete unit arrives.
-        // Count sparse deliveries, including an arrival on the deadline.
-        // A longer gap belongs to the receive timeout or a scheduler pause.
-        // A decode call itself may have spanned a suspend and resume. Use
-        // the completion time after observing the latest focus state.
+        // The receiver can see progress on its next poll even when consecutive
+        // decoder calls straddle the ten-second deadline. Only count a longer
+        // gap if the render loop kept running across it. A focus transition,
+        // stale tick or scheduler pause must not cause a spurious reconnect.
         constexpr unsigned timeoutMs = 10000;
-        return foundationPollVideoWithGap(&m_output_progress, LiGetMillis(), 0, timeoutMs, timeoutMs);
+        const uint64_t now = LiGetMillis();
+        const bool covered = m_render_last_ms && m_render_first_ms <= m_output_progress.lastPollMs &&
+            m_render_last_ms <= now && now - m_render_last_ms <= FOUNDATION_VIDEO_POLL_GAP_MS;
+        return foundationPollVideoWithGap(&m_output_progress, now, 0, timeoutMs,
+                                          covered ? UINT64_MAX : timeoutMs);
     }
 #endif
     uint64_t m_stats_window_start = 0;

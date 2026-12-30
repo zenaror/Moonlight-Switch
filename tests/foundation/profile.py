@@ -141,8 +141,10 @@ static void rejectedDraws() {
         offersFec = false;
         frames(s, 800, true); // no Foundation timeout on another host
         offersFec = true;
+        const auto beforeHidden = s.m_video_decoder->renderTicks;
         Application::windowWidth = 0;
         frames(s, 800, true); // no usable display during a mode transition
+        assert(s.m_video_decoder->renderTicks == beforeHidden);
         Application::windowWidth = 1280;
         frames(s, 500, true);
         drawOk = true;
@@ -150,7 +152,10 @@ static void rejectedDraws() {
         drawOk = false;
         frames(s, 500, true);
         frameAvailable = false;
+        const auto beforeEmpty = s.m_video_decoder->renderTicks;
         frames(s, 700, false); // empty queue belongs to the decoder
+        assert(s.m_video_decoder->renderTicks > beforeEmpty + 40);
+        assert(s.m_video_decoder->renderTicks < beforeEmpty + 50);
         frameAvailable = true;
         frames(s, 500, true);
         fakeMs += 2000;
@@ -158,8 +163,10 @@ static void rejectedDraws() {
         s.m_session_stats.video_render_stats.rendered_fps = 60;
         s.m_session_stats.video_decode_stats.network_dropped_frames = 17;
         s.m_last_stats_update_ms = fakeMs;
+        const auto beforeSleep = s.m_video_decoder->renderTicks;
         s.set_suspended(true);
         frames(s, 900, true);
+        assert(s.m_video_decoder->renderTicks == beforeSleep);
         s.set_suspended(false);
         assert(!s.m_last_stats_update_ms && !s.m_session_stats.video_render_stats.rendered_fps);
         assert(s.m_session_stats.video_decode_stats.network_dropped_frames == 17);
@@ -512,6 +519,8 @@ def main():
     support = support.replace("struct IFFmpegVideoDecoder {", """struct IFFmpegVideoDecoder {
         bool outputSuspended = false;
         void set_output_suspended(bool value) { outputSuspended = value; }
+        unsigned renderTicks = 0;
+        void note_render_tick(uint64_t now) { assert(!outputSuspended); ++renderTicks; }
     """)
     support = support.replace("struct STREAM_CONFIGURATION {};",
                               "struct STREAM_CONFIGURATION { int width=0, height=0, fps=0, bitrate=0; };")
