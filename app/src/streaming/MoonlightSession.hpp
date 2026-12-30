@@ -9,6 +9,7 @@
 #include "switch/BitratePreset.hpp"
 #include "switch/DecoderInput.hpp"
 #include "switch/GameProfiles.hpp"
+#include "../foundation/VideoProgress.h"
 #endif
 
 struct SessionStats {
@@ -140,6 +141,7 @@ class MoonlightSession {
     // Only the UI thread counts failed recoveries and consumes video frames.
     int m_auto_restarts = 0;
     int m_recovery_frames = 0;
+    FoundationVideoProgress m_rejected_draws{};
     void recover();
     void restartForChange() { m_auto_restarts = 0; restart(); }
     bool prepareMic = false;

@@ -238,6 +238,12 @@ AVFrame* AVFrameQueue::pop(bool* consumed) {
 
     const size_t consumeCount = std::min(queue.size(), dueFrames);
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // A rejected frame can still be submitted on a hold. It becomes a
+    // single skip only when another frame actually replaces it.
+    if (awaitingPresentation) ++framesDroppedStat;
+    awaitingPresentation = true;
+#endif
     recycleFrame(freeQueue, bufferFrame);
     for (size_t i = 0; i < consumeCount; i++) {
         AVFrame* item = queue.front();
@@ -255,11 +261,25 @@ AVFrame* AVFrameQueue::pop(bool* consumed) {
     if (consumed) {
         *consumed = true;
     }
+#if !defined(PLATFORM_SWITCH) || defined(PLATFORM_SWITCH2)
     localClockPacedFrameStat++;
     countPresentedLocked(bufferFrame, now);
+#endif
 
     return bufferFrame;
 }
+
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+bool AVFrameQueue::confirmPresentation(const AVFrame* frame) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (!awaitingPresentation || frame != bufferFrame) return false;
+    awaitingPresentation = false;
+    ++localClockPacedFrameStat;
+    // Keep the start of the successful draw as the arrival-to-draw endpoint.
+    countPresentedLocked(frame, lastDraw);
+    return true;
+}
+#endif
 
 AVFrame* AVFrameQueue::acquireWriteFrame() {
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -544,6 +564,7 @@ void AVFrameQueue::cleanup() {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (timing) timing.emplace();
     if (presentedIntervals) presentedIntervals.emplace();
+    awaitingPresentation = false;
 #endif
     arrivals = {};
     nextArrival = 0;

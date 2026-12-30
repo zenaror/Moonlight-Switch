@@ -12,6 +12,52 @@ scenario = r"""
 #include <vector>
 #include <numeric>
 using namespace std::chrono_literals;
+using Presentation = AVFrameHolder::Presentation;
+static bool accept(AVFrame*) { return true; }
+
+static void rejected(bool transfer) {
+    auto& q = AVFrameHolder::instance();
+    q.cleanup();
+    q.prepare(60, transfer);
+    q.collectPresented(true);
+    nowForTest = std::chrono::steady_clock::time_point{} + 1s;
+    auto push = [&](int64_t pts) {
+        AVFrame frame{pts};
+        q.recordArrival(pts, nowForTest - 11ms);
+        if (transfer) q.pushTransferred(new AVFrame(frame));
+        else q.push(&frame);
+    };
+    auto reject = [&](AVFrame*) {
+        // The decoder must be able to take the lock during the draw.
+        (void)q.getFrameQueueSize();
+        return false;
+    };
+    assert(q.present(accept) == Presentation::Empty);
+    for (int i = 0; i < 121; ++i) {
+        nowForTest += 16667us;
+        for (int j = 0; j < (i ? 1 : 3); ++j) push(10*i+j+1);
+        assert(q.present(reject) == Presentation::Rejected);
+    }
+    const auto c = q.getFrameCounter();
+    assert(!q.getFrameQueueLocalClockPacedFrameStat() && !c.presented);
+    assert(c.skipped == 60 && c.latencyMs < 0 && !q.onePercentLow(nowForTest));
+    assert(q.getFrameDropStat() == 120 && !q.getFrameQueuePacingSkipStat());
+    assert(!q.getFrameQueueOverflowDropStat());
+    q.cleanup();
+    q.prepare(60, transfer);
+    for (int i = 1; i <= 3; ++i) push(i);
+    assert(q.present(reject) == Presentation::Rejected);
+    assert(!q.getFrameDropStat()); // a retry can still show the same frame
+    nowForTest += 15ms;
+    assert(q.present(accept) == Presentation::NewFrame);
+    nowForTest += 15ms;
+    assert(q.present(accept) == Presentation::Repaint);
+    assert(q.getFrameQueueLocalClockPacedFrameStat() == 1 && !q.getFrameDropStat());
+    nowForTest += 1s;
+    (void)q.present(accept);
+    assert(q.getFrameCounter().presented == 1 && q.getFrameCounter().latencyMs == 26.0);
+    q.cleanup();
+}
 
 static std::vector<int64_t> replay(bool enabled, bool transfer) {
     auto& q = AVFrameHolder::instance();
@@ -33,10 +79,9 @@ static std::vector<int64_t> replay(bool enabled, bool transfer) {
             if (transfer) q.pushTransferred(new AVFrame(frame));
             else q.push(&frame);
         }
-        bool used = false;
         int64_t shown = -1;
-        q.get([&](AVFrame* frame) { shown = frame->pts; }, &used);
-        trace.push_back(used ? shown : -shown);
+        auto result = q.present([&](AVFrame* frame) { shown = frame->pts; return true; });
+        trace.push_back(result == Presentation::NewFrame ? shown : -shown);
         trace.push_back(q.getFrameQueueSize());
     }
     auto s = q.getTiming();
@@ -61,8 +106,7 @@ static std::vector<int64_t> replay(bool enabled, bool transfer) {
     // A repaint must not keep the last measured latency alive forever.
     for (int i = 0; i < 180; ++i) {
         nowForTest += 16667us;
-        bool used = false;
-        q.get([](AVFrame*) {}, &used);
+        (void)q.present(accept);
     }
     assert(!q.getFrameCounter().presented && q.getFrameCounter().latencyMs < 0);
     assert(!q.onePercentLow(nowForTest));
@@ -73,8 +117,7 @@ static std::vector<int64_t> replay(bool enabled, bool transfer) {
         q.recordArrival(pts, nowForTest - 12ms);
         if (transfer) q.pushTransferred(new AVFrame(frame));
         else q.push(&frame);
-        bool used = false;
-        q.get([](AVFrame*) {}, &used);
+        (void)q.present(accept);
     }
     assert(q.getFrameCounter().presented && q.getFrameCounter().latencyMs >= 12.0);
     q.cleanup();
@@ -105,8 +148,7 @@ static void clocks(int sourceMilliHz, int jitterUs, int phaseUs = 0) {
             q.pushTransferred(new AVFrame{pts});
         }
         nowForTest = draw;
-        bool consumed = false;
-        q.get([](AVFrame*) {}, &consumed);
+        const bool consumed = q.present(accept) == Presentation::NewFrame;
         if (consumed && i >= 240) {
             if (sourceMilliHz == 30000 && !jitterUs && prevDraw >= 0) assert(i - prevDraw == 2);
             prevDraw = i;
@@ -147,6 +189,7 @@ int main() {
     sparse.add(101ms);
     assert(sparse.p95() == sparse.overflow && sparse.over25 == 6);
     for (bool transfer : {false, true}) {
+        rejected(transfer);
         const auto ref = replay(false, transfer);
         assert(ref == replay(true, transfer));
     }

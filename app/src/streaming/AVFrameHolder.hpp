@@ -61,6 +61,8 @@ private:
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     std::optional<switch_stats::FrameTiming> timing;
     std::optional<switch_stats::PresentedIntervals> presentedIntervals;
+    bool awaitingPresentation = false;
+    bool confirmPresentation(const AVFrame* frame);
 #endif
     AVFrame* acquireFrameLocked();
     bool pushTransferredLocked(AVFrame* item);
@@ -126,6 +128,19 @@ class AVFrameHolder : public Singleton<AVFrameHolder> {
         m_frame_queue.pushTransferred(frame);
     }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    enum class Presentation { Empty, Rejected, Repaint, NewFrame };
+
+    // Drawing can block on the GPU. Never hold the decoder queue lock here.
+    template<class Submit>
+    [[nodiscard]] Presentation present(Submit&& submit) {
+        auto* frame = m_frame_queue.pop();
+        if (!frame) return Presentation::Empty;
+        if (!submit(frame)) return Presentation::Rejected;
+        return m_frame_queue.confirmPresentation(frame)
+            ? Presentation::NewFrame : Presentation::Repaint;
+    }
+#else
     void get(const std::function<void(AVFrame*)>& fn, bool* consumed = nullptr) {
         auto frame = m_frame_queue.pop(consumed);
 
@@ -133,6 +148,7 @@ class AVFrameHolder : public Singleton<AVFrameHolder> {
             fn(frame);
         }
     }
+#endif
 
     AVFrame* acquireWriteFrame() {
         return m_frame_queue.acquireWriteFrame();

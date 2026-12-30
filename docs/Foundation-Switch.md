@@ -8,6 +8,10 @@ O menu de aplicativos mostra **Moonlight V+**. O NRO e a aba **Sobre** identific
 
 Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe o áudio e o vídeo. O cliente pede para retomar o mesmo jogo no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.
 
+**Quadros e retomada na B72.** O painel conta uma imagem nova quando o cliente envia o desenho final. Se o primeiro envio falhar, o cliente ainda pode tentar a mesma imagem. Ela conta uma vez se o envio funcionar ou como um descarte se outra imagem tomar o lugar dela antes disso. A latência vai da chegada ao início do desenho aceito. O tempo até a TV exibir a imagem fica fora dessa medida.
+
+Nas conexões com a extensão de FEC v1 do Foundation, dez segundos seguidos de desenhos recusados acionam a retomada. O limite de três tentativas é compartilhado com as falhas de rede e decodificação. A retomada depende de o aplicativo continuar respondendo. A causa da tela laranja segue em aberto.
+
 **Proteção da imagem na B71.** Se o Deko3D não conseguir preparar a luminosidade e a cor do mesmo quadro, o cliente pula o desenho. Após uma atualização parcial, o cliente prepara as duas partes novamente. Os testes dessa falha usaram o PC com a fila gráfica simulada. A relação com a tela laranja segue sem confirmação.
 
 **Bitrate por resolução e FPS na B70.** Em **Configurações**, a opção **Ajustar bitrate ao mudar resolução ou FPS** vem ligada, logo abaixo da barra de bitrate. A troca de resolução, de FPS ou de escala em Nativa move a barra. Você pode ajustá-la à mão em seguida. Desligue a opção para manter o valor nas próximas trocas. Ao religar, a barra usa a recomendação para o modo atual.
@@ -58,7 +62,7 @@ Durante a transmissão com Foundation, a troca de modo recalcula a taxa da sess�
 
 **Confirmação do Foundation.** A B60 exige confirmação ao iniciar, retomar ou encerrar um jogo. Se a resposta chegar vazia ou contraditória, atualize a lista com **X** para verificar o estado do jogo antes de tentar novamente. Se um atalho retomar outro jogo que já estava aberto, o cliente mantém o identificador desse jogo. No Switch 1 portátil, a B60 abriu o jogo, desconectou sem fechá-lo, retomou a transmissão em 720p60 e encerrou o jogo pelo menu. As respostas inválidas foram simuladas no PC.
 
-**Quedas em sequência.** Na B56, se a conexão volta mas o vídeo continua falhando, o Switch faz até três retomadas automáticas. Se a falha persistir, ele para a transmissão e mostra um aviso. Feche o aviso para voltar à lista. O jogo no PC não recebe uma ordem de encerramento. O contador zera quando a mesma conexão entrega o equivalente a um segundo de quadros novos, por exemplo, 60 quadros a 60 FPS. A troca de perfil ou FEC, a preparação do microfone e o repouso também zeram o contador. Uma falha no próprio pedido de retomada continua sendo informada de imediato.
+**Quedas em sequência.** Na B56, se a conexão volta mas o vídeo continua falhando, o Switch faz até três retomadas automáticas. Se a falha persistir, ele para a transmissão e mostra um aviso. Feche o aviso para voltar à lista. O jogo no PC não recebe uma ordem de encerramento. O contador zera quando o cliente envia para desenho, na mesma conexão, o equivalente a um segundo de quadros novos, por exemplo, 60 quadros a 60 FPS. A troca de perfil ou FEC, a preparação do microfone e o repouso também zeram o contador. Uma falha no próprio pedido de retomada continua sendo informada de imediato.
 
 **Interrupção com o menu aberto.** A partir da B55, se a sessão terminar com uma janela de ajuste sobre o menu, o cliente fecha as janelas em ordem e descarta a prévia pendente. Se aparecer um aviso de erro, feche-o para voltar à lista. Essa saída não pede para encerrar o jogo no PC.
 

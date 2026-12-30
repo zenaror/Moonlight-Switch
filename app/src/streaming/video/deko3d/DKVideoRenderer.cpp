@@ -1172,32 +1172,28 @@ void DKVideoRenderer::submitDirect() {
     queue.submitCommands(ring.end(commands));
 }
 
-void DKVideoRenderer::draw(NVGcontext* vg, int width, int height, AVFrame* frame,
-                           int imageFormat) {
+bool DKVideoRenderer::submitFrame(NVGcontext* vg, int width, int height, AVFrame* frame,
+                                  int imageFormat) {
     if (!frame || frame->format != AV_PIX_FMT_NVTEGRA ||
         frame->width < 2 || frame->height < 2)
-        return;
+        return false;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     // Borealis passes logical view units. The fullscreen Deko3D viewport and
     // scissor use framebuffer pixels, including when docked at 1.5x UI scale.
     width = static_cast<int>(brls::Application::windowWidth);
     height = static_cast<int>(brls::Application::windowHeight);
-    if (width <= 0 || height <= 0) return;
+    if (width <= 0 || height <= 0) return false;
 #endif
     checkAndInitialize(width, height, frame);
     if (!m_is_initialized) {
-        return;
+        return false;
     }
 
     uint64_t before_render = LiGetMillis();
 
     updateRenderState(width, height, frame);
     if (!cmdlist || !updateFrameMapping(frame))
-        return;
-
-    if (!m_video_render_stats_progress.rendered_frames) {
-        m_video_render_stats_progress.measurement_start_timestamp = before_render;
-    }
+        return false;
 
 #ifdef SUPPORT_UPSCALING
     if (m_dithering_enabled || m_upscaling_enabled || m_rcas_enabled) {
@@ -1209,20 +1205,19 @@ void DKVideoRenderer::draw(NVGcontext* vg, int width, int height, AVFrame* frame
         // only drained the GPU.
         queue.submitCommands(cmdlist);
 
-        if (m_upscaling_enabled) {
-            m_video_render_stats_progress.total_upscaling_time +=
-                toMicroseconds(PostProcessClock::now() - upscalingStageStart);
-            m_video_render_stats_progress.upscaled_frames++;
-        }
-
+        const auto upscaleUs = m_upscaling_enabled
+            ? toMicroseconds(PostProcessClock::now() - upscalingStageStart) : 0;
         const bool submittedPostProcess = submitUpscalingPresentPass();
         vctx->queueFlush();
 
-        if (submittedPostProcess) {
-            m_video_render_stats_progress.total_post_process_time +=
-                toMicroseconds(PostProcessClock::now() - postProcessStart);
-            m_video_render_stats_progress.post_processed_frames++;
+        if (!submittedPostProcess) return false;
+        if (m_upscaling_enabled) {
+            m_video_render_stats_progress.total_upscaling_time += upscaleUs;
+            m_video_render_stats_progress.upscaled_frames++;
         }
+        m_video_render_stats_progress.total_post_process_time +=
+            toMicroseconds(PostProcessClock::now() - postProcessStart);
+        m_video_render_stats_progress.post_processed_frames++;
     } else
 #endif
     {
@@ -1231,6 +1226,8 @@ void DKVideoRenderer::draw(NVGcontext* vg, int width, int height, AVFrame* frame
         vctx->queueFlush();
     }
 
+    if (!m_video_render_stats_progress.rendered_frames)
+        m_video_render_stats_progress.measurement_start_timestamp = before_render;
     const uint64_t render_time = LiGetMillis() - before_render;
     frames++;
     timeCount += render_time;
@@ -1293,6 +1290,7 @@ void DKVideoRenderer::draw(NVGcontext* vg, int width, int height, AVFrame* frame
                       1000.0f
                 : 0.0f;
     }
+    return true;
 }
 
 VideoRenderStats* DKVideoRenderer::video_render_stats() {

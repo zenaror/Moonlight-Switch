@@ -123,12 +123,13 @@ struct DKVideoRenderer {
     int presentations = 0;
     void checkAndInitialize(int,int,AVFrame*) {}
     void updateRenderState(int,int,AVFrame*) {}
-    bool submitUpscalingPresentPass() {++presentations;return true;}
+    bool canPresent = true;
+    bool submitUpscalingPresentPass() {if (!canPresent) return false; ++presentations;return true;}
     void submitDirect() {queue.submitCommands(cmdlist);}
     void invalidateHardwareResources();
     bool reserveImageSlots();
     void releaseImageSlots();
-    void draw(NVGcontext*, int, int, AVFrame*, int);
+    bool submitFrame(NVGcontext*, int, int, AVFrame*, int);
     bool updateFrameMapping(AVFrame*);
 };
 /*CODE*/
@@ -167,7 +168,9 @@ int main() {
         Picture a,b;
         b.map.handle = 4;
         auto show = [&](Picture& p) {
-            view.draw(nullptr,1280,720,&p.frame,0);
+            const int before = view.queue.draws;
+            const bool accepted = view.submitFrame(nullptr,1280,720,&p.frame,0);
+            assert(accepted == (view.queue.draws > before));
             assert(!view.updateCmdMemRing.busy);
             assert(view.updateCmdMemRing.begins == view.updateCmdMemRing.ends);
             assert(view.queue.bindings == view.updateCmdMemRing.ends);
@@ -229,6 +232,17 @@ int main() {
         assert(view.queue.draws == 6 && view.frameMappings.size() == 1 && creations == before+1);
         for (int i=0; i<60; ++i) show(a);
         assert(view.queue.draws == 66 && creations == before+1);
+        if (path) {
+            // The intermediate pass is not a draw to the display.
+            view.canPresent = false;
+            assert(!view.submitFrame(nullptr,1280,720,&a.frame,0));
+            assert(view.m_video_render_stats_progress.rendered_frames == 66);
+            assert(view.m_video_render_stats_progress.post_processed_frames == 66);
+            assert(view.m_video_render_stats_progress.upscaled_frames == (path == 3 ? 66 : 0));
+            view.canPresent = true;
+            assert(view.submitFrame(nullptr,1280,720,&a.frame,0));
+            assert(view.m_video_render_stats_progress.rendered_frames == 67);
+        }
         view.releaseImageSlots();
         assert(view.context.live == 0);
     }
@@ -244,7 +258,7 @@ def main():
     assert setup.index('if (!reserveImageSlots())') < setup.index('pool_code.emplace(')
     code = '\n'.join(method(src, sig + ' DKVideoRenderer::' + name + '(') for sig,name in (
         ('bool','reserveImageSlots'), ('void','releaseImageSlots'),
-        ('void','invalidateHardwareResources'), ('bool','updateFrameMapping'), ('void','draw')))
+        ('void','invalidateHardwareResources'), ('bool','updateFrameMapping'), ('bool','submitFrame')))
     unit = fixture.replace('/*STATS*/', stats).replace('/*CODE*/',code)
     with tempfile.TemporaryDirectory() as tmp:
         exe = Path(tmp) / 'bindings'

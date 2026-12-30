@@ -39,6 +39,15 @@ class IVideoRenderer {
     virtual ~IVideoRenderer(){};
     virtual void draw(NVGcontext* vg, int width, int height,
                       AVFrame* frame, int imageFormat) = 0;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // Renderers that can reject a frame report whether the final draw was
+    // submitted. This does not wait for a GPU fence or for display scanout.
+    virtual bool submitFrame(NVGcontext* vg, int width, int height,
+                             AVFrame* frame, int imageFormat) {
+        draw(vg, width, height, frame, imageFormat);
+        return true;
+    }
+#endif
     virtual VideoRenderStats* video_render_stats() = 0;
 
     // Called on the render thread after the app was out of focus. A console

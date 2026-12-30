@@ -13,6 +13,7 @@ stubs = r"""
 #include "switch/BitratePreset.hpp"
 #include "switch/DecoderInput.hpp"
 #include "switch/StreamStart.hpp"
+#include "../foundation/VideoProgress.h"
 void LiInterruptConnection() { assert(false); }
 struct Application {
     static inline int windowWidth = 1280, windowHeight = 720;
@@ -112,6 +113,69 @@ static void frames(MoonlightSession& s, int count, bool fresh) {
         fakeMs += 17;
         s.draw(nullptr, 1280, 720);
     }
+}
+static void rejectedDraws() {
+    Settings::instance() = {};
+    startError = GS_OK;
+    drawOk = false;
+    // Complete frames reach the queue but none reach the final draw.
+    for (int fps : {30, 40, 60}) {
+        MoonlightSession s("host", 1);
+        s.connection_started();
+        s.m_stream_fps = fps;
+        const int before = starts;
+        for (int i = 0; i < 3; ++i) {
+            failure(i == 1);
+            frames(s, fps, true);
+            assert(s.m_auto_restarts == i + 1 && !s.m_recovery_frames);
+            assert(!s.m_session_stats.video_render_stats.rendered_fps);
+        }
+        failure(false);
+        assert(starts == before + 3 && s.is_terminated());
+        s.stop(false);
+    }
+    {
+        MoonlightSession s("host", 1);
+        s.connection_started();
+        const int before = starts;
+        offersFec = false;
+        frames(s, 800, true); // no Foundation timeout on another host
+        offersFec = true;
+        Application::windowWidth = 0;
+        frames(s, 800, true); // no usable display during a mode transition
+        Application::windowWidth = 1280;
+        frames(s, 500, true);
+        drawOk = true;
+        frames(s, 1, false); // successful repaint interrupts rejection
+        drawOk = false;
+        frames(s, 500, true);
+        frameAvailable = false;
+        frames(s, 700, false); // empty queue belongs to the decoder
+        frameAvailable = true;
+        frames(s, 500, true);
+        fakeMs += 2000;
+        frames(s, 500, true); // scheduler pause
+        s.set_suspended(true);
+        frames(s, 900, true);
+        s.set_suspended(false);
+        assert(starts == before && !s.is_terminated());
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            // 10 s of uninterrupted rejections with a live UI. An old
+            // worker may also request recovery on the very last draw.
+            frames(s, 1, true);
+            for (int i = 0; i < 10; ++i) {
+                fakeMs += 1000;
+                if (i == 9) MoonlightSession::requestRestart();
+                assert(starts == before + attempt);
+                s.draw(nullptr,1280,720);
+            }
+            brls::drain();
+            assert(starts == before + (attempt < 3 ? attempt+1 : 3));
+            assert(s.is_terminated() == (attempt == 3));
+        }
+        assert(s.reconnectError() == GS_FAILED && !s.is_active());
+    }
+    drawOk = true;
 }
 static void stopDuringRecovery() {
     Settings::instance() = {};
@@ -425,6 +489,7 @@ int main() {
     }
     recovery();
     stopDuringRecovery();
+    rejectedDraws();
 }
 """
 
@@ -439,8 +504,27 @@ def main():
                               "struct VideoDecodeStats {unsigned network_dropped_frames = 0;};")
     support = support.replace("struct STREAM_CONFIGURATION {};",
                               "struct STREAM_CONFIGURATION { int width=0, height=0, fps=0, bitrate=0; };")
-    support = support.replace("struct AVFrameHolder {", "bool freshFrame = true; struct AVFrameHolder {")
-    support = support.replace("*consumed=true;", "*consumed=freshFrame;")
+    support = support.replace("struct VideoRenderStats {};",
+                              "struct VideoRenderStats { int rendered_fps = 0; };")
+    support = support.replace("struct IVideoRenderer {", """bool drawOk = true;
+    struct IVideoRenderer {
+        bool submitFrame(NVGcontext*,int,int,AVFrame*,int) {
+            stats.rendered_fps = 60; // last published sample can be stale
+            ++draws;
+            return drawOk;
+        }
+    """)
+    queue_header = (ROOT / "app/src/streaming/AVFrameHolder.hpp").read_text()
+    submit = method(queue_header, "enum class Presentation") + ";\n"
+    submit += method(queue_header, "template<class Submit>")
+    support = support.replace("struct AVFrameHolder {", """bool freshFrame = true, frameAvailable = true;
+    struct AVFrameHolder {
+        struct Queue {
+            AVFrame frame;
+            AVFrame* pop() {return frameAvailable ? &frame : nullptr;}
+            bool confirmPresentation(AVFrame*) {return freshFrame;}
+        } m_frame_queue;
+    """ + submit)
     support = support.replace("struct GameStreamClient {", "bool allowQuit = false; struct GameStreamClient {")
     support = support.replace("void quit(const std::string&,F){}",
                               'void quit(const std::string&,F){assert(allowQuit);events.push_back("quit");}')

@@ -18,7 +18,10 @@ class DKVideoRenderer : public IVideoRenderer {
     DKVideoRenderer();
     ~DKVideoRenderer();
 
-    void draw(NVGcontext* vg, int width, int height, AVFrame* frame, int imageFormat) override;
+    void draw(NVGcontext* vg, int width, int height, AVFrame* frame, int imageFormat) override {
+        submitFrame(vg, width, height, frame, imageFormat);
+    }
+    bool submitFrame(NVGcontext* vg, int width, int height, AVFrame* frame, int imageFormat) override;
 
     VideoRenderStats* video_render_stats() override;
 

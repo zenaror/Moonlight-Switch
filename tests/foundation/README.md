@@ -62,6 +62,8 @@ The same test runs the Switch 1 exit path against a simulated activity stack. It
 
 `deko_mapping.py` runs the Switch 1 video renderer’s binding and draw methods on the host. It simulates an exhausted descriptor table, missing frame data, a failed memory mapping, and rejected luma or chroma writes. It checks ring completion, draw counts, retry of both planes and reuse of a valid binding with and without post-processing. The simulated queue counts submissions without running GPU commands.
 
+A refused final pass after a successful intermediate pass must keep the submission count unchanged. `pacing.py` covers a rejected picture later submitted on a hold, one skip on replacement, latency, 1% lows and queue resets. `profile.py` exercises the ten-second draw timeout and the common retry limit at 30, 40 and 60 FPS. It includes an unavailable window, suspension, a scheduler gap and a simultaneous worker request.
+
 `scripts/foundation-build.sh` also runs `python3 -B tests/foundation/switch_tls.py build/switch/Moonlight.elf` with devkitA64 on PATH. It checks both GameStream error functions in the linked Switch 1 binary for the libnx thread pointer helper and C++ destructor registration. Direct reads of TPIDR_EL0 here can crash the client on a network error. Check timeout handling and thread exit on the console separately.
 
 `nro_labels.py` checks all populated title records and verifies that the staged translations are embedded in the Switch 1 NRO. It checks the app name, author credits and version placeholder and compares the other translation keys to the original resources.

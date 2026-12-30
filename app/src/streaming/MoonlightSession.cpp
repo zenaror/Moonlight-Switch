@@ -625,6 +625,7 @@ void MoonlightSession::restart() {
     // before the UI or ABR can observe the replacement connection.
     m_connection_status_is_poor = false;
     m_recovery_frames = 0;
+    m_rejected_draws = {};
     m_session_stats = {};
     m_last_stats_update_ms = 0;
     m_reconnect_error = GS_OK;
@@ -771,6 +772,7 @@ void MoonlightSession::set_suspended(bool suspended) {
 
     m_suspended = suspended;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    m_rejected_draws = {};
     if (suspended) {
         headset::stop();
         m_auto_restarts = 0;
@@ -813,29 +815,51 @@ void MoonlightSession::draw(NVGcontext* vg, int width, int height) {
             m_video_renderer->invalidateHardwareResources();
         }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        using Presentation = AVFrameHolder::Presentation;
+        const auto result = AVFrameHolder::instance().present(
+            [this, vg, width, height](AVFrame* frame) {
+                return m_video_renderer->submitFrame(vg, width, height, frame, m_video_format);
+            });
+        const uint64_t now = LiGetMillis();
+        // Only a stream of actual rejections belongs to the renderer.
+        // The receiver and decoder handle empty queues. A keyframe won't
+        // repair a failed local draw, so only use the timeout here.
+        if (result == Presentation::Rejected && brls::Application::windowWidth > 0 &&
+            brls::Application::windowHeight > 0 && foundationFecActive()) {
+            if (foundationPollVideo(&m_rejected_draws, now, 0, 10000) == FOUNDATION_VIDEO_TIMEOUT) {
+                recover();
+                return;
+            }
+        } else {
+            m_rejected_draws.initialized = false;
+        }
+        // Count a nominal second of successfully submitted new frames on
+        // one connection. A repaint or a skipped draw cannot restore retries.
+        if (m_auto_restarts && result == Presentation::NewFrame &&
+            ++m_recovery_frames >= (m_stream_fps > 0 ? m_stream_fps : 60))
+            m_auto_restarts = 0;
+#else
         bool consumed = false;
         AVFrameHolder::instance().get(
             [this, vg, width, height](AVFrame* frame) {
                 m_video_renderer->draw(vg, width, height, frame, m_video_format);
             }, &consumed);
-#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-        // Count one nominal second of new frames on a single connection.
-        // Repainting the old frame during a stall is not recovery.
-        if (m_auto_restarts && consumed &&
-            ++m_recovery_frames >= (m_stream_fps > 0 ? m_stream_fps : 60))
-            m_auto_restarts = 0;
-#endif
 #ifdef __SWITCH2__
         if (auto* context = Switch2VulkanContext::current())
             context->videoFrameChanged(consumed);
 #endif
-
         const uint64_t now = LiGetMillis();
+#endif
         if (m_last_stats_update_ms == 0 || now - m_last_stats_update_ms >= 250) {
             m_session_stats.video_decode_stats =
                 *m_video_decoder->video_decode_stats();
             m_session_stats.video_render_stats =
                 *m_video_renderer->video_render_stats();
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            if (result == Presentation::Rejected || result == Presentation::Empty)
+                m_session_stats.video_render_stats = {};
+#endif
             m_last_stats_update_ms = now;
         }
     }
