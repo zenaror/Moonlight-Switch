@@ -89,6 +89,8 @@ B58 listens for window focus changes in the Switch 1 virtual keyboard. The strea
 
 B59 tracks the 100 ms Backspace, Space, Left and Right button pulses in the Switch 1 keyboard. Losing focus or closing the keyboard releases the keys before rendering can stop. A shortcut and a touch on the same key share a single press. Repeated taps end the previous pulse before sending the next one. Buttons held when opening or resuming the keyboard must be released before they can trigger a shortcut.
 
+B61 retains rejected virtual key releases when the keyboard closes. The active stream retries them on the UI thread, even with the mouse panel open. Pending releases block new virtual key presses until the queue accepts them. A new connection drops the old releases and resets the state of any keyboard still visible.
+
 B54 uses **Moonlight V+** and **XITRIX & zenaror** in the Switch 1 NRO metadata and the staged home and About labels. The CMake project, original translations, settings directory and pairing identities are unchanged.
 
 On Switch 1, B55 checks the activity stack on each focused frame after the stream ends. A picker or dialog can sit above the overlay. A fading activity remains on the stack until its callback runs. The client waits for the transition, dismisses one translucent layer at a time and stops at the stream's own activity. A reconnect error remains visible until acknowledged. The exit path does not invoke the pending selection or send a host quit request.

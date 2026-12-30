@@ -120,6 +120,8 @@ Na B58, os teclados compacto e completo soltam as teclas quando o aplicativo per
 
 Na B59, os atalhos do controle seguem a mesma regra. **L e R** movem o cursor para a esquerda e para a direita, **Y** insere um espaço e **X** apaga o caractere anterior. Solte X depois de abrir o teclado. Se estiver segurando um atalho ao voltar ao aplicativo, solte o botão antes de usá-lo novamente.
 
+Na B61, se a fila de entrada estiver cheia ao fechar o teclado, o cliente tenta soltar a tecla nos próximos quadros da mesma conexão. Quando a transmissão reconecta, a nova conexão começa sem as teclas pendentes da anterior.
+
 **Vibração na Steam.** No Big Picture, se aparecer **PS4 Controller** e o controle não vibrar, abra **Configurações → Controle → PS4 Controller → Detalhes → Calibração e config. avançadas → Config. de saída**. Se **Vibração do jogo** já estiver ligada, experimente desligar e ligar de novo. O painel **Calibração do giroscópio** permite observar os três eixos sem iniciar uma calibração.
 
 Preserve [a licença do cliente](../LICENSE) e os avisos originais. Referências consultadas e atribuições adicionais:

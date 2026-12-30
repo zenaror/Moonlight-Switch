@@ -11,6 +11,7 @@ from test_stream_lifecycle import ROOT, method
 
 prefix = r"""
 #include <algorithm>
+#include <bitset>
 #include <cassert>
 #include <chrono>
 #include <cstdlib>
@@ -120,6 +121,7 @@ struct Box : View {
     void invalidate() {}
 };
 enum KeyboardKeys { Shift, Letter, VK_LEFT, VK_RIGHT, VK_SPACE, VK_BACK, _VK_KEY_MAX };
+constexpr int KeyboardCodes[] = {Shift, Letter, VK_LEFT, VK_RIGHT, VK_SPACE, VK_BACK};
 struct KeyboardState { bool keys[_VK_KEY_MAX]{}; };
 constexpr int KEY_ACTION_DOWN = 1, KEY_ACTION_UP = 2;
 static bool refuse;
@@ -152,6 +154,8 @@ struct KeyboardView : Box {
     void pressShortcut(brls::ControllerButton);
     void windowFocusChanged(bool);
     void releaseKeys();
+    static void beginConnection();
+    static void retryReleases();
     bool acceptTap(bool, unsigned&) const;
     bool acceptConfirm(bool);
     void forwardKeys();
@@ -355,6 +359,47 @@ int main() {
         keyboard.forwardKeys();
         assert((events == std::vector<int>{down,up,down,up}));
     }
+    // Back removes the keyboard even if common-c declined the key-up.
+    for (auto key : {Shift, Letter, VK_LEFT, VK_RIGHT, VK_SPACE, VK_BACK}) {
+        events.clear();
+        {
+            KeyboardView closing(true);
+            closing.keysState[key] = true;
+            closing.forwardKeys();
+            refuse = true;
+            closing.willDisappear(true);
+            closing.willDisappear(true);
+        }
+        KeyboardView::retryReleases();
+        refuse = false;
+        KeyboardView reopened(true);
+        reopened.keysState[Letter] = true;
+        reopened.forwardKeys();
+        assert((events == std::vector<int>{10*key+1}));
+        KeyboardView::retryReleases();
+        KeyboardView::retryReleases();
+        reopened.forwardKeys();
+        reopened.willDisappear(true);
+        assert((events == std::vector<int>{10*key+1,10*key+2,11,12}));
+    }
+    // A keyboard may still be visible when the next connection starts.
+    events.clear();
+    KeyboardView closing(true), visible(true);
+    closing.keysState[Shift] = visible.keysState[Letter] = true;
+    closing.forwardKeys();
+    visible.forwardKeys();
+    refuse = true;
+    closing.willDisappear(true);
+    KeyboardView::beginConnection();
+    refuse = false;
+    KeyboardView::retryReleases();
+    visible.forwardKeys();
+    visible.willDisappear(true);
+    assert(!visible.keysState[Letter] && (events == std::vector<int>{1,11}));
+    visible.keysState[Letter] = true;
+    visible.forwardKeys();
+    visible.willDisappear(true);
+    assert((events == std::vector<int>{1,11,11,12}));
 }
 """
 
@@ -374,7 +419,7 @@ def fixture(path):
     tap = (path / "touch/tap_gesture.cpp").read_text()
     keys = (ROOT / "app/src/keyboard_view.cpp").read_text()
     header = (ROOT / "app/include/keyboard_view.hpp").read_text()
-    shortcuts = fragment(header, "struct Shortcut {", "brls::Event<bool>::Subscription")
+    shortcuts = fragment(header, "inline static std::bitset", "brls::Event<bool>::Subscription")
     overlay = (ROOT / "app/src/streaming_input_overlay.cpp").read_text()
     view = (core / "view.cpp").read_text()
     return "\n".join((prefix.replace("// SHORTCUTS", shortcuts),
@@ -386,6 +431,9 @@ def fixture(path):
         method(tap, "TapGestureRecognizer::TapGestureRecognizer(View* view, TapGestureConfig"),
         method(keys, "bool KeyboardView::acceptTap("),
         method(keys, "bool KeyboardView::acceptConfirm("),
+        method(keys, "void KeyboardView::clearInput("),
+        method(keys, "void KeyboardView::beginConnection("),
+        method(keys, "void KeyboardView::retryReleases("),
         method(keys, "void KeyboardView::releaseKeys("),
         method(keys, "void KeyboardView::windowFocusChanged("),
         method(keys, "KeyboardState KeyboardView::getKeyboardState("),

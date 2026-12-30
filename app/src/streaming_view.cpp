@@ -482,6 +482,7 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
         abr = {};
         bitratePending = false;
     }
+    if (session->is_active()) KeyboardView::retryReleases();
     if (!abr.base && session->is_active()) {
         const auto data = GameStreamClient::instance().server_data(host);
         // Favorites and direct launches have no app-list metadata.

@@ -9,6 +9,7 @@
 
 #include <borealis.hpp>
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include <bitset>
 #include <chrono>
 #endif
 #include <map>
@@ -82,6 +83,8 @@ class KeyboardView : public brls::Box {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     void pressShortcut(brls::ControllerButton button);
     void forwardKeys();
+    static void beginConnection();
+    static void retryReleases();
     void willDisappear(bool resetState = false) override;
 #endif
 
@@ -94,6 +97,11 @@ class KeyboardView : public brls::Box {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     bool keysState[_VK_KEY_MAX]{};
     KeyboardState sent{};
+    // Only the UI thread publishes connections or operates the keyboard.
+    inline static std::bitset<_VK_KEY_MAX> pendingReleases;
+    inline static unsigned connection = 0;
+    unsigned keyConnection = connection;
+    void clearInput();
     struct Shortcut {
         brls::ControllerButton button;
         KeyboardKeys key;

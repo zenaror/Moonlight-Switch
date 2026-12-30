@@ -304,7 +304,7 @@ bool KeyboardView::acceptConfirm(bool pressed) {
     return !waitForConfirmUp;
 }
 
-void KeyboardView::releaseKeys() {
+void KeyboardView::clearInput() {
     ++inputGeneration;
     waitForConfirmUp = true;
     for (auto& shortcut : shortcuts) {
@@ -312,11 +312,29 @@ void KeyboardView::releaseKeys() {
         shortcut.waitForUp = true;
     }
     for (bool& key : keysState) key = false;
-    forwardKeys();
     // The frame that normally ends the 100 ms pulse may never be drawn.
     if (rumblingActive) {
         inputManager->sendRumble(0, 0, 0);
         rumblingActive = false;
+    }
+}
+
+void KeyboardView::releaseKeys() {
+    clearInput();
+    forwardKeys();
+}
+
+void KeyboardView::beginConnection() {
+    pendingReleases.reset();
+    ++connection;
+}
+
+void KeyboardView::retryReleases() {
+    if (pendingReleases.none()) return;
+    for (int i = 0; i < _VK_KEY_MAX; ++i) {
+        if (!pendingReleases[i]) continue;
+        if (LiSendKeyboardEvent(KeyboardCodes[i], KEY_ACTION_UP, 0) != 0) break;
+        pendingReleases.reset(i);
     }
 }
 
@@ -333,6 +351,8 @@ void KeyboardView::windowFocusChanged(bool focused) {
 }
 
 bool KeyboardView::queueKey(KeyboardKeys key, bool down) {
+    // A newly opened keyboard must not type through a stale modifier.
+    if (down && pendingReleases.any()) return false;
     if (LiSendKeyboardEvent(getKeyCode(key), down ? KEY_ACTION_DOWN : KEY_ACTION_UP, 0) != 0)
         return false;
     sent.keys[key] = down;
@@ -348,7 +368,7 @@ void KeyboardView::sampleShortcutButtons() {
 }
 
 void KeyboardView::pressShortcut(brls::ControllerButton button) {
-    if (!windowFocused) return;
+    if (!windowFocused || keyConnection != connection) return;
     for (auto& shortcut : shortcuts) {
         if (shortcut.button != button) continue;
         const auto key = shortcut.key;
@@ -363,6 +383,14 @@ void KeyboardView::pressShortcut(brls::ControllerButton button) {
 }
 
 void KeyboardView::forwardKeys() {
+    if (keyConnection != connection) {
+        // A reconnect can leave the same keyboard visible.
+        keyConnection = connection;
+        sent = {};
+        clearInput();
+        shiftUpdated.fire();
+        return;
+    }
     // A shortcut and a finger can hold the same key. Only the last release
     // sends key-up. No timer callback can reach a later keyboard or session.
     auto wanted = getKeyboardState();
@@ -377,6 +405,12 @@ void KeyboardView::forwardKeys() {
 void KeyboardView::willDisappear(bool resetState) {
     // The parent stops drawing the keyboard immediately, including on Back.
     releaseKeys();
+    // Only keys whose down was accepted and whose up failed remain here.
+    // Keep their releases alive without retaining the closing view.
+    for (int i = 0; i < _VK_KEY_MAX; ++i) {
+        if (sent.keys[i]) pendingReleases.set(i);
+    }
+    sent = {};
     Box::willDisappear(resetState);
 }
 #endif

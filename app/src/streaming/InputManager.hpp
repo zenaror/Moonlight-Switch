@@ -75,7 +75,12 @@ class MoonlightInputManager : public Singleton<MoonlightInputManager> {
 #endif
     MoonlightInputManager();
     void dropInput();
-    void resetControllerState() { resetControllers = true; }
+    void resetControllerState() {
+        resetControllers = true;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        KeyboardView::beginConnection();
+#endif
+    }
     void handleInput(bool ignoreTouch = false);
     void sendMouseScroll(brls::Point scroll);
     void handleRumble(unsigned short controller, unsigned short lowFreqMotor, unsigned short highFreqMotor);
