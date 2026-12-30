@@ -4,6 +4,8 @@
 
 We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy interrupts audio and video. The client asks the PC to resume the same game. Physical tests use Foundation. Standard Sunshine compatibility checks use simulated responses.
 
+**B61 hardware check.** In a short handheld session, the B61 package started a 720p60 HEVC stream, disconnected through the menu, resumed the same game and returned to an idle app list after quitting. The longer handheld and docked measurements used B51. Recovery from an application crash remains unverified.
+
 **Stability warning.** Avoid B4, B23 and B35. Three system panics occurred during testing. The reports show a failure of the system error display service. The original faults remain unidentified. Live resizing was removed and the client only opens the backlight service when reading or adjusting brightness.
 
 **Also avoid B38 through B41.** In B41 a host query timed out while returning to the app list. The client crashed while storing the error message. B42 restores the SDK flags for access to thread-local data on Switch. The separate B39 crash while using the on-screen keyboard remains open.
@@ -75,7 +77,7 @@ From B28 on, the [V+ start warning](https://github.com/qiin2333/moonlight-vplus/
 
 ## Protocol and implementation
 
-In B46 the sender passes the original Opus length to the [pinned common-c padding routine](https://github.com/XITRIX/moonlight-common-c/blob/0f8d8f8a8ea174920790dfd46185483ccbe87a3a/src/PlatformCrypto.c#L23-L41). Earlier builds padded each packet twice. The [Foundation receiver](https://github.com/AlkaidLab/foundation-sunshine/blob/344242d644835f6b00880cce5558d277a30a146c/src/stream.cpp#L3038-L3066) removes one pad before validating the Opus frame. [The local transport test](../tests/foundation/mic_transport.c) checks the recovered bytes. To verify speech on hardware, listen on the PC before and after unmuting. A moving level meter alone cannot establish clarity.
+In B46 the sender passes the original Opus length to the [pinned common-c padding routine](https://github.com/XITRIX/moonlight-common-c/blob/0f8d8f8a8ea174920790dfd46185483ccbe87a3a/src/PlatformCrypto.c#L23-L41). Earlier builds padded each packet twice. The [Foundation receiver](https://github.com/AlkaidLab/foundation-sunshine/blob/344242d644835f6b00880cce5558d277a30a146c/src/stream.cpp#L3038-L3066) removes one pad before validating the Opus frame. [The local transport test](../tests/foundation/mic_transport.c) checks the recovered bytes. On a handheld Switch running B51, Foundation received microphone packets and reported the transitions into and out of mute. Ambient sound did not register on the Windows CABLE Output meter. Speech at the Windows device remains unverified with the corrected packet format. To verify speech on hardware, listen on the PC before and after unmuting. A moving level meter alone cannot establish clarity.
 
 The Switch 1 build uses the pinned common-c submodule. CMake patches copies of five translation units in the build directory. The portable code in `app/src/foundation/` contains no Borealis views or libnx capture logic. The common-c hooks use its existing control channel, RTP queue, input queue and session state.
 

@@ -8,6 +8,8 @@ O menu de aplicativos mostra **Moonlight V+**. O NRO e a aba **Sobre** identific
 
 Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe o áudio e o vídeo. O cliente pede para retomar o mesmo jogo no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.
 
+**O que foi verificado na B61.** No portátil, a versão de distribuição abriu uma transmissão HEVC em 720p60, desconectou pelo menu e retomou o mesmo jogo. Após o encerramento pelo cliente, o catálogo mostrou que não havia jogo em execução. Foi uma sessão curta. As medições prolongadas no portátil e no dock foram feitas na B51. A recuperação após travamento continua sem confirmação.
+
 **Aviso de estabilidade.** Evite as versões B4, B23 e B35. Houve três PANICs durante os testes. Os relatórios registram uma falha do serviço de exibição de erros. A causa inicial permanece desconhecida. A troca de resolução ao vivo foi removida e o cliente só abre o serviço de brilho ao consultar ou ajustar a tela.
 
 **Evite também as versões B38 a B41.** Na B41, a consulta ao PC expirou ao voltar ao catálogo e o cliente fechou ao guardar a mensagem de erro. A B42 restabelece as opções do SDK que permitem acessar os dados de cada tarefa no Switch. A falha da B39 ao usar o teclado virtual continua em aberto.
@@ -134,7 +136,7 @@ Preserve [a licença do cliente](../LICENSE) e os avisos originais. Referências
 
 ## Confirmar o microfone no Windows
 
-Para testar voz, use a B46 ou posterior. Até a B45a, o envio podia deixar bytes extras no fim de cada quadro Opus recebido pelo servidor. O medidor de nível podia reagir mesmo com áudio distorcido. Com um ouvinte no PC, confira a clareza da fala, o silêncio no mudo, a volta da voz e o fim da transmissão ao desligar. A correção foi conferida localmente com dados sintéticos. A escuta no hardware continua pendente.
+Para testar voz, use a B46 ou posterior. Até a B45a, o envio podia deixar bytes extras no fim de cada quadro Opus recebido pelo servidor. O medidor de nível podia reagir mesmo com áudio distorcido. Com um ouvinte no PC, confira a clareza da fala, o silêncio no mudo, a volta da voz e o fim da transmissão ao desligar. O teste local com dados sintéticos confirmou o formato corrigido. No portátil com a B51, o Foundation recebeu pacotes e acompanhou o mudo e o retorno. O medidor do CABLE Output não reagiu ao som ambiente. A fala no Windows ainda precisa de confirmação com o formato corrigido.
 
 Abra `mmsys.cpl` no computador do Foundation e selecione **Gravação**. Observe o medidor de **Sunshine Virtual Microphone** quando o destino automático usar o dispositivo virtual do servidor, ou de **CABLE Output** se o backend ativo for VB-CABLE. O dispositivo padrão do Windows pode ser diferente da entrada ativa da sessão. A opção USB/IP exibida no painel do Foundation descreve o dispositivo virtual criado no PC. O console usa somente o conector TRRS. Não é necessário mudar o dispositivo padrão para medir o nível.
 
