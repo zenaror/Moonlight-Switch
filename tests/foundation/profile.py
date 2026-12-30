@@ -10,6 +10,7 @@ from test_stream_lifecycle import FIXTURE, ROOT, method, stripped_header
 
 stubs = r"""
 #include <memory>
+#include "switch/BitratePreset.hpp"
 #include "switch/DecoderInput.hpp"
 #include "switch/StreamStart.hpp"
 void LiInterruptConnection() { assert(false); }
@@ -21,6 +22,8 @@ std::string operator""_i18n(const char* key, size_t) { return key; }
 struct Settings {
     static Settings& instance() { static Settings s; return s; }
     int height=540, scale=100, rate=60;
+    bool automatic=true;
+    bool auto_adjust_bitrate() const { return automatic; }
     int resolution() const { return height; }
     int native_resolution_scale() const { return scale; }
     int fps() const { return rate; }
@@ -52,6 +55,48 @@ void MoonlightSession::start(ServerCallback<bool> cb, bool sunshine) {
     }
     connection_started();
     cb(GSResult<bool>::success(true));
+}
+static void checkBitratePreset() {
+    using foundation::AbrMode;
+    auto& global = Settings::instance();
+    global = {-1, 100, 60};
+    MoonlightSession s("host", 1);
+    auto apply = [&](int lines, int fps, int expected) {
+        s.m_config = {lines * 16 / 9, lines, fps, 0};
+        s.applyBitratePreset();
+        assert(s.requested_config().bitrate == expected);
+        assert(s.currentProfile().kbps == expected);
+    };
+    const game::Profile saved{-1, 100, 60, 10100, true};
+    s.setInitialProfile(saved);
+    apply(720, 60, 10100); // Keep the saved manual rate on launch.
+    apply(1080, 60, 20000);
+    s.setBitrateBase(12700, AbrMode::Off);
+    apply(1080, 60, 12700); // FEC, headset or recovery without a size change.
+    apply(1080, 30, 10000);
+    apply(720, 30, 5000);
+    apply(720, 40, 7000);
+    apply(720, 60, 10000);
+    for (auto mode : {AbrMode::Quality, AbrMode::Balanced, AbrMode::LowLatency}) {
+        s.setBitrateBase(8100, mode);
+        apply(1080, 60, 8100);
+        apply(720, 30, 8100);
+        assert(s.initialProfile().mode == mode);
+    }
+    s.setBitrateBase(9700, AbrMode::Off);
+    global.automatic = false;
+    apply(1080, 60, 9700);
+    global.automatic = true;
+    apply(1080, 60, 9700);
+    apply(720, 60, 10000);
+    s.setInitialProfile(saved, false, 14000);
+    apply(720, 60, 10100);
+    apply(1080, 60, 14000);
+    s.setInitialProfile({720, 100, 60, 3500, true}, true);
+    apply(720, 60, 3500);
+    apply(1080, 60, 3500);
+    assert(global.height == -1 && global.rate == 60 && global.scale == 100);
+    global = {};
 }
 static void failure(bool decoder) {
     std::thread([=] {
@@ -174,6 +219,7 @@ static void recovery() {
 int main() {
     MoonlightSessionDecoderAndRenderProvider provider;
     MoonlightSession::set_provider(&provider);
+    checkBitratePreset();
     {
         MoonlightSession s("host",1);
         s.setInitialProfile({-1, 75, 40, 6300, true, foundation::AbrMode::Quality, false});
@@ -392,7 +438,7 @@ def main():
     support = support.replace("struct VideoDecodeStats {};",
                               "struct VideoDecodeStats {unsigned network_dropped_frames = 0;};")
     support = support.replace("struct STREAM_CONFIGURATION {};",
-                              "struct STREAM_CONFIGURATION { int width=0, height=0; };")
+                              "struct STREAM_CONFIGURATION { int width=0, height=0, fps=0, bitrate=0; };")
     support = support.replace("struct AVFrameHolder {", "bool freshFrame = true; struct AVFrameHolder {")
     support = support.replace("*consumed=true;", "*consumed=freshFrame;")
     support = support.replace("struct GameStreamClient {", "bool allowQuit = false; struct GameStreamClient {")
@@ -421,6 +467,7 @@ def main():
         "void MoonlightSession::restart()",
         "void MoonlightSession::draw(",
         "static void stream_size(",
+        "void MoonlightSession::applyBitratePreset()",
         "void MoonlightSession::follow_display_size(",
         "bool MoonlightSession::canRestoreProfile()",
         "void MoonlightSession::reconnectProfile(",

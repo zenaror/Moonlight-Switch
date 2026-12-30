@@ -166,7 +166,8 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
                 setAim(game::profiles().aim(launch.pc, this->app.app_id));
                 aimChanged = false;
                 if (initial.valid()) {
-                    session->setInitialProfile(initial);
+                    session->setInitialProfile(initial, launch.suggestedKbps > 0,
+                                               server.abrCapabilities.hostLimit);
                     rememberProfile = !server.currentGame &&
                         !game::profiles().find(launch.pc, this->app.app_id);
                 }

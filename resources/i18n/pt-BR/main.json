@@ -305,6 +305,7 @@
         "use_system_button": "Use system button",
         "usops": "Usar configurações de jogo otimizadas",
         "video_bitrate": "Bitrate do vídeo",
+        "auto_adjust_bitrate": "Ajustar bitrate ao mudar resolução ou FPS",
         "video_codec": "Codec de vídeo",
         "volume_amplification": "Permitir amplificação de volume",
         "zero_threads": "0 (Não usar threads)"

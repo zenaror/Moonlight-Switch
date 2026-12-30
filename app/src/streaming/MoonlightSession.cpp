@@ -356,6 +356,18 @@ static void stream_size(int& w, int& h, int resolution = Settings::instance().re
     }
 }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void MoonlightSession::applyBitratePreset() {
+    if (!initial.height) return;
+    // Use the final dimensions after scaling, temporary overrides and dock
+    // changes. Keep the rate on this session, never in the global slider.
+    initial.kbps = bitratePreset.select({m_config.width, m_config.height, m_config.fps},
+        initial.kbps, Settings::instance().auto_adjust_bitrate(),
+        initial.mode != foundation::AbrMode::Off);
+    m_config.bitrate = initial.kbps;
+}
+#endif
+
 void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
     m_is_sunshine = is_sunshine;
     m_stop_requested = false;
@@ -372,7 +384,6 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
     if (initial.height) {
         stream_size(m_config.width, m_config.height, initial.height, initial.scale);
         m_config.fps = initial.fps;
-        m_config.bitrate = initial.kbps;
         codec = initial.hevc ? H265 : H264;
     } else {
         stream_size(m_config.width, m_config.height);
@@ -382,6 +393,7 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
         m_config.height = profileHeight;
     }
     if (profileFps) m_config.fps = profileFps;
+    applyBitratePreset();
     foundationFecRequest(m_automatic_fec);
     decoderInput.reset();
 #else

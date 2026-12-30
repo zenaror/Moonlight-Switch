@@ -11,6 +11,9 @@
 
 #include "Settings.hpp"
 #include "views/boolean_slider_cell.hpp"
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include <array>
+#endif
 
 class SettingsTab : public brls::Box {
   public:
@@ -69,6 +72,13 @@ class SettingsTab : public brls::Box {
     static brls::View* create();
 
   private:
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    void setupBitratePreset();
+    void refreshBitrate(bool applyPreset);
+    std::array<int, 3> videoSelection{};
+    brls::VoidEvent::Subscription bitrateScreenSubscription;
+    bool movingBitrateSlider = false;
+#endif
     void setupButtonsSelectorCell(brls::DetailCell* cell,
                                   std::vector<brls::ControllerButton> buttons);
     std::string getTextFromButtons(std::vector<brls::ControllerButton> buttons);

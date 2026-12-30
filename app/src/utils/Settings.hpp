@@ -150,8 +150,22 @@ class Settings : public Singleton<Settings> {
     [[nodiscard]] AudioBackend audio_backend() const { return m_audio_backend; }
     void set_audio_backend(AudioBackend audio_backend) { m_audio_backend = audio_backend; }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    [[nodiscard]] int bitrate() const;
+    [[nodiscard]] int recommended_bitrate() const;
+    [[nodiscard]] bool auto_adjust_bitrate() const { return m_auto_adjust_bitrate; }
+    void set_auto_adjust_bitrate(bool enabled) {
+        if (!enabled) set_bitrate(bitrate());
+        m_auto_adjust_bitrate = enabled;
+    }
+    void set_bitrate(int bitrate, bool preset = false) {
+        m_bitrate = bitrate;
+        m_native_bitrate_preset = preset && m_resolution == -1;
+    }
+#else
     [[nodiscard]] int bitrate() const { return m_bitrate; }
     void set_bitrate(int bitrate) { m_bitrate = bitrate; }
+#endif
 
     [[nodiscard]] bool request_hdr() const { 
 #ifdef SUPPORT_HDR
@@ -382,6 +396,10 @@ class Settings : public Singleton<Settings> {
     AudioBackend m_audio_backend = SDL;
 #endif
     int m_bitrate = 10000;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    bool m_auto_adjust_bitrate = true;
+    bool m_native_bitrate_preset = false;
+#endif
     bool m_enable_hdr = false;
     UpscalingMode m_upscaling_mode = UPSCALING_OFF;
     bool m_enable_dithering = false;

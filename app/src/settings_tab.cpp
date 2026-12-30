@@ -24,6 +24,9 @@
 #include <cmath>
 #include <iomanip>
 #include <sstream>
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include <algorithm>
+#endif
 
 #define SET_SETTING(n, func)                                                   \
     case n:                                                                    \
@@ -412,6 +415,9 @@ SettingsTab::SettingsTab() {
     powerProfile->removeFromSuperView(true);
 #endif
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    setupBitratePreset();
+#else
 #if defined(__PSV__)
     const float mbpsMaxLimit = 20000;
 #elif defined(PLATFORM_SWITCH)
@@ -433,6 +439,7 @@ SettingsTab::SettingsTab() {
         Settings::instance().set_bitrate(bitrate);
     });
     slider->setProgress(progress);
+#endif
 
 #if defined(__SWITCH__)
     audioBackend->init("settings/audio_backend"_i18n, audio_backends, 0,
@@ -861,6 +868,64 @@ SettingsTab::SettingsTab() {
                       });
 }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void SettingsTab::refreshBitrate(bool applyPreset) {
+    auto& settings = Settings::instance();
+    if (applyPreset && settings.auto_adjust_bitrate()) {
+        const int kbps = settings.recommended_bitrate();
+        if (kbps) settings.set_bitrate(kbps, true);
+    }
+    // Borealis fires the progress event for programmatic moves too.
+    movingBitrateSlider = true;
+    slider->setProgress((settings.bitrate() - 500.f) / 99500.f);
+    movingBitrateSlider = false;
+}
+
+void SettingsTab::setupBitratePreset() {
+    auto* automatic = new brls::BooleanCell();
+    automatic->init("settings/auto_adjust_bitrate"_i18n, Settings::instance().auto_adjust_bitrate(),
+        [this](bool enabled) {
+            Settings::instance().set_auto_adjust_bitrate(enabled);
+            refreshBitrate(enabled);
+        });
+    auto* box = slider->getParent();
+    const auto& children = box->getChildren();
+    const auto pos = std::find(children.begin(), children.end(), slider.getView());
+    box->addView(automatic, pos == children.end() ? children.size() : size_t(pos - children.begin()) + 1);
+
+    slider->getProgressEvent()->subscribe([this](float progress) {
+        if (!std::isfinite(progress)) return;
+        const int kbps = int(std::lround(500.0 + 99500.0 * progress));
+        if (!movingBitrateSlider) Settings::instance().set_bitrate(kbps);
+        std::ostringstream text;
+        text << std::fixed << std::setprecision(1) << kbps / 1000.0 << " Mbps";
+        header->setSubtitle(text.str());
+    });
+    refreshBitrate(false);
+
+    // The selector callbacks above update Settings before these listeners.
+    // Reopening a dropdown or choosing its current row preserves manual edits.
+    auto selection = [] {
+        const auto& s = Settings::instance();
+        return std::array<int, 3>{s.resolution(), s.fps(),
+                                  s.resolution() == -1 ? s.native_resolution_scale() : 100};
+    };
+    videoSelection = selection();
+    auto changed = [this, selection](int) {
+        const auto next = selection();
+        if (videoSelection == next) return;
+        videoSelection = next;
+        refreshBitrate(true);
+    };
+    resolution->getEvent()->subscribe(changed);
+    resolutionScale->getEvent()->subscribe(changed);
+    fps->getEvent()->subscribe(changed);
+    bitrateScreenSubscription = brls::Application::getWindowSizeChangedEvent()->subscribe([this] {
+        if (Settings::instance().resolution() == -1) refreshBitrate(false);
+    });
+}
+#endif
+
 void SettingsTab::willAppear(bool resetState)
 {
     Box::willAppear(resetState);
@@ -914,7 +979,12 @@ SettingsTab::getColorFromButtons(std::vector<brls::ControllerButton> buttons) {
                            : theme["brls/list/listItem_value_color"];
 }
 
-SettingsTab::~SettingsTab() { Settings::instance().save(); }
+SettingsTab::~SettingsTab() {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    brls::Application::getWindowSizeChangedEvent()->unsubscribe(bitrateScreenSubscription);
+#endif
+    Settings::instance().save();
+}
 
 brls::View* SettingsTab::create() { return new SettingsTab(); }
 

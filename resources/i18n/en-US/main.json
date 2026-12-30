@@ -305,6 +305,7 @@
         "use_system_button": "Use system button",
         "usops": "Use Streaming Optimal Playable Settings",
         "video_bitrate": "Video bitrate",
+        "auto_adjust_bitrate": "Adjust bitrate when resolution or FPS changes",
         "video_codec": "Video codec",
         "volume_amplification": "Allow volume amplification",
         "zero_threads": "0 (No use threads)"

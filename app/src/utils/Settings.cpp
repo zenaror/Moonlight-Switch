@@ -8,6 +8,7 @@
 #include <filesystem>
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "../switch/SettingsFile.hpp"
+#include "../streaming/switch/BitratePreset.hpp"
 #endif
 #ifdef __SWITCH__
 #include <borealis/platforms/switch/switch_input.hpp>
@@ -15,6 +16,23 @@
 
 using namespace brls;
 using namespace brls::literals;
+
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+int Settings::recommended_bitrate() const {
+    return switch_video::Mode::resolve(m_resolution, m_native_resolution_scale, m_fps,
+                                       Application::windowWidth, Application::windowHeight).recommendedKbps();
+}
+
+int Settings::bitrate() const {
+    // Old files and manual edits keep their exact value. Only a preset
+    // chosen for Native should follow the screen across app launches.
+    if (m_auto_adjust_bitrate && m_native_bitrate_preset && m_resolution == -1) {
+        const int kbps = recommended_bitrate();
+        if (kbps) return kbps;
+    }
+    return m_bitrate;
+}
+#endif
 
 namespace {
 namespace fs = std::filesystem;
@@ -340,6 +358,11 @@ void Settings::load() {
                     m_bitrate = (int)json_integer_value(bitrate);
                 }
             }
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            m_auto_adjust_bitrate = !json_is_false(json_object_get(settings, "auto_adjust_bitrate"));
+            m_native_bitrate_preset = m_auto_adjust_bitrate && m_resolution == -1 &&
+                json_is_true(json_object_get(settings, "native_bitrate_preset"));
+#endif
 
             if (json_t* enable_hdr = json_object_get(settings, "enable_hdr")) {
                 m_enable_hdr = json_typeof(enable_hdr) == JSON_TRUE;
@@ -706,6 +729,10 @@ void Settings::save()
             json_object_set_new(settings, "video_codec", json_integer(m_video_codec));
             json_object_set_new(settings, "audio_backend", json_integer(m_audio_backend));
             json_object_set_new(settings, "bitrate", json_integer(m_bitrate));
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            json_object_set_new(settings, "auto_adjust_bitrate", json_boolean(m_auto_adjust_bitrate));
+            json_object_set_new(settings, "native_bitrate_preset", json_boolean(m_native_bitrate_preset));
+#endif
             json_object_set_new(settings, "decoder_threads", json_integer(m_decoder_threads));
             json_object_set_new(settings, "frames_queue_size", json_integer(m_frames_queue_size));
             json_object_set_new(settings, "enable_hdr", m_enable_hdr ? json_true() : json_false());

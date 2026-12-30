@@ -8,9 +8,23 @@ O menu de aplicativos mostra **Moonlight V+**. O NRO e a aba **Sobre** identific
 
 Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe o áudio e o vídeo. O cliente pede para retomar o mesmo jogo no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.
 
+**Bitrate por resolução e FPS na B70.** Em **Configurações**, a opção **Ajustar bitrate ao mudar resolução ou FPS** vem ligada, logo abaixo da barra de bitrate. A troca de resolução, de FPS ou de escala em Nativa move a barra. Você pode ajustá-la à mão em seguida. Desligue a opção para manter o valor nas próximas trocas. Ao religar, a barra usa a recomendação para o modo atual.
+
+| Resolução | 30 FPS | 40 FPS | 60 FPS |
+| --- | ---: | ---: | ---: |
+| 360p | 1 Mbps | 1 Mbps | 2 Mbps |
+| 480p | 2 Mbps | 3 Mbps | 4 Mbps |
+| 540p | 3 Mbps | 4 Mbps | 5 Mbps |
+| 720p | 5 Mbps | 7 Mbps | 10 Mbps |
+| 1080p | 10 Mbps | 13 Mbps | 20 Mbps |
+
+Em Nativa, o cálculo considera a escala e o tamanho da tela. O teto de 20 Mbps vale só para a sugestão automática. A barra manual mantém o intervalo de 0,5 a 100 Mbps. Abrir o menu ou reconectar sem mudar o modo preserva o ajuste manual. Reativar um perfil salvo respeita o bitrate dele.
+
+Durante a transmissão com Foundation, a troca de modo recalcula a taxa da sessão quando o ABR está desligado. O cliente respeita o limite informado pelo PC. A base do ABR e a sugestão temporária do teste de rede ficam preservadas. As opções de resolução e FPS disponíveis durante a transmissão continuam as mesmas.
+
 **Encerramento da conexão na B69.** O cliente preserva o aviso de desconexão se o Switch recusar a criação da tarefa que o envia. Se a sessão terminar durante a abertura, uma resposta atrasada não volta a ativá-la nem apaga o erro original. Verificações em PC com falhas simuladas. A recuperação depende de o aplicativo e o sistema continuarem respondendo.
 
-**ABR no dock na B68.** Com HEVC em 1080p60, FEC Servidor e base de 10,1 Mbps, o alvo do Equilibrado ficou em 20,2 Mbps nas leituras ao longo de 30 min 20 s na abertura animada de um jogo. A mediana de vídeo útil foi 14,97 Mbps. Houve quatro quedas de fluidez. O limite sustentável em partida e a causa da tela laranja continuam em aberto.
+**ABR no dock na B68.** Com HEVC em 1080p60, FEC Servidor e base de 10,1 Mbps, o alvo do Equilibrado ficou em 20,2 Mbps nas leituras ao longo de 30 min 20 s na abertura animada de um jogo. A mediana de vídeo útil foi 14,97 Mbps. Houve quatro quedas de fluidez. O teste não mede a taxa máxima em partida. A causa da tela laranja continua em aberto.
 
 **Se o decodificador ficar sem produzir imagens na B68.** Mesmo quando a rede entrega quadros completos, o decodificador pode continuar aceitando dados sem mostrar vídeo novo. No Foundation com FEC v1, após cinco segundos de chamadas contínuas sem imagem, o cliente pede um quadro de referência. Se o vídeo continuar assim até dez segundos, o cliente tenta reconectar. Uma pausa superior a um segundo entre chamadas reinicia o prazo. O mecanismo depende de o decodificador devolver o controle e o sistema continuar respondendo.
 

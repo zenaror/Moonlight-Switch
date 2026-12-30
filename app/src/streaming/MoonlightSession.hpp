@@ -6,6 +6,7 @@
 #include <nanovg.h>
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include <memory>
+#include "switch/BitratePreset.hpp"
 #include "switch/DecoderInput.hpp"
 #include "switch/GameProfiles.hpp"
 #endif
@@ -59,8 +60,9 @@ class MoonlightSession {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     uint64_t generation() const { return m_generation; }
     int reconnectError() const { return m_reconnect_error; }
-    void setInitialProfile(const game::Profile& value) {
+    void setInitialProfile(const game::Profile& value, bool temporaryRate = false, int hostLimit = 0) {
         initial = value;
+        bitratePreset = {{}, temporaryRate, hostLimit};
         m_automatic_fec = value.automaticFec;
     }
     const game::Profile& initialProfile() const { return initial; }
@@ -142,6 +144,8 @@ class MoonlightSession {
     void restartForChange() { m_auto_restarts = 0; restart(); }
     bool prepareMic = false;
     game::Profile initial;
+    switch_video::SessionPreset bitratePreset;
+    void applyBitratePreset();
     bool m_automatic_fec = false;
     bool changingProfile = false;
     int profileHeight = 0;
