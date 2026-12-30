@@ -27,7 +27,7 @@ class DKVideoRenderer : public IVideoRenderer {
   private:
     void checkAndInitialize(int width, int height, AVFrame* frame);
     void updateRenderState(int width, int height, AVFrame* frame);
-    void updateFrameMapping(AVFrame* frame);
+    [[nodiscard]] bool updateFrameMapping(AVFrame* frame);
     void updateFrameLayouts();
     void recordStaticCommands(AVFrame* frame);
     void submitDirect();
@@ -41,6 +41,7 @@ class DKVideoRenderer : public IVideoRenderer {
     void releaseUpscalingResources();
     [[nodiscard]] bool submitUpscalingPresentPass();
 #endif
+    [[nodiscard]] bool reserveImageSlots();
     void releaseImageSlots();
 
     bool m_is_initialized = false;

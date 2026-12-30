@@ -60,6 +60,8 @@ The same test runs the Switch 1 exit path against a simulated activity stack. It
 
 `vertices.py` runs the patched Switch 1 NanoVG vertex upload and flush paths against a checked memory pool and command ring. It covers empty text on startup, an empty batch after a draw, failed allocations, recovery, resizing, data reuse and the order of the wait and submission. GPU draw commands are replaced by a check of the vertex binding and its contents.
 
+`deko_mapping.py` runs the Switch 1 video renderer’s binding and draw methods on the host. It simulates an exhausted descriptor table, missing frame data, a failed memory mapping, and rejected luma or chroma writes. It checks ring completion, draw counts, retry of both planes and reuse of a valid binding with and without post-processing. The simulated queue counts submissions without running GPU commands.
+
 `scripts/foundation-build.sh` also runs `python3 -B tests/foundation/switch_tls.py build/switch/Moonlight.elf` with devkitA64 on PATH. It checks both GameStream error functions in the linked Switch 1 binary for the libnx thread pointer helper and C++ destructor registration. Direct reads of TPIDR_EL0 here can crash the client on a network error. Check timeout handling and thread exit on the console separately.
 
 `nro_labels.py` checks all populated title records and verifies that the staged translations are embedded in the Switch 1 NRO. It checks the app name, author credits and version placeholder and compares the other translation keys to the original resources.

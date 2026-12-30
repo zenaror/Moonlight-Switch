@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 
 static const glm::vec3 gl_color_offset(bool color_full) {
     static const glm::vec3 limitedOffsets = {16.0f / 255.0f, 128.0f / 255.0f,
@@ -379,6 +380,11 @@ void DKVideoRenderer::checkAndInitialize(int width, int height, AVFrame* frame) 
     dev = vctx->getDeko3dDevice();
     queue = vctx->getQueue();
 
+    // Reserve the slots first. A retry after an exhausted descriptor table
+    // must not replace memory pools still referenced by the command rings.
+    if (!reserveImageSlots())
+        return;
+
     // Create the memory pools
     pool_code.emplace(dev,
                       DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached |
@@ -455,26 +461,6 @@ void DKVideoRenderer::checkAndInitialize(int width, int height, AVFrame* frame) 
     memcpy(rcasUniformBuffer.getCpuAddr(), &rcasConstants, sizeof(rcasConstants));
     m_rcas_strength = DefaultRcasStrength;
 #endif
-
-    // Allocate image indexes for planes
-    lumaTextureId = vctx->allocateImageIndex();
-    chromaTextureId = vctx->allocateImageIndex();
-#ifdef SUPPORT_UPSCALING
-    sourceTextureId = vctx->allocateImageIndex();
-    upscalingTextureId = vctx->allocateImageIndex();
-    rcasTextureId = vctx->allocateImageIndex();
-#endif
-
-    if (lumaTextureId < 0 || chromaTextureId < 0
-#ifdef SUPPORT_UPSCALING
-        || sourceTextureId < 0 || upscalingTextureId < 0 || rcasTextureId < 0
-#endif
-    ) {
-        brls::Logger::error("{}: Failed to reserve image descriptor slots",
-                            __PRETTY_FUNCTION__);
-        releaseImageSlots();
-        return;
-    }
 
     brls::Logger::debug("{}: Luma texture ID {}", __PRETTY_FUNCTION__,
                         lumaTextureId);
@@ -997,15 +983,24 @@ void DKVideoRenderer::updateRenderState(int width, int height, AVFrame* frame) {
     recordStaticCommands(frame);
 }
 
-void DKVideoRenderer::updateFrameMapping(AVFrame* frame) {
+bool DKVideoRenderer::updateFrameMapping(AVFrame* frame) {
+    // The FFmpeg helper dereferences both the frame buffer and its map
+    // reference. A missing reference cannot describe a pair of textures.
+    if (!frame->buf[0] || !frame->buf[0]->data ||
+        !reinterpret_cast<const AVNVTegraFrame*>(frame->buf[0]->data)->map_ref)
+        return false;
     AVNVTegraMap* map = av_nvtegra_frame_get_fbuf_map(frame);
     if (!map || lumaTextureId < 0 || chromaTextureId < 0)
-        return;
+        return false;
 
     uint32_t handle = av_nvtegra_map_get_handle(map);
     void* cpuAddr = av_nvtegra_map_get_addr(map);
     uint32_t size = av_nvtegra_map_get_size(map);
-    uint32_t chromaOffset = static_cast<uint32_t>(frame->data[1] - frame->data[0]);
+    const auto luma = reinterpret_cast<std::uintptr_t>(frame->data[0]);
+    const auto chroma = reinterpret_cast<std::uintptr_t>(frame->data[1]);
+    if (!cpuAddr || chroma <= luma || chroma - luma >= size)
+        return false;
+    const auto chromaOffset = static_cast<uint32_t>(chroma - luma);
 
     int mappingIndex = -1;
     if (currentMappingIndex >= 0 &&
@@ -1015,7 +1010,7 @@ void DKVideoRenderer::updateFrameMapping(AVFrame* frame) {
             currentMapping.cpuAddr == cpuAddr &&
             currentMapping.size == size &&
             currentMapping.chromaOffset == chromaOffset) {
-            return;
+            return true;
         }
     }
 
@@ -1041,6 +1036,8 @@ void DKVideoRenderer::updateFrameMapping(AVFrame* frame) {
                                          DkMemBlockFlags_Image)
                                .setStorage(cpuAddr)
                                .create();
+        if (!mapping.memblock)
+            return false;
 
         mapping.luma.initialize(lumaMappingLayout, mapping.memblock, 0);
         mapping.chroma.initialize(chromaMappingLayout, mapping.memblock,
@@ -1064,15 +1061,19 @@ void DKVideoRenderer::updateFrameMapping(AVFrame* frame) {
     const bool updatedChroma = vctx->updateImageDescriptor(
         updateCmdbuf, chromaTextureId, active.chromaDesc);
 
-    if (!updatedLuma || !updatedChroma) {
+    // A partial write also invalidates the previous pair. Finish the ring
+    // slice even on failure, then force both planes to bind on the next draw.
+    const bool ready = updatedLuma && updatedChroma;
+    currentMappingIndex = ready ? mappingIndex : -1;
+    if (updatedLuma || updatedChroma)
+        vctx->invalidateImageDescriptors(updateCmdbuf);
+    queue.submitCommands(updateCmdMemRing.end(updateCmdbuf));
+    if (!ready) {
+        vctx->queueFlush();
         brls::Logger::error("{}: Failed to update video descriptors",
                             __PRETTY_FUNCTION__);
-    } else {
-        vctx->invalidateImageDescriptors(updateCmdbuf);
-        currentMappingIndex = mappingIndex;
     }
-
-    queue.submitCommands(updateCmdMemRing.end(updateCmdbuf));
+    return ready;
 }
 
 void DKVideoRenderer::invalidateHardwareResources() {
@@ -1088,6 +1089,28 @@ void DKVideoRenderer::invalidateHardwareResources() {
     queue.waitIdle();
     frameMappings.clear();
     currentMappingIndex = -1;
+}
+
+bool DKVideoRenderer::reserveImageSlots() {
+    lumaTextureId = vctx->allocateImageIndex();
+    chromaTextureId = vctx->allocateImageIndex();
+#ifdef SUPPORT_UPSCALING
+    sourceTextureId = vctx->allocateImageIndex();
+    upscalingTextureId = vctx->allocateImageIndex();
+    rcasTextureId = vctx->allocateImageIndex();
+#endif
+
+    if (lumaTextureId < 0 || chromaTextureId < 0
+#ifdef SUPPORT_UPSCALING
+        || sourceTextureId < 0 || upscalingTextureId < 0 || rcasTextureId < 0
+#endif
+    ) {
+        brls::Logger::error("{}: Failed to reserve image descriptor slots",
+                            __PRETTY_FUNCTION__);
+        releaseImageSlots();
+        return false;
+    }
+    return true;
 }
 
 void DKVideoRenderer::releaseImageSlots() {
@@ -1151,6 +1174,9 @@ void DKVideoRenderer::submitDirect() {
 
 void DKVideoRenderer::draw(NVGcontext* vg, int width, int height, AVFrame* frame,
                            int imageFormat) {
+    if (!frame || frame->format != AV_PIX_FMT_NVTEGRA ||
+        frame->width < 2 || frame->height < 2)
+        return;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     // Borealis passes logical view units. The fullscreen Deko3D viewport and
     // scissor use framebuffer pixels, including when docked at 1.5x UI scale.
@@ -1165,48 +1191,44 @@ void DKVideoRenderer::draw(NVGcontext* vg, int width, int height, AVFrame* frame
 
     uint64_t before_render = LiGetMillis();
 
+    updateRenderState(width, height, frame);
+    if (!cmdlist || !updateFrameMapping(frame))
+        return;
+
     if (!m_video_render_stats_progress.rendered_frames) {
         m_video_render_stats_progress.measurement_start_timestamp = before_render;
     }
 
-    updateRenderState(width, height, frame);
-    updateFrameMapping(frame);
-
-    if (cmdlist != 0) {
 #ifdef SUPPORT_UPSCALING
-        if (m_dithering_enabled || m_upscaling_enabled || m_rcas_enabled) {
-            const auto postProcessStart = PostProcessClock::now();
-            const auto upscalingStageStart = PostProcessClock::now();
-            // Same queue, so the post-process pass runs after this list; the
-            // barrier at the end of the list (see recordStaticCommands) makes
-            // its output visible to the texture reads. A fence signal+wait here
-            // only drained the GPU.
-            queue.submitCommands(cmdlist);
+    if (m_dithering_enabled || m_upscaling_enabled || m_rcas_enabled) {
+        const auto postProcessStart = PostProcessClock::now();
+        const auto upscalingStageStart = PostProcessClock::now();
+        // Same queue, so the post-process pass runs after this list; the
+        // barrier at the end of the list (see recordStaticCommands) makes
+        // its output visible to the texture reads. A fence signal+wait here
+        // only drained the GPU.
+        queue.submitCommands(cmdlist);
 
-            if (m_upscaling_enabled) {
-                m_video_render_stats_progress.total_upscaling_time +=
-                    toMicroseconds(PostProcessClock::now() - upscalingStageStart);
-                m_video_render_stats_progress.upscaled_frames++;
-            }
-
-            const bool submittedPostProcess = submitUpscalingPresentPass();
-            vctx->queueFlush();
-
-            if (submittedPostProcess) {
-                m_video_render_stats_progress.total_post_process_time +=
-                    toMicroseconds(PostProcessClock::now() - postProcessStart);
-                m_video_render_stats_progress.post_processed_frames++;
-            }
-        } else {
-            submitDirect();
-            // Start the GPU on the video now instead of when the UI frame
-            // is submitted at the end of the draw.
-            vctx->queueFlush();
+        if (m_upscaling_enabled) {
+            m_video_render_stats_progress.total_upscaling_time +=
+                toMicroseconds(PostProcessClock::now() - upscalingStageStart);
+            m_video_render_stats_progress.upscaled_frames++;
         }
-#else
-        submitDirect();
+
+        const bool submittedPostProcess = submitUpscalingPresentPass();
         vctx->queueFlush();
+
+        if (submittedPostProcess) {
+            m_video_render_stats_progress.total_post_process_time +=
+                toMicroseconds(PostProcessClock::now() - postProcessStart);
+            m_video_render_stats_progress.post_processed_frames++;
+        }
+    } else
 #endif
+    {
+        submitDirect();
+        // Start the video before the UI frame is submitted at the end of the draw.
+        vctx->queueFlush();
     }
 
     const uint64_t render_time = LiGetMillis() - before_render;

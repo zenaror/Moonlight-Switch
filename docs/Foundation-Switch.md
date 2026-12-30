@@ -8,6 +8,8 @@ O menu de aplicativos mostra **Moonlight V+**. O NRO e a aba **Sobre** identific
 
 Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe o áudio e o vídeo. O cliente pede para retomar o mesmo jogo no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.
 
+**Proteção da imagem na B71.** Se o Deko3D não conseguir preparar a luminosidade e a cor do mesmo quadro, o cliente pula o desenho. Após uma atualização parcial, o cliente prepara as duas partes novamente. Os testes dessa falha usaram o PC com a fila gráfica simulada. A relação com a tela laranja segue sem confirmação.
+
 **Bitrate por resolução e FPS na B70.** Em **Configurações**, a opção **Ajustar bitrate ao mudar resolução ou FPS** vem ligada, logo abaixo da barra de bitrate. A troca de resolução, de FPS ou de escala em Nativa move a barra. Você pode ajustá-la à mão em seguida. Desligue a opção para manter o valor nas próximas trocas. Ao religar, a barra usa a recomendação para o modo atual.
 
 | Resolução | 30 FPS | 40 FPS | 60 FPS |
