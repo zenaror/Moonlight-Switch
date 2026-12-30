@@ -138,7 +138,7 @@ Preserve [a licença do cliente](../LICENSE) e os avisos originais. Referências
 
 ## Confirmar o microfone no Windows
 
-Use a B46 ou posterior. Até a B45a, o cliente podia acrescentar bytes ao fim de cada quadro Opus. O medidor podia reagir mesmo com áudio distorcido. O ensaio local com dados sintéticos confirmou a correção do formato. No portátil, o Foundation recebeu os pacotes da B51 e da B61 e acompanhou o mudo e o retorno na B51. Nas duas versões, o som ambiente não acendeu a barra do CABLE Output. Ainda falta confirmar a fala no dispositivo do Windows com o formato corrigido.
+Use a B46 ou posterior. Até a B45a, o cliente podia acrescentar bytes ao fim de cada quadro Opus. O medidor podia reagir mesmo com áudio distorcido. O ensaio local com dados sintéticos confirmou a correção do formato. No portátil, o Foundation recebeu os pacotes da B51 e da B61 e acompanhou o mudo e o retorno na B51. Na B61, o teste de microfone do Windows detectou o áudio do headset no **CABLE Output** e a amostra foi ouvida no PC.
 
 ### Como isolar a rota do PC
 
