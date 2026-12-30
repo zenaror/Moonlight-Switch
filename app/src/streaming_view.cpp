@@ -674,6 +674,7 @@ void StreamingView::resetAdaptiveWindow() {
     const auto& stats = session->session_stats()->video_decode_stats;
     lastReceived = stats.total_received_frames;
     lastLost = stats.network_dropped_frames;
+    lastPublishedMs = stats.publishedAtMs;
     nextWindow = std::chrono::steady_clock::now() + std::chrono::seconds(1);
 }
 
@@ -682,18 +683,23 @@ void StreamingView::sampleAdaptive() {
     if (now < nextWindow) return;
     const auto& stats = session->session_stats()->video_decode_stats;
     if (now - nextWindow > std::chrono::seconds(2) ||
+        stats.publishedAtMs < lastPublishedMs ||
         stats.total_received_frames < lastReceived || stats.network_dropped_frames < lastLost) {
         resetAdaptiveWindow();
         return;
     }
     bool fecGap = false;
     const auto fec = foundationFecActive() ? foundationFecReadWindow(&fecGap) : 0;
+    // The decoder publishes about every 500 ms, independently of UI ticks.
+    // Measure the same interval as the frame counters, including quiet time.
     const foundation::Window window{stats.total_received_frames - lastReceived,
         stats.network_dropped_frames - lastLost, stats.current_received_fps,
         stats.current_decoded_fps, stats.current_decoding_time, session->connection_status_is_poor(),
-        fecGap || uint64_t(uint32_t(fec)) * 200 > (fec >> 32)};
+        fecGap || uint64_t(uint32_t(fec)) * 200 > (fec >> 32),
+        lastPublishedMs ? stats.publishedAtMs - lastPublishedMs : 0};
     lastReceived = stats.total_received_frames;
     lastLost = stats.network_dropped_frames;
+    lastPublishedMs = stats.publishedAtMs;
     nextWindow = now + std::chrono::seconds(1);
     const int fps = session->stream_fps();
     const int local = adaptive.next(abr.target, abr.range(), fps, window, abr.mode);

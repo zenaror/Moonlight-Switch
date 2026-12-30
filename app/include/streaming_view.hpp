@@ -91,6 +91,7 @@ class StreamingView : public brls::Box {
     foundation::AbrState abr;
     std::shared_ptr<foundation::AbrChannel> abrChannel;
     uint32_t lastReceived = 0, lastLost = 0;
+    uint64_t lastPublishedMs = 0;
     std::chrono::steady_clock::time_point nextWindow;
     std::chrono::steady_clock::time_point memorySampleTime{};
     std::string memorySample;

@@ -4,6 +4,83 @@
 #include <climits>
 
 using namespace foundation;
+
+static void checkCadence(AbrMode mode, int fps) {
+    AdaptiveBitrate logic;
+    const auto bounds = abrRange(mode, 18100, 100000);
+    const int base = bounds.base;
+    assert(base == 18100);
+    const unsigned full = unsigned(fps);
+    const unsigned low = full * 5 / 6;
+    const Window ok{full, 0, float(full), float(full), 10, false};
+    const Window slowSource{low, 0, float(low), float(low), 10, false};
+    assert(slowSource.canIncrease(fps) && !slowSource.atCadence(fps));
+    assert(slowSource.atCadence(int(low)));
+    // At 60 FPS the latest half second may show 60 while only 50
+    // frames arrived over the whole second. The inverse can occur too.
+    auto jump = ok;
+    jump.received = low;
+    assert(!jump.atCadence(fps));
+    jump = slowSource;
+    jump.received = full;
+    assert(!jump.atCadence(fps));
+    jump = ok;
+    jump.received = full / 2;
+    jump.sampleMs = 500;
+    assert(jump.atCadence(fps) && jump.canIncrease(fps));
+    jump.sampleMs = 0;
+    assert(!jump.canIncrease(fps) && !jump.atCadence(fps));
+    jump = ok;
+    jump.received = full * 3 / 2;
+    jump.sampleMs = 1500;
+    assert(jump.atCadence(fps));
+    jump.received = full * 9 / 10;
+    jump.sampleMs = 1000;
+    assert(jump.atCadence(fps));
+    --jump.received;
+    assert(!jump.atCadence(fps));
+
+    auto hold = [&](int rate, const Window& sample) {
+        assert(logic.next(rate, bounds, fps, sample, mode) == rate);
+        assert(!logic.shouldReport(rate, bounds, fps, sample));
+    };
+    // No probes or cuts on a slower source. One good snapshot in five
+    // must not feed an already primed host controller.
+    for (int i = 1; i <= 60; ++i)
+        hold(base, i % 5 == 0 ? ok : slowSource);
+    hold(base, {2, 0, 2, 2, 9, false});
+    hold(base, ok);
+    hold(base, {full, 0, float(full), float(full), 10, false, true});
+    hold(base, ok);
+    assert(logic.next(base, bounds, fps, ok, mode) == base);
+    assert(logic.shouldReport(base, bounds, fps, ok));
+    for (int i = 0; i < 10; ++i) hold(base + 500, slowSource);
+
+    // Never suppress losses. A healthy lower-rate source can still
+    // recover from the cut up to the user's base, without overshooting it.
+    Window loss{full - 4, 4, float(full - 4), float(full - 4), 10, false};
+    int rate = logic.next(base, bounds, fps, loss, mode);
+    assert(rate < base && logic.shouldReport(base, bounds, fps, loss, true));
+    for (int i = 0; i < 100; ++i) {
+        const int next = logic.next(rate, bounds, fps, slowSource, mode);
+        assert(next >= rate && next <= base);
+        assert(!logic.shouldReport(rate, bounds, fps, slowSource));
+        rate = next;
+    }
+    assert(rate == base);
+    hold(base, ok);
+    for (int i = 0; i < 5; ++i) {
+        const int next = logic.next(rate, bounds, fps, ok, mode);
+        assert(logic.shouldReport(rate, bounds, fps, ok));
+        rate = next;
+    }
+    assert(rate > base);
+    hold(rate, slowSource);
+    logic.reset();
+    assert(logic.next(base, bounds, fps, ok, mode) == base);
+    assert(logic.shouldReport(base, bounds, fps, ok));
+}
+
 int main() {
     const auto balanced = AbrMode::Balanced;
     const auto quality = AbrMode::Quality;
@@ -86,6 +163,7 @@ int main() {
     ok.decodeMs = NAN;
     assert(!ok.canIncrease(60));
     for (unsigned fps : {30u, 60u}) {
+        for (auto mode : {balanced, quality, latency}) checkCadence(mode, int(fps));
         for (int base : {500, 1800, 2000, 10100, 100000}) {
             for (auto mode : {balanced, quality, latency}) {
                 a.reset();

@@ -12,6 +12,8 @@
 
 Run `bash tests/foundation/run.sh` from the repository root for the local protocol and session tests. Use a C++17 compiler, GCC, Python 3, patch and development files for Expat, Jansson and OpenSSL. Run the upstream checks in `scripts/test_*.py` separately. Neither set measures the console.
 
+`adaptive.cpp` checks the ABR range and sampling policy with 30 and 60 FPS requests, including uneven decoder publication intervals. It covers slower sources, one-sample spikes, loss under pressure, recovery up to the selected base and the return to full cadence. These inputs are synthetic.
+
 `games.cpp` exercises the real profile store in a disposable directory. It covers app and PC isolation, native scaling, approved starting rates, changed endpoints, stale probes, resume behavior, interrupted writes, invalid files and removing a single profile.
 
 `settings_file.cpp` runs in a separate directory with synthetic settings. It temporarily lowers the test process's file size limit and injects errors during close, replacement and rollback. It checks recovery order, corrupt data, preserving leftovers and skipping unchanged writes. It never reads the user's settings.

@@ -3,11 +3,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace foundation {
 enum class AbrMode { Off, Balanced, Quality, LowLatency };
 struct AbrRange {
     int minimum, maximum;
+    int base = 0;
 };
 
 // V+ uses the selected bitrate as a starting point, including after a manual
@@ -32,7 +34,7 @@ inline AbrRange abrRange(AbrMode mode, int base, int limit) {
             break;
         case AbrMode::Off: break;
     }
-    return {std::min(base, floor), int(std::min<long long>(limit, ceiling))};
+    return {std::min(base, floor), int(std::min<long long>(limit, ceiling)), base};
 }
 
 // One window per second. A quiet desktop is not a slow decoder.
@@ -41,23 +43,38 @@ struct Window {
     float incomingFps, decodedFps, decodeMs;
     bool poor;
     bool recoveringPackets = false;
+    uint64_t sampleMs = 1000;
 
     bool overloaded(int fps) const {
         return fps > 0 && incomingFps > fps * .8f &&
             (decodeMs > 1000.f / fps || decodedFps < incomingFps * .90f);
     }
 
+    double intervalFps() const {
+        return sampleMs ? 1000.0 * received / sampleMs : 0;
+    }
+
     bool canIncrease(int fps) const {
         return fps > 0 && !lost && !poor && !recoveringPackets && !overloaded(fps) &&
-            received >= unsigned(fps / 2) && std::isfinite(incomingFps) &&
+            intervalFps() >= fps * .5 && std::isfinite(incomingFps) &&
             std::isfinite(decodedFps) && std::isfinite(decodeMs) &&
-            incomingFps > 0 && decodedFps > 0 && decodeMs >= 0 && decodeMs <= 900.f / fps;
+            incomingFps > 0 && decodedFps >= incomingFps * .90f &&
+            decodeMs >= 0 && decodeMs <= 900.f / fps;
+    }
+
+    // A low frame rate can be intentional. Allow recovery up to the chosen
+    // base, but require both the latest snapshot and the full measurement
+    // interval to reach 90% of the requested cadence before probing higher.
+    bool atCadence(int fps) const {
+        const auto threshold = fps * .90f;
+        return fps > 0 && incomingFps >= threshold && decodedFps >= threshold &&
+            intervalFps() >= threshold;
     }
 };
 
 class AdaptiveBitrate {
     unsigned unstable = 0, stable = 0, cooldown = 0;
-    unsigned quietWindows = 0;
+    unsigned quietWindows = 0, cadenceWait = 0;
     bool reduced = false;
 public:
     void reset() { *this = {}; }
@@ -76,6 +93,12 @@ public:
                 return false;
             return w.lost && w.lost * 200.0 >= frames;
         }
+        // v1 can raise the target on a single clean report after a pause.
+        // Keep loss reports above independent of this growth check.
+        if (cadenceWait || !w.atCadence(fps)) {
+            quietWindows = 0;
+            return false;
+        }
         if (current < range.maximum) {
             quietWindows = 0;
             return true;
@@ -88,10 +111,17 @@ public:
         return true;
     }
 
+    // Advance once per sample, before shouldReport(). Both controllers
+    // require two clean full-rate samples after a slower source.
     int next(int current, AbrRange range, int fps, const Window& w, AbrMode mode) {
         if (mode == AbrMode::Off || current < 500 || range.minimum < 500 ||
             range.maximum < range.minimum || fps <= 0) return current;
         if (current > range.maximum) return range.maximum;
+        const bool healthy = w.canIncrease(fps);
+        if (!w.lost && !w.poor && !w.overloaded(fps) && !w.atCadence(fps))
+            cadenceWait = 2;
+        else if (cadenceWait)
+            cadenceWait = healthy && w.atCadence(fps) ? cadenceWait - 1 : 2;
         if (cooldown) { --cooldown; return current; }
         if (w.received < 5 && !w.lost) {
             stable = unstable = 0;
@@ -110,12 +140,13 @@ public:
             }
         } else {
             unstable = 0;
-            if (!w.canIncrease(fps)) stable = 0;
+            const int ceiling = cadenceWait ? std::min(range.base, range.maximum) : range.maximum;
+            if (current >= ceiling || !healthy) stable = 0;
             else if (++stable >= (mode == AbrMode::Quality ? 3u : 5u)) {
                 stable = 0;
                 int step = current / (reduced ? 50 : 20);
                 reduced = false;
-                return current + std::min(step, range.maximum - current);
+                return current + std::min(step, ceiling - current);
             }
         }
         return current;
