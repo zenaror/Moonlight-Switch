@@ -1,11 +1,21 @@
 --- a/ControlStream.c
 +++ b/ControlStream.c
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
  #include "Limelight-internal.h"
 +#include "FoundationFec.h"
++#include "VideoProgress.h"
 
  // This is a private header, but it just contains some time macros
-@@ -1615,4 +1616,11 @@
+@@ -454,4 +456,8 @@
+ }
+
++uint32_t foundationLastCompleteFrame(void) {
++    return lastGoodFrame;
++}
++
+ // When we receive a frame, update the number of our current frame
+ // and send ACK control message if the frame is LTR
+@@ -1615,4 +1621,11 @@
 
          while (!PltIsThreadInterrupted(&lossStatsThread)) {
 +            if (foundationFecActive()) {
@@ -168,48 +178,71 @@
                       float contactAreaMajor, float contactAreaMinor, uint16_t rotation) {
 --- a/VideoStream.c
 +++ b/VideoStream.c
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
  #include "Limelight-internal.h"
 +#include "FoundationFec.h"
++#include "VideoProgress.h"
 
  #define FIRST_FRAME_MAX 1500
-@@ -92,4 +93,6 @@
+@@ -20,4 +22,7 @@
+ static uint64_t firstDataTimeMs;
+ static bool receivedFullFrame;
++// The existing video ping supplies a 500 ms tick. It never reads frame
++// state or fires callbacks. No clock call is needed on every packet.
++static atomic_bool foundationProgressDue;
+
+ // We can't request an IDR frame until the depacketizer knows
+@@ -43,4 +48,5 @@
+     firstDataTimeMs = 0;
+     receivedFullFrame = false;
++    atomic_store_explicit(&foundationProgressDue, false, memory_order_relaxed);
+ }
+
+@@ -79,4 +85,7 @@
+
+         PltSleepMsInterruptible(&udpPingThread, 500);
++        if (foundationFecActive()) {
++            atomic_store_explicit(&foundationProgressDue, true, memory_order_relaxed);
++        }
+     }
+ }
+@@ -92,4 +101,7 @@
      int waitingForVideoMs;
      bool encrypted;
-+    uint64_t idleStartMs = 0, lastPollMs = 0;
-+    bool requestedIdr = false;
++    const bool monitor = foundationFecActive();
++    bool emptyAfterTraffic = false;
++    FoundationVideoProgress progress = {0};
 
      encrypted = !!(EncryptionFeaturesEnabled & SS_ENC_VIDEO);
-@@ -155,4 +158,26 @@
-                     ListenerCallbacks.connectionTerminated(ML_ERROR_NO_VIDEO_TRAFFIC);
-                     break;
-+                }
+@@ -125,4 +137,22 @@
+     while (!PltIsThreadInterrupted(&receiveThread)) {
+         PRTP_PACKET packet;
++
++        // Check the previous read only after the queue had a chance to
++        // deliver a complete picture, including packets recovered by FEC.
++        if (monitor && (emptyAfterTraffic || (receivedFullFrame &&
++                atomic_load_explicit(&foundationProgressDue, memory_order_relaxed)))) {
++            emptyAfterTraffic = false;
++            atomic_store_explicit(&foundationProgressDue, false, memory_order_relaxed);
++            FoundationVideoAction action = foundationPollVideo(&progress, PltGetMillis(),
++                foundationLastCompleteFrame(), FIRST_FRAME_TIMEOUT_SEC * 1000);
++            if (action == FOUNDATION_VIDEO_TIMEOUT) {
++                Limelog("Foundation video stopped delivering complete frames\n");
++                ListenerCallbacks.connectionTerminated(ML_ERROR_NO_VIDEO_FRAME);
++                break;
 +            }
-+            else if (foundationFecActive() && !PltIsThreadInterrupted(&receiveThread)) {
-+                // Foundation v1 sends video even for a static desktop. Count
-+                // consecutive empty polls. Discard long gaps in polling on
-+                // resume. Only read the clock here, off the packet path.
-+                uint64_t now = PltGetMillis();
-+                if (!lastPollMs || now < lastPollMs || now - lastPollMs > 1000) {
-+                    idleStartMs = now;
-+                    requestedIdr = false;
-+                }
-+                lastPollMs = now;
-+                uint64_t idleMs = now - idleStartMs;
-+                if (idleMs >= FIRST_FRAME_TIMEOUT_SEC * 1000) {
-+                    // NO_VIDEO_TRAFFIC is reserved for a blocked first packet.
-+                    Limelog("Foundation video timed out after initial traffic\n");
-+                    ListenerCallbacks.connectionTerminated(ML_ERROR_NO_VIDEO_FRAME);
-+                    break;
-+                }
-+                if (!requestedIdr && idleMs >= FIRST_FRAME_TIMEOUT_SEC * 1000 / 2) {
-+                    requestedIdr = true;
-+                    LiRequestIdrFrame();
-                 }
-             }
-@@ -233,4 +258,5 @@
++            if (action == FOUNDATION_VIDEO_REQUEST_IDR) {
++                LiRequestIdrFrame();
++            }
++        }
 
-         if (queueStatus == RTPF_RET_QUEUED) {
-+            lastPollMs = 0;
-             // The queue owns the buffer
-             buffer = NULL;
+         if (buffer == NULL) {
+@@ -156,5 +186,8 @@
+                     break;
+                 }
++            }
++            else {
++                emptyAfterTraffic = true;
+             }
+
+             // Receive timed out; try again

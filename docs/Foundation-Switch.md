@@ -8,7 +8,7 @@ O menu de aplicativos mostra **Moonlight V+**. O NRO e a aba **Sobre** identific
 
 Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe o áudio e o vídeo. O cliente pede para retomar o mesmo jogo no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.
 
-**Se o vídeo parar na B64.** Com o controle de FEC v1 negociado, o cliente pede um quadro completo após cerca de cinco segundos de espera sem vídeo. Se o Foundation voltar a enviar dados, a sessão continua. Se a espera chegar a dez segundos, o cliente tenta retomar o mesmo jogo. O volume do áudio e o movimento da cena não entram nessa decisão. Isso exige que o console e o aplicativo continuem respondendo.
+**Se o vídeo parar na B66.** Depois da primeira imagem, a sessão com Foundation e FEC v1 verifica se os quadros continuam chegando completos. Pacotes soltos não bastam para reiniciar a contagem. Após cerca de cinco segundos sem progresso, o cliente pede um quadro de referência. Se o vídeo voltar, o jogo continua. Se a espera chegar a dez segundos, o cliente tenta retomar o mesmo jogo. Uma imagem estática transmitida normalmente mantém a conexão. O console e o aplicativo precisam estar respondendo.
 
 **ABR Equilibrado na B64.** No dock, em um menu animado a 1080p60 com HEVC e FEC do servidor, o alvo ficou em 20,2 Mbps durante 15 minutos. A taxa de vídeo útil foi menor e houve duas quedas breves de fluidez. O teste não determina o limite em partida nem explica a tela laranja da B61.
 
