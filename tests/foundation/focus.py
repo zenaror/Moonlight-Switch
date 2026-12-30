@@ -114,6 +114,15 @@ enum KeyboardKeys { Shift, Letter, _VK_KEY_MAX };
 constexpr int KEY_ACTION_DOWN = 1, KEY_ACTION_UP = 2;
 static bool refuse;
 static std::vector<int> events;
+static bool rumblingActive;
+struct Motor {
+    int stops = 0;
+    void sendRumble(int id, int low, int high) {
+        assert(id == 0 && low == 0 && high == 0);
+        ++stops;
+    }
+} motor;
+static Motor* inputManager = &motor;
 int LiSendKeyboardEvent(int key, int action, int) {
     if (refuse) return -1;
     events.push_back(10*key + action);
@@ -122,8 +131,16 @@ int LiSendKeyboardEvent(int key, int action, int) {
 struct KeyboardView : Box {
     bool keysState[_VK_KEY_MAX]{};
     struct { bool keys[_VK_KEY_MAX]{}; } sent;
+    Event shiftUpdated;
+    unsigned inputGeneration = 1;
+    bool windowFocused = true;
+    bool waitForConfirmUp = false;
     explicit KeyboardView(bool) {}
     int getKeyCode(KeyboardKeys key) { return key; }
+    void windowFocusChanged(bool);
+    void releaseKeys();
+    bool acceptTap(bool, unsigned&) const;
+    bool acceptConfirm(bool);
     void forwardKeys();
     void willDisappear(bool) override;
 };
@@ -241,6 +258,43 @@ int main() {
         assert(inner.touches == round + 2);
         App::currentTouchState.clear();
     }
+    // A touch can begin just before HOME and finish after resuming. The
+    // keyboard must also work when the first release could not be queued.
+    for (bool retry : {false, true}) {
+        KeyboardView keyboard(true);
+        unsigned finger = 0, other = 0;
+        events.clear();
+        assert(keyboard.acceptTap(true, finger));
+        assert(keyboard.acceptTap(true, other));
+        assert(keyboard.acceptConfirm(true));
+        keyboard.keysState[Letter] = keyboard.keysState[Shift] = true;
+        keyboard.forwardKeys();
+        refuse = retry;
+        int stops = motor.stops;
+        rumblingActive = true;
+        keyboard.windowFocusChanged(false);
+        keyboard.windowFocusChanged(false);
+        assert(!rumblingActive && motor.stops == stops + 1);
+        assert(!keyboard.keysState[Shift] && !keyboard.keysState[Letter]);
+        assert(events.size() == (retry ? 2u : 4u));
+        assert(!keyboard.acceptTap(false, finger) && !keyboard.acceptTap(true, other));
+        assert(!keyboard.acceptConfirm(false) && !keyboard.acceptConfirm(true));
+        refuse = false;
+        keyboard.windowFocusChanged(true);
+        keyboard.windowFocusChanged(true);
+        assert((events == std::vector<int>{1,11,2,12}));
+        assert(!keyboard.acceptTap(false, finger));
+        assert(!keyboard.acceptTap(false, other));
+        assert(!keyboard.acceptConfirm(true));
+        assert(keyboard.acceptConfirm(false) && keyboard.acceptConfirm(true));
+        assert(keyboard.acceptTap(true, finger) && keyboard.acceptTap(false, finger));
+        assert(!keyboard.acceptTap(false, other));
+        keyboard.keysState[Letter] = true;
+        keyboard.forwardKeys();
+        keyboard.willDisappear(true);
+        assert(!keyboard.acceptTap(false, finger));
+        assert((events == std::vector<int>{1,11,2,12,11,12}));
+    }
 }
 """
 
@@ -268,6 +322,10 @@ def fixture(path):
         method(app, "void Application::tryDeinitFirstResponder("),
         method((path / "box.cpp").read_text(), "void Box::removeView("),
         method(tap, "TapGestureRecognizer::TapGestureRecognizer(View* view, TapGestureConfig"),
+        method(keys, "bool KeyboardView::acceptTap("),
+        method(keys, "bool KeyboardView::acceptConfirm("),
+        method(keys, "void KeyboardView::releaseKeys("),
+        method(keys, "void KeyboardView::windowFocusChanged("),
         method(keys, "void KeyboardView::forwardKeys("),
         method(keys, "void KeyboardView::willDisappear("),
         "View::~View() {",

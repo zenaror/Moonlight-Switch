@@ -114,6 +114,8 @@ A partir da B52, `app/src/switch/deko3d.patch` protege o desenho da interface qu
 
 **Modo mouse e teclado.** Em **Opções → Entrar no modo de mouse**, ZR e ZL enviam os cliques esquerdo e direito com a configuração padrão. X abre o teclado e B volta ao mouse. A partir da B53, o cliente solta os cliques ao abrir o teclado, sair do painel ou perder o foco. Se estiver segurando um gatilho, solte e pressione novamente para clicar.
 
+Na B58, os teclados compacto e completo soltam as teclas quando o aplicativo perde o foco. Se você sair com Shift, Ctrl ou Alt ativado, selecione o modificador de novo ao voltar. Um toque interrompido não deve acionar a tecla na volta. Se estiver segurando o botão de confirmação, solte antes de pressioná-lo novamente.
+
 **Vibração na Steam.** No Big Picture, se aparecer **PS4 Controller** e o controle não vibrar, abra **Configurações → Controle → PS4 Controller → Detalhes → Calibração e config. avançadas → Config. de saída**. Se **Vibração do jogo** já estiver ligada, experimente desligar e ligar de novo. O painel **Calibração do giroscópio** permite observar os três eixos sem iniciar uma calibração.
 
 Preserve [a licença do cliente](../LICENSE) e os avisos originais. Referências consultadas e atribuições adicionais:

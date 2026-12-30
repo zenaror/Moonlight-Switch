@@ -107,6 +107,12 @@ void ButtonView::draw(NVGcontext* vg, float x, float y, float width,
     inputManager->updateUnifiedControllerState(&controller);
 
     auto button = inputManager->mapControllerState(BUTTON_A);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (!keyboardView->acceptConfirm(controller.buttons[button])) {
+        oldController = controller;
+        return;
+    }
+#endif
     if (oldController.buttons[button] != controller.buttons[button]) {
         bool pressed = controller.buttons[button];
         if (!triggerType) {
@@ -184,6 +190,10 @@ void ButtonView::setKey(KeyboardKeys key) {
 void ButtonView::registerCallback() {
     auto* tapRecognizer =
         new TapGestureRecognizer([this](TapGestureStatus status, Sound* sound) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            if (!keyboardView->acceptTap(status.state == GestureState::START, tapGeneration))
+                return;
+#endif
             if (!triggerType) {
                 this->playClickAnimation(
                     status.state != brls::GestureState::START, false, true);
@@ -266,14 +276,58 @@ KeyboardView::KeyboardView(bool focusable)
         new TapGestureRecognizer([](TapGestureStatus status, Sound* sound) {}));
     addGestureRecognizer(new PanGestureRecognizer(
         [](PanGestureStatus status, Sound* sound) {}, PanAxis::ANY));
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    windowFocusSubscription = Application::getWindowFocusChangedEvent()->subscribe(
+        [this](bool focused) { windowFocusChanged(focused); });
+#endif
 }
 
 KeyboardView::~KeyboardView() {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    Application::getWindowFocusChangedEvent()->unsubscribe(windowFocusSubscription);
+#endif
     if (rumblingActive)
         inputManager->sendRumble(0, 0, 0);
 }
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+bool KeyboardView::acceptTap(bool start, unsigned& generation) const {
+    // A finger lifted after HOME must not toggle a modifier or change layouts.
+    if (!windowFocused) return false;
+    if (start) generation = inputGeneration;
+    return generation == inputGeneration;
+}
+
+bool KeyboardView::acceptConfirm(bool pressed) {
+    if (!windowFocused) return false;
+    if (!pressed) waitForConfirmUp = false;
+    return !waitForConfirmUp;
+}
+
+void KeyboardView::releaseKeys() {
+    ++inputGeneration;
+    waitForConfirmUp = true;
+    for (bool& key : keysState) key = false;
+    forwardKeys();
+    // The frame that normally ends the 100 ms pulse may never be drawn.
+    if (rumblingActive) {
+        inputManager->sendRumble(0, 0, 0);
+        rumblingActive = false;
+    }
+}
+
+void KeyboardView::windowFocusChanged(bool focused) {
+    if (windowFocused == focused) return;
+    windowFocused = focused;
+    if (!focused) {
+        // The stream may have dropped its own input before this panel opened.
+        releaseKeys();
+    } else {
+        forwardKeys(); // retry any release the queue rejected before suspension
+        shiftUpdated.fire();
+    }
+}
+
 void KeyboardView::forwardKeys() {
     for (int i = 0; i < _VK_KEY_MAX; ++i) {
         if (keysState[i] == sent.keys[i]) continue;
@@ -285,8 +339,7 @@ void KeyboardView::forwardKeys() {
 
 void KeyboardView::willDisappear(bool resetState) {
     // The parent stops drawing the keyboard immediately, including on Back.
-    for (bool& key : keysState) key = false;
-    forwardKeys();
+    releaseKeys();
     Box::willDisappear(resetState);
 }
 #endif

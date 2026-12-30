@@ -63,6 +63,7 @@ class ButtonView : public brls::Box {
     KeyboardView* keyboardView;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     bool* const keysState;
+    unsigned tapGeneration = 0;
 #endif
 };
 
@@ -89,6 +90,14 @@ class KeyboardView : public brls::Box {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     bool keysState[_VK_KEY_MAX]{};
     KeyboardState sent{};
+    brls::Event<bool>::Subscription windowFocusSubscription;
+    unsigned inputGeneration = 1;
+    bool windowFocused = true;
+    bool waitForConfirmUp = false;
+    void windowFocusChanged(bool focused);
+    void releaseKeys();
+    bool acceptTap(bool start, unsigned& generation) const;
+    bool acceptConfirm(bool pressed);
 #endif
     int keyboardLangLock = -1;
     bool needFocus = false;
