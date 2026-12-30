@@ -4,7 +4,7 @@
 
 We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy interrupts audio and video. The client asks the PC to resume the same game. Physical tests use Foundation. Standard Sunshine compatibility checks use simulated responses.
 
-**B61 hardware check.** In a short handheld session, the B61 package started a 720p60 HEVC stream, disconnected through the menu, resumed the same game and returned to an idle app list after quitting. The longer handheld and docked measurements used B51. Recovery from an application crash remains unverified.
+**B61 hardware check.** Disconnecting from the handheld menu left the game running on the PC. The client resumed the stream and then quit the game from the menu. In a separate fixed bitrate test with hardware HEVC decoding, the packaged build ran for 30 minutes at 720p60 in handheld mode and 30 minutes at 1080p60 in docked mode. Docking triggered an automatic reconnect to the same game. Frame pacing varied in both modes. Video and audio later stopped advancing with Balanced ABR enabled in docked mode. The cause and sustainable bitrate remain unknown. Recovery from an application crash remains unverified.
 
 **Stability warning.** Avoid B4, B23 and B35. Three system panics occurred during testing. The reports show a failure of the system error display service. The original faults remain unidentified. Live resizing was removed and the client only opens the backlight service when reading or adjusting brightness.
 
