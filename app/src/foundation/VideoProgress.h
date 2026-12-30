@@ -19,10 +19,9 @@ typedef enum {
     FOUNDATION_VIDEO_TIMEOUT
 } FoundationVideoAction;
 
-static inline FoundationVideoAction foundationPollVideo(FoundationVideoProgress* p,
-        uint64_t nowMs, uint32_t completeFrame, unsigned timeoutMs) {
-    // Don't count suspension or a scheduler pause against a healthy stream.
-    if (!p->initialized || nowMs < p->lastPollMs || nowMs - p->lastPollMs > 1000 ||
+static inline FoundationVideoAction foundationPollVideoWithGap(FoundationVideoProgress* p,
+        uint64_t nowMs, uint32_t completeFrame, unsigned timeoutMs, unsigned maxGapMs) {
+    if (!p->initialized || nowMs < p->lastPollMs || nowMs - p->lastPollMs > maxGapMs ||
             completeFrame != p->lastFrame) {
         p->initialized = true;
         p->lastFrame = completeFrame;
@@ -37,4 +36,11 @@ static inline FoundationVideoAction foundationPollVideo(FoundationVideoProgress*
         return FOUNDATION_VIDEO_REQUEST_IDR;
     }
     return FOUNDATION_VIDEO_WAIT;
+}
+
+// The receiver and renderer poll periodically. A long scheduling gap or
+// suspension there is not evidence that the stream stopped progressing.
+static inline FoundationVideoAction foundationPollVideo(FoundationVideoProgress* p,
+        uint64_t nowMs, uint32_t completeFrame, unsigned timeoutMs) {
+    return foundationPollVideoWithGap(p, nowMs, completeFrame, timeoutMs, 1000);
 }

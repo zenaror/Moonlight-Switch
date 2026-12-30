@@ -807,11 +807,10 @@ int FFmpegVideoDecoder::submit_decode_unit(PDECODE_UNIT decode_unit) {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
         // The receiver can complete every picture while the decoder accepts
         // input without ever producing a frame. A short delay is normal.
-        // Count only uninterrupted callbacks, never time away in sleep.
         if (decoded_frames > 0) {
             m_output_progress.initialized = false;
         } else if (!m_reconnect_requested && foundationFecActive()) {
-            const auto action = foundationPollVideo(&m_output_progress, before_decode / 1000, 0, 10000);
+            const auto action = poll_output();
             if (action == FOUNDATION_VIDEO_TIMEOUT) {
                 m_reconnect_requested = true;
                 brls::Logger::error("FFmpeg: No decoded frames, reconnecting");

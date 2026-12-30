@@ -264,10 +264,12 @@ static void recovery() {
     assert(s.is_active());
     const int before = starts;
     s.set_suspended(true);
+    assert(s.m_video_decoder->outputSuspended);
     events.clear();
     for (int i = 0; i < 5; ++i) failure(i % 2);
     assert(events.empty() && s.m_restart_pending && !s.is_terminated());
     s.set_suspended(false);
+    assert(!s.m_video_decoder->outputSuspended);
     frames(s, 1, false);
     brls::drain();
     assert(starts == before + 1 && s.is_active());
@@ -507,6 +509,10 @@ def main():
     """)
     support = support.replace("struct VideoDecodeStats {};",
                               "struct VideoDecodeStats {unsigned network_dropped_frames = 0;};")
+    support = support.replace("struct IFFmpegVideoDecoder {", """struct IFFmpegVideoDecoder {
+        bool outputSuspended = false;
+        void set_output_suspended(bool value) { outputSuspended = value; }
+    """)
     support = support.replace("struct STREAM_CONFIGURATION {};",
                               "struct STREAM_CONFIGURATION { int width=0, height=0, fps=0, bitrate=0; };")
     support = support.replace("struct VideoRenderStats {};",

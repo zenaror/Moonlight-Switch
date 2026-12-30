@@ -50,6 +50,9 @@ class IFFmpegVideoDecoder {
                       void* context, int dr_flags) = 0;
     virtual void start(){};
     virtual void stop(){};
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    virtual void set_output_suspended(bool suspended) = 0;
+#endif
     virtual void cleanup() = 0;
     virtual int submit_decode_unit(PDECODE_UNIT decode_unit) = 0;
     virtual int capabilities() const = 0;

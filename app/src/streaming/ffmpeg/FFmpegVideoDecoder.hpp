@@ -24,6 +24,12 @@ class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
     int submit_decode_unit(PDECODE_UNIT decode_unit) override;
     int capabilities() const override;
     VideoDecodeStats* video_decode_stats() override;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    void set_output_suspended(bool suspended) override {
+        std::lock_guard<std::mutex> lock(m_stats_mutex);
+        m_output_state = suspended ? OutputState::Paused : OutputState::Resume;
+    }
+#endif
 
   private:
     int decode(char* indata, int inlen);
@@ -80,8 +86,27 @@ class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
     std::mutex m_stats_mutex;
     VideoDecodeStats m_published_stats = {};
     VideoDecodeStats m_stats_readout = {};
+    // Focus changes are delivered on the UI thread. Keep both edges even
+    // when no decode unit arrived while the application was in the background.
+    enum class OutputState { Active, Paused, Resume };
+    OutputState m_output_state = OutputState::Active; // protected by m_stats_mutex
     // Owned exclusively by the decoder thread between setup and cleanup.
     FoundationVideoProgress m_output_progress = {};
+    FoundationVideoAction poll_output() {
+        std::lock_guard<std::mutex> lock(m_stats_mutex);
+        if (m_output_state == OutputState::Paused) return FOUNDATION_VIDEO_WAIT;
+        if (m_output_state == OutputState::Resume) {
+            m_output_progress.initialized = false;
+            m_output_state = OutputState::Active;
+        }
+        // Unlike the receiver, we run only when a complete unit arrives.
+        // Count sparse deliveries, including an arrival on the deadline.
+        // A longer gap belongs to the receive timeout or a scheduler pause.
+        // A decode call itself may have spanned a suspend and resume. Use
+        // the completion time after observing the latest focus state.
+        constexpr unsigned timeoutMs = 10000;
+        return foundationPollVideoWithGap(&m_output_progress, LiGetMillis(), 0, timeoutMs, timeoutMs);
+    }
 #endif
     uint64_t m_stats_window_start = 0;
     int m_consecutive_decode_errors = 0;

@@ -50,6 +50,8 @@ The same test runs the Switch 1 exit path against a simulated activity stack. It
 
 `decoder.py` feeds complete units to the Switch decoding method with scripted output at 30, 40 and 60 FPS. It covers zero-picture callbacks, intermittent errors, delayed and batched output, sleep, output on the deadline, the first keyframe request, a single queued restart and the unnegotiated path. It substitutes the codec and clock.
 
+The sparse-input cases vary the interval from 500 ms to 10 s. They cover the former one-second boundary, unchanged pixels with fresh output, a picture just as the timeout expires, callbacks during loss of focus, suspension between and inside decode calls, a clock rollback and a gap longer than the receiver timeout. `profile.py` verifies that the streaming session forwards both focus transitions to the decoder.
+
 `overlay_session.py` runs the Foundation tab callbacks against simulated controls. It changes the active session before a selection returns and again during dismissal, checks tab lifetime and verifies capabilities on refocus. It never contacts a host or opens a microphone.
 
 `catalog.py` runs the Switch app list methods against local host and timer stubs. It verifies recovery from one read timeout, errors in both reads, a host change, input blocking, destruction during the wait and interaction with the poll after a quit. `session.cpp` checks host and route matching. `launch.py` and `connection.py` check that the transport timeout reaches the UI callback.

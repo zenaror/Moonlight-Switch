@@ -773,6 +773,7 @@ void MoonlightSession::set_suspended(bool suspended) {
     m_suspended = suspended;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     m_rejected_draws = {};
+    if (m_video_decoder) m_video_decoder->set_output_suspended(suspended);
     if (suspended) {
         headset::stop();
         m_auto_restarts = 0;

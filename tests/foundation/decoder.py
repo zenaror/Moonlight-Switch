@@ -10,6 +10,71 @@ from test_stream_lifecycle import FFMPEG, FFMPEG_SCENARIOS, ROOT, method, stripp
 
 
 SCENARIO = r"""
+static void checkSparseOutput() {
+    negotiated = true;
+    for (int gap : {500, 1000, 1001, 1500, 2000, 3500, 4900, 5000, 5500, 8500, 10000}) {
+        for (int scenario = 0; scenario < 4; ++scenario) {
+            FFmpegVideoDecoder d;
+            char byte = 0;
+            LENTRY e{nullptr, &byte, 1};
+            DECODE_UNIT u{1, &e, 0, 0, 0};
+            negotiated = scenario != 3;
+            restarts = flushes = 0;
+            for (int i = 0; i <= 16; ++i) {
+                nowUs = 1000000ULL + i * 1000ULL * gap;
+                u.receiveTimeUs = nowUs;
+                ++u.frameNumber;
+                // Even the same pixels are real progress if a new frame
+                // was decoded. A frame at the deadline wins over a timeout.
+                decodedResult = scenario == 1 || (scenario == 2 && i * gap >= 10000);
+                const int firstCheck = (5000 + gap - 1) / gap;
+                const int timeout = (10000 + gap - 1) / gap;
+                const bool refresh = (scenario == 0 || scenario == 2) &&
+                                     i == firstCheck && firstCheck < timeout;
+                assert(d.submit_decode_unit(&u) == (refresh ? DR_NEED_IDR : DR_OK));
+                assert(restarts == int(scenario == 0 && i >= timeout));
+            }
+            assert(flushes == int((scenario == 0 || scenario == 2) && gap < 10000));
+        }
+    }
+    // Losing and regaining focus can occur entirely between decoder calls.
+    // A suspended decoder can also continue receiving input in the background.
+    negotiated = true;
+    for (int scenario = 0; scenario < 5; ++scenario) {
+        FFmpegVideoDecoder d;
+        char byte = 0;
+        LENTRY e{nullptr, &byte, 1};
+        DECODE_UNIT u{1, &e, 0, 0, 0};
+        restarts = flushes = decodedResult = 0;
+        auto tick = [&](int ms) {
+            nowUs = 1000000ULL + ms * 1000ULL;
+            u.receiveTimeUs = nowUs;
+            ++u.frameNumber;
+            return d.submit_decode_unit(&u);
+        };
+        assert(tick(0) == DR_OK && tick(5000) == DR_NEED_IDR && tick(9900) == DR_OK);
+        int start = 10100;
+        if (scenario < 2) {
+            d.set_output_suspended(true);
+            if (scenario == 1) {
+                for (int i = 0; i < 30; ++i) assert(tick(start + 500*i) == DR_OK);
+                start += 15000;
+            }
+            d.set_output_suspended(false);
+        } else if (scenario == 4) {
+            pauseDuringDecode = true;
+            assert(tick(start) == DR_OK);
+            start += 8500;
+        } else {
+            start = scenario == 2 ? 19901 : 100; // receiver timeout or clock rollback
+        }
+        assert(tick(start) == DR_OK && tick(start + 4999) == DR_OK);
+        assert(tick(start + 5000) == DR_NEED_IDR && tick(start + 9999) == DR_OK);
+        assert(!restarts && flushes == 2);
+        assert(tick(start + 10000) == DR_OK && restarts == 1);
+    }
+}
+
 static void checkOutputRecovery() {
     // Keep delivering complete decode units, even when the codec returns no
     // picture. A reconnect is asynchronous, so more callbacks may follow.
@@ -68,6 +133,7 @@ static void checkOutputRecovery() {
 }
 
 int main() {
+    checkSparseOutput();
     checkOutputRecovery();
     FFmpegVideoDecoder decoder;
     char byte = 0;
@@ -134,7 +200,17 @@ def main():
     harness += method(source, "int FFmpegVideoDecoder::submit_decode_unit(")
     harness += method(source, "VideoDecodeStats* FFmpegVideoDecoder::video_decode_stats()")
     harness += FFMPEG_SCENARIOS.split("VideoDecodeStats* FFmpegVideoDecoder::video_decode_stats()")[0]
-    harness += method(FFMPEG_SCENARIOS, "int FFmpegVideoDecoder::decode(")
+    harness += "static bool pauseDuringDecode;\n"
+    codec = method(FFMPEG_SCENARIOS, "int FFmpegVideoDecoder::decode(")
+    assert codec.count("++decodeCalls;") == 1
+    harness += codec.replace("++decodeCalls;", """
+    ++decodeCalls;
+    if (pauseDuringDecode) {
+        set_output_suspended(true);
+        nowUs += 8500000;
+        set_output_suspended(false);
+        pauseDuringDecode = false;
+    }""")
     with tempfile.TemporaryDirectory() as path:
         binary = Path(path) / "stats"
         subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2", *sys.argv[1:], "-pthread",

@@ -34,7 +34,9 @@ Durante a transmissão com Foundation, a troca de modo recalcula a taxa da sess�
 
 **ABR no dock na B68.** Com HEVC em 1080p60, FEC Servidor e base de 10,1 Mbps, o alvo do Equilibrado ficou em 20,2 Mbps nas leituras ao longo de 30 min 20 s na abertura animada de um jogo. A mediana de vídeo útil foi 14,97 Mbps. Houve quatro quedas de fluidez. O teste não mede a taxa máxima em partida. A causa da tela laranja continua em aberto.
 
-**Se o decodificador ficar sem produzir imagens na B68.** Mesmo quando a rede entrega quadros completos, o decodificador pode continuar aceitando dados sem mostrar vídeo novo. No Foundation com FEC v1, após cinco segundos de chamadas contínuas sem imagem, o cliente pede um quadro de referência. Se o vídeo continuar assim até dez segundos, o cliente tenta reconectar. Uma pausa superior a um segundo entre chamadas reinicia o prazo. O mecanismo depende de o decodificador devolver o controle e o sistema continuar respondendo.
+**Se o decodificador ficar sem produzir imagens.** A partir da B74, o Switch também tenta recuperar o vídeo quando chegam quadros completos com intervalos de até dez segundos e o decodificador aceita os dados sem produzir imagem. O cliente verifica a saída a cada entrega. Se a espera atingir cinco segundos, pede um quadro de referência. Se atingir dez segundos, solicita uma retomada. Uma imagem válida tem prioridade, mesmo no limite do prazo. Ao voltar do repouso ou do menu HOME, o prazo recomeça.
+
+A recuperação exige a extensão de FEC v1 do Foundation e um decodificador que continue respondendo. O teste de entregas espaçadas simulou as respostas do decodificador no PC. A causa da tela laranja continua em aberto.
 
 **Se a conexão mudar com o menu aberto.** As seleções da aba Foundation feitas na conexão anterior são descartadas. Reabra a aba para conferir as opções da nova conexão. Os botões de desconectar e encerrar continuam no menu.
 
