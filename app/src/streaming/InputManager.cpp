@@ -817,8 +817,8 @@ void MoonlightInputManager::handleInput(bool ignoreTouch) {
     if (pad.cancelling()) pad.cancel();
     auto& zoom = vplus::zoom();
     if (zoom.enabled()) {
-        const float w = Application::contentWidth, h = Application::contentHeight;
-        if (ignoreTouch || w <= 0 || h <= 0 || pad.cancelling()) {
+        const float uiScale = Application::windowScale;
+        if (ignoreTouch || !std::isfinite(uiScale) || uiScale <= 0 || pad.cancelling()) {
             zoom.cancel();
             return;
         }
@@ -826,10 +826,12 @@ void MoonlightInputManager::handleInput(bool ignoreTouch) {
         int count = 0;
         for (const auto& state : states) {
             if (!state.pressed) continue;
-            if (count < 2) contacts[count] = {state.position.x / w, state.position.y / h};
+            if (count < 2)
+                contacts[count] = zoom.contact(state.position.x, state.position.y, uiScale);
             ++count;
         }
-        auto tap = zoom.update(count, contacts[0], contacts[1], w, h, std::chrono::steady_clock::now());
+        auto tap = zoom.update(count, contacts[0], contacts[1], zoom.panelWidth, zoom.panelHeight,
+                               std::chrono::steady_clock::now());
         if (tap && LiSendMousePositionEvent(short(tap->x * 32000), short(tap->y * 32000),
                                            32000, 32000) == 0)
             leftMouseClick();

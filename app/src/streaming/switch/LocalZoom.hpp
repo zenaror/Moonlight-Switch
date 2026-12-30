@@ -13,6 +13,13 @@ public:
     struct Point { float x, y; };
     struct Rect { float x, y, width, height; };
     using Clock = std::chrono::steady_clock;
+    // Switch 1 reports HID panel units in both display modes. Borealis
+    // divides them by the UI scale. Undo that division before normalizing
+    // against the panel, even when the framebuffer is 1920 by 1080.
+    static constexpr float panelWidth = 1280, panelHeight = 720;
+    static Point contact(float x, float y, float uiScale) {
+        return {x * uiScale / panelWidth, y * uiScale / panelHeight};
+    }
 private:
     bool active = false, drain = false, moved = false;
     int fingers = 0;

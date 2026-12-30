@@ -67,6 +67,21 @@ static void zoom() {
         return z.update(fingers, a, b, 1280, 720, now += 16ms);
     };
     assert(!z.enabled() && z.scale() == 1);
+    for (const float uiScale : {1.f, 1.5f}) {
+        // Replay a symmetric pinch around (640, 360) in HID units. The
+        // same point must stay under the fingers in either display mode.
+        auto contact = [&](float x) { return z.contact(x / uiScale, 360 / uiScale, uiScale); };
+        z.set(1);
+        touch(0);
+        touch(2, contact(475), contact(805));
+        touch(2, contact(310), contact(970));
+        assert(!touch(0) && std::abs(z.scale() - 2) < .0001f);
+        const auto center = z.source({.5f, .5f});
+        assert(std::abs(center.x - .5f) < .0001f && std::abs(center.y - .5f) < .0001f);
+        touch(1, contact(640));
+        auto target = touch(0);
+        assert(target && std::abs(target->x - .5f) < .0001f && std::abs(target->y - .5f) < .0001f);
+    }
     z.set(2);
     touch(1, {.4f, .6f});
     assert(!touch(0)); // switching modes with a contact down
@@ -121,6 +136,12 @@ static void shortcuts() {
     assert(tick(true) == -1 && !wheel.blocking());
     tick(true, true);
     assert(wheel.visible() && wheel.selected() == -1);
+    assert(tick() == -1 && !wheel.blocking());
+    tick(true, true, 0, -1);
+    assert(tick() == 0 && !wheel.blocking()); // simultaneous D-pad and stick release
+    assert(tick() == -1);
+    tick(true, true, 1, 0, true);
+    assert(!wheel.blocking() && tick() == -1);
     tick(true, true, 0, -1);
     assert(wheel.selected() == 0);
     tick(true, true, 1);

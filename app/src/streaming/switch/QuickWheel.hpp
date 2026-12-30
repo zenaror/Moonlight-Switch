@@ -35,10 +35,19 @@ public:
             if (!left && !right) phase = Phase::Ready;
             return -1;
         }
-        if (phase == Phase::Ready && left && right) phase = Phase::Open;
+        if (phase == Phase::Ready && left && right) {
+            if (back) {
+                cancel();
+                return -1;
+            }
+            phase = Phase::Open;
+        }
         if (phase == Phase::Open) {
-            choice = sector(x, y);
-            if (!left || !right) {
+            // Confirm the last highlighted item. A D-pad direction and the
+            // stick clicks may all go up in the same HID report. Centering
+            // while still holding the chord always clears the highlight.
+            if (left && right) choice = sector(x, y);
+            else {
                 released = now;
                 phase = Phase::Release;
             }
