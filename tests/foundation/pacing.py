@@ -18,6 +18,7 @@ static std::vector<int64_t> replay(bool enabled, bool transfer) {
     q.cleanup();
     q.prepare(60, transfer);
     q.collectTiming(enabled);
+    q.collectPresented(enabled);
     nowForTest = std::chrono::steady_clock::time_point{} + 1s;
     int64_t pts = 0;
     std::vector<int64_t> trace;
@@ -54,6 +55,9 @@ static std::vector<int64_t> replay(bool enabled, bool transfer) {
     }
     assert(q.getFrameQueueOverflowDropStat() > 0);
     assert(q.getFrameCounter().latencyMs >= 8.0);
+    const auto low = q.onePercentLow(nowForTest);
+    assert(bool(low) == enabled);
+    if (low) assert(*low > 0 && *low < 60);
     // A repaint must not keep the last measured latency alive forever.
     for (int i = 0; i < 180; ++i) {
         nowForTest += 16667us;
@@ -61,6 +65,8 @@ static std::vector<int64_t> replay(bool enabled, bool transfer) {
         q.get([](AVFrame*) {}, &used);
     }
     assert(!q.getFrameCounter().presented && q.getFrameCounter().latencyMs < 0);
+    assert(!q.onePercentLow(nowForTest));
+    q.collectPresented(false);
     for (int i = 0; i < 120; ++i) {
         nowForTest += 16667us;
         AVFrame frame{++pts};

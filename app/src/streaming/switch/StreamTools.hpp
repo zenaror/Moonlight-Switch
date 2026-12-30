@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <array>
+
+namespace vplus {
+enum class AimMode { Native, Mouse, Stick };
+struct Aim {
+    AimMode mode = AimMode::Native;
+    int sensitivity = 100;
+    int invert = 0; // bit 0 = horizontal, bit 1 = vertical
+
+    bool valid() const {
+        return mode >= AimMode::Native && mode <= AimMode::Stick &&
+               sensitivity >= 50 && sensitivity <= 200 && sensitivity % 25 == 0 &&
+               invert >= 0 && invert <= 3;
+    }
+};
+
+enum class Action { Panel, Mouse, Keyboard, Aim, Zoom, Mute, None };
+enum Metric : unsigned { Rates = 1, Received = 2, Low = 4, Host = 8, Network = 16, Decode = 32 };
+constexpr unsigned allMetrics = Rates | Received | Low | Host | Network | Decode;
+
+struct Preferences {
+    int corner = 0; // TL, TR, BL, BR
+    unsigned metrics = allMetrics;
+    bool wheel = false;
+    // Clockwise, starting at the top. No action can enable the microphone,
+    // start a host command, or terminate the remote application.
+    std::array<Action, 4> actions{Action::Panel, Action::Mouse, Action::Keyboard, Action::Aim};
+
+    bool valid() const {
+        if (corner < 0 || corner > 3 || (metrics & ~allMetrics)) return false;
+        for (const auto item : actions)
+            if (item < Action::Panel || item > Action::None) return false;
+        return true;
+    }
+};
+}

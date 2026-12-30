@@ -30,6 +30,7 @@ class DKVideoRenderer : public IVideoRenderer {
     void updateFrameMapping(AVFrame* frame);
     void updateFrameLayouts();
     void recordStaticCommands(AVFrame* frame);
+    void submitDirect();
     [[nodiscard]] bool shouldUseUpscaling() const;
 #ifdef SUPPORT_UPSCALING
     [[nodiscard]] bool shouldUseDithering() const;

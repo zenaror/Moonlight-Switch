@@ -1,0 +1,33 @@
+<brls:Box width="auto" height="auto">
+    <brls:ScrollingFrame width="auto" height="auto" axis="column" alignItems="stretch" grow="1.0">
+        <brls:Box width="10000" height="auto" axis="column" alignItems="stretch"
+            paddingTop="@style/brls/tab_details/padding_top"
+            paddingRight="@style/brls/tab_details/padding_right"
+            paddingBottom="@style/brls/tab_details/padding_bottom"
+            paddingLeft="@style/brls/tab_details/padding_left">
+
+            <brls:Header title="@i18n/vplus/aim_header"/>
+            <brls:SelectorCell id="aim_mode"/>
+            <brls:SelectorCell id="aim_speed"/>
+            <brls:SelectorCell id="aim_axis"/>
+            <brls:SelectorCell id="local_zoom"/>
+
+            <brls:Header title="@i18n/vplus/panel" paddingTop="32"/>
+            <brls:BooleanCell id="show_line"/>
+            <brls:SelectorCell id="corner"/>
+            <brls:BooleanCell id="rates"/>
+            <brls:BooleanCell id="received"/>
+            <brls:BooleanCell id="low"/>
+            <brls:BooleanCell id="host"/>
+            <brls:BooleanCell id="network"/>
+            <brls:BooleanCell id="decode"/>
+
+            <brls:Header title="@i18n/vplus/wheel" paddingTop="32"/>
+            <brls:BooleanCell id="use_wheel"/>
+            <brls:SelectorCell id="north"/>
+            <brls:SelectorCell id="east"/>
+            <brls:SelectorCell id="south"/>
+            <brls:SelectorCell id="west"/>
+        </brls:Box>
+    </brls:ScrollingFrame>
+</brls:Box>

@@ -134,6 +134,20 @@ static void closed(bool failed) {
 }
 
 int main() {
+    headset::MicGain limiter;
+    for (int db = -20; db <= 20; ++db) {
+        // A sweep over every signed 16-bit code, including the asymmetric
+        // negative endpoint. Positive gain must not invert or wrap samples.
+        for (int v = -32768; v <= 32767; ++v) {
+            int16_t input[] = {int16_t(v), 0};
+            int out = limiter.process(input, 2, std::abs(v), db);
+            assert(std::abs(int(input[0])) == out && input[1] == 0);
+            assert((v < 0 && input[0] <= 0) || (v >= 0 && input[0] >= 0));
+            if (!db) assert(input[0] == v);
+            if (db > 0) assert(out <= 32767);
+        }
+    }
+    assert(!headset::gainDb() && !headset::outputPeak());
     headset::select(headset::Live);
     assert(headset::state() == headset::Off);
     negotiated = true;
@@ -173,4 +187,22 @@ int main() {
     step(0);
     closed(false);
     assert(packets == 4);
+    headset::setGainDb(100);
+    assert(headset::state() == headset::Off && headset::gainDb() == 20);
+    headset::select(headset::Live);
+    step(1200);
+    assert(headset::inputPeak() == 1200 && headset::outputPeak() == 12000);
+    step(-32768);
+    assert(headset::outputPeak() > 32000 && headset::outputPeak() <= 32767);
+    step(1200);
+    assert(headset::outputPeak() > 1200 && headset::outputPeak() < 12000);
+    headset::setGainDb(-100);
+    step(-1400);
+    assert(headset::gainDb() == -20 && headset::outputPeak() == 140);
+    headset::setGainDb(0);
+    step(2100);
+    assert(headset::inputPeak() == 2100 && headset::outputPeak() == 2100);
+    headset::select(headset::Muted);
+    assert(!headset::outputPeak());
+    closed(false);
 }

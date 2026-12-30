@@ -4,6 +4,8 @@
 
 We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy interrupts audio and video. The client asks the PC to resume the same game. Physical tests use Foundation. Standard Sunshine compatibility checks use simulated responses.
 
+**B64 docked Balanced ABR.** At 1080p60 with hardware HEVC and server FEC, the target held at 20.2 Mbps for 15 minutes. The animated menu used less video bandwidth and showed two brief dips in frame rate. This run does not establish a gameplay limit or explain the orange screen on B61.
+
 **B63 docked playback.** With hardware HEVC at 1080p60 and server FEC, the Foundation controller reached the Low latency and Quality ceilings. The Quality target held at 15.1 Mbps for 15 minutes. Turning ABR off restored the starting bitrate. The client also disconnected from the menu and resumed the same game. Neither ceiling establishes the device's maximum throughput.
 
 **Video stalls in B64.** On Switch 1 with `fecControlVersion` 1 negotiated, the receiver checks elapsed time on empty reads after the first video packet. After five seconds it requests one keyframe. After ten seconds it reports `ML_ERROR_NO_VIDEO_FRAME` to the existing bounded recovery path. A packet accepted by the video queue clears the timer. An interruption in polling longer than one second starts a fresh interval. This requires a responsive system. A silent soundtrack or a still picture alone cannot trigger a restart.
@@ -61,13 +63,30 @@ B44 adds two rows while the stream is active. **Video packets expected** counts 
 
 **FPS and resolution changes reconnect.** Audio and video pause while the game stays open on the host. A manual resolution overrides Native. Use **Restore profile** to return to the starting resolution and FPS for this session, including automatic dock switching if you started in Native mode. This option is available for startup profiles up to 1080p60 or Native up to 1× and 60 FPS. From B28 on, a profile reconnect keeps the starting bitrate and requests the selected ABR mode again when supported. The mic and Precision Touchpad stay off until reactivated. The experimental live resize path was removed after a system panic. Never use build B4 or any `TEST-ONLY` NRO for normal play.
 
+## Switch 1 controls in B65
+
+Open the in-game menu with **− and +** together or your configured shortcut. **Moonlight V+** adds four optional controls.
+
+| Control | How to use it |
+|---|---|
+| Aim with ZL | On controller one, select mouse or right stick and hold **ZL**. Adjust sensitivity or invert either axis. Use right stick if the game cannot mix mouse and gamepad input. Select **Native** to send motion directly to the PC. |
+| Single line | Choose a corner and metrics. FPS counts new frames. RX counts received frames. The target and measured video bitrate can differ. |
+| Shortcut wheel | Enable **L3 + R3** if available. Hold both sticks down, point with either stick or the D-pad, release the stick buttons while pointing, then center. Center before release or press **B** to cancel. All four directions are configurable. |
+| Local zoom | Select gesture mode or a preset up to 3×. Drag with one finger, pinch with two or touch with three to reset. A short tap clicks the point under your finger. Select **Off** to leave this mode. Zoom and Precision Touchpad are mutually exclusive. |
+
+**1% low** is the reciprocal of the 99th percentile interval between new frames. It needs at least 100 intervals and retains up to 240. **PC** averages nonzero frame preparation times reported by the host. **RTT** shows network round-trip time and **Dec** shows decode time. A dash indicates an unavailable reading. These are individual measurements. They do not give input-to-display latency.
+
+In **Foundation**, TRRS gain starts at 0 dB and ranges from −20 to +20 dB. The bar beside **MIC** shows local peaks after gain and limiting, before Opus encoding. Gain also raises noise. Check reception separately on the PC. The wheel can only mute an active microphone. Enabling transmission requires the microphone menu.
+
+On normal exit, the client saves aim settings per PC and game, independently of the video profile. The line layout and wheel preferences apply to all games. Reconnecting resets the zoom and leaves the microphone off. No wheel action runs a host command.
+
 ## Last settings per game
 
 On an idle paired Foundation PC, press **A** in the app list for global settings. From B36, a **ZR** badge on the cover identifies games with saved settings. Use **ZR → Profile** to review an existing profile, start with those settings or forget it. The [Android V+ profile manager](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/utils/AppSettingsManager.kt#L31-L55) inspired the per-PC and per-app keys. A normal exit from an active stream saves the first profile and subsequent manual changes. Opening with **A** and making no changes preserves the existing profile.
 
 Closing a game on the PC can take a few seconds. Starting with B36, the client checks the host up to three more times if the same game still appears to be running. It sends the quit request only once. Press **X** to refresh the list manually.
 
-Profiles include Native scaling or fixed height, FPS, codec, starting bitrate, ABR mode and FEC policy. They leave display selection, mic, commands and controls alone. The local file `foundation-profiles.json` next to `settings.json` also stores the last successful network test per PC. Never publish either file.
+Profiles include Native scaling or fixed height, FPS, codec, starting bitrate, ABR mode and FEC policy. They leave display selection, mic, commands and controls alone. The local file `foundation-profiles.json` next to `settings.json` also stores the last successful network test per PC. B65 adds optional, separate sections for per-game aim and the local panel and wheel settings. Never publish either file.
 
 From B35 on, recovery prefers the last committed file. Complete v1 leftovers get a `.saved-N` suffix. If saving fails, back up all `foundation-profiles.json*` files and check free space. Unrecognized staging files block further writes to protect their contents.
 
@@ -79,7 +98,9 @@ Press **R** in the paired PC's app list when no app is running. **Test network**
 
 Following [Moonlight V+](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/nvstream/http/NvHTTP.kt#L1110-L1209), the client drops the first of four requests and reports mean HTTPS response time, mean absolute variation between consecutive responses and download throughput. Suggested starting bitrates use 65% of measured speed, rounded down to 0.5 Mbps steps and limited to 10 Mbps for 720p60 or 20 Mbps for 1080p60. This short sample cannot predict video loss, decoding load or sustained performance. It leaves settings and ABR unchanged.
 
-From B28 on, the [V+ start warning](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/PcView.kt#L2755-L2791) offers **Keep bitrate** or **Use suggestion** when the starting rate exceeds the suggested rate by more than 15%. **B** cancels launch. The client checks that the game is idle, the PC and address match and the test is at most 30 minutes old. A suggestion only affects that stream. It never changes the global settings or saved starting bitrate.
+The [V+ start warning](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/PcView.kt#L2755-L2791) offers **Keep bitrate** or **Bitrate only** when the starting rate exceeds the suggested rate by more than 15%. **B** cancels launch. The client checks that the game is idle, the PC and address match and the test is at most 30 minutes old. A suggestion only affects that stream. It never changes the global settings or saved starting bitrate.
+
+In B65, **Temporary profile** appears when a lower resolution or frame rate fits the estimate. Review the proposed settings before launch. It uses a fixed bitrate and retains the codec and FEC policy for that session. Switching displays before connecting invalidates the offer. This option leaves the saved video profile and global bitrate intact.
 
 ## Input and host actions
 

@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "../../app/src/streaming/switch/GyroAim.hpp"
+#include "../../app/src/streaming/switch/LocalZoom.hpp"
+#include "../../app/src/streaming/switch/QuickWheel.hpp"
+#include <cassert>
+#include <limits>
+
+using namespace std::chrono_literals;
+
+static void gyro() {
+    vplus::GyroAim control;
+    auto now = std::chrono::steady_clock::time_point{} + 1s;
+    float x = .2f, y = -.3f;
+    auto tick = [&](float pitch, float yaw, bool held = true) {
+        now += 10ms;
+        control.sample(pitch, yaw, now);
+        return control.apply(held, x, y, now);
+    };
+    assert(!control.local());
+    assert(!tick(3, 2).x && x == .2f && y == -.3f);
+    control.configure({vplus::AimMode::Stick, 100, 0});
+    assert(control.local());
+    tick(-.01f, .013f);
+    assert(x == .2f && y == -.3f);
+    tick(.5f, -.6f, false);
+    assert(x == .2f && y == -.3f);
+    tick(.5f, -.6f);
+    assert(x > .5f && y < -.5f);
+    x = .2f; y = -.3f;
+    // The next physical poll provides the stick values, not the previous mix.
+    tick(1, 1, false);
+    assert(x == .2f && y == -.3f);
+    control.configure({vplus::AimMode::Stick, 200, 3});
+    tick(9, -9);
+    assert(x == -1 && y == 1);
+    x = y = 0;
+    tick(NAN, std::numeric_limits<float>::infinity());
+    assert(!x && !y);
+
+    control.configure({vplus::AimMode::Mouse, 100, 0});
+    assert(tick(1, 1).x == 0);
+    auto delta = tick(1, -1);
+    assert(delta.x == 7 && delta.y == -7 && !x && !y);
+    assert(!control.apply(true, x, y, now).x);
+    assert(!tick(0, -.05f).x);
+    int pixels = 0;
+    for (int i = 0; i < 100; ++i) pixels += tick(0, -.05f).x;
+    assert(pixels >= 27 && pixels <= 28);
+    assert(!tick(3, 3, false).x && !tick(3, 3).x);
+    now += 1s;
+    assert(!tick(0, 5).x); // no catch-up movement after sleep
+    control.sample(1, 1, now);
+    assert(!control.apply(true, x, y, now + 100ms).x);
+    control.configure({vplus::AimMode::Mouse, 50, 1});
+    tick(0, 0);
+    delta = tick(1, -1);
+    assert(delta.x == -3 && delta.y == -3);
+    control.configure({vplus::AimMode(9), 100, 0});
+    assert(!control.local());
+}
+
+static void zoom() {
+    vplus::LocalZoom z;
+    using Point = vplus::LocalZoom::Point;
+    auto now = std::chrono::steady_clock::time_point{} + 1s;
+    auto touch = [&](int fingers, Point a = {}, Point b = {}) {
+        return z.update(fingers, a, b, 1280, 720, now += 16ms);
+    };
+    assert(!z.enabled() && z.scale() == 1);
+    z.set(2);
+    touch(1, {.4f, .6f});
+    assert(!touch(0)); // switching modes with a contact down
+    touch(1, {.1f, .7f});
+    auto tap = touch(0);
+    assert(tap && std::abs(tap->x - .3f) < .0001 && std::abs(tap->y - .6f) < .0001);
+    touch(1, {.25f, .5f});
+    touch(2, {.25f, .5f}, {.75f, .5f});
+    touch(2, {0, .5f}, {1, .5f});
+    assert(z.scale() == 3);
+    touch(1, {.25f, .5f});
+    assert(!touch(0));
+    touch(1, {.1f, .1f});
+    touch(1, {.9f, .9f});
+    assert(!touch(0));
+    assert(std::abs(z.source({0,0}).x - 1.f / 15) < .0001);
+    touch(1, {.1f, .1f});
+    touch(1, {.9f, .9f});
+    assert(!touch(0));
+    assert(z.source({0, 0}).x == 0 && z.source({0, 0}).y == 0);
+    for (auto size : {720, 1080}) {
+        const float h = size, w = size * 16 / 9;
+        for (int step = 1; step <= 100; ++step) {
+            touch(1, {.70f, .70f});
+            touch(1, {.68f, .65f});
+            assert(!touch(0));
+            auto viewport = z.viewport(w, h);
+            assert(viewport.x <= 0 && viewport.y <= 0);
+            assert(viewport.width + viewport.x >= w - .01 && viewport.height + viewport.y >= h - .01);
+            const auto source = z.source({.3f, .47f});
+            assert(std::abs(source.x * viewport.width + viewport.x - w * .3f) < .01);
+            assert(std::abs(source.y * viewport.height + viewport.y - h * .47f) < .01);
+        }
+    }
+    touch(3);
+    assert(z.scale() == 1 && !touch(0));
+    touch(1, {.4f, .8f});
+    now += 400ms;
+    assert(!touch(0));
+    z.set(NAN);
+    assert(!z.enabled() && !touch(0));
+}
+
+static void shortcuts() {
+    vplus::QuickWheel wheel;
+    auto now = std::chrono::steady_clock::time_point{} + 1s;
+    auto tick = [&](bool l = false, bool r = false, float x = 0, float y = 0, bool back = false) {
+        return wheel.update(l, r, x, y, back, now += 16ms);
+    };
+    assert(tick(true, true) == -1 && !wheel.blocking());
+    tick();
+    assert(tick(true) == -1 && !wheel.blocking());
+    tick(true, true);
+    assert(wheel.visible() && wheel.selected() == -1);
+    tick(true, true, 0, -1);
+    assert(wheel.selected() == 0);
+    tick(true, true, 1);
+    assert(wheel.selected() == 1);
+    tick(true, true, 0, 1);
+    assert(wheel.selected() == 2);
+    tick(true, true, -1);
+    assert(wheel.selected() == 3);
+    assert(tick(true, false, -1) == -1 && wheel.blocking() && !wheel.visible());
+    assert(tick(false, false, -1) == -1);
+    assert(tick() == 3 && !wheel.blocking());
+    assert(tick() == -1);
+    tick(true, true, 1);
+    tick(true, true, .05f);
+    assert(tick() == -1 && !wheel.blocking());
+    tick(true, true, 1);
+    wheel.cancel();
+    assert(!wheel.blocking() && tick() == -1 && !wheel.visible());
+    tick(true, true, 1);
+    assert(tick(true, true, 1, 0, true) == -1 && !wheel.blocking());
+    tick(true, true, 1);  // still held, no second opening
+    assert(!wheel.blocking());
+    tick();
+    tick(true, true, 0, -1);
+    tick(false, false, 0, -1);
+    assert(wheel.centering());
+    assert(tick(false, false, 0, -.4f, true) == -1 && !wheel.blocking());
+    tick();
+    tick(true, true, -1);
+    tick(false, false, -.7f);
+    now += 1500ms;
+    assert(tick(false, false, -.4f) == -1 && !wheel.blocking());
+    assert(tick() == -1);
+    tick(true, true, 1);
+    tick(false, false, .7f);
+    now += 2s;
+    assert(tick() == -1 && !wheel.blocking());
+}
+
+int main() {
+    gyro();
+    zoom();
+    shortcuts();
+}

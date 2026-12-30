@@ -26,6 +26,7 @@
             <brls:SelectorCell id="runtime_resolution"/>
             <brls:DetailCell id="restore_profile"/>
             <brls:SelectorCell id="runtime_mic"/>
+            <brls:SelectorCell id="mic_gain"/>
             <brls:BooleanCell id="precision_pad"/>
             <brls:DetailCell id="super_commands"/>
 

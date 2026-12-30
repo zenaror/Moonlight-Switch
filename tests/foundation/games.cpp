@@ -33,9 +33,44 @@ int main(int argc, char** argv) {
     assert(choice.resolve("b", local, false, a).height == -1 && !choice.suggestedKbps);
     choice = selected;
     assert(choice.resolve("a", local, true, a).kbps == 6300 && !choice.suggestedKbps);
+    // A weak-link preset is bound to this launch, display and measured route.
+    Profile native{-1, 100, 60, 16000, true, AbrMode::Balanced, true};
+    Launch limited{"a", local, native, 6500, 1080};
+    assert(!limited.alternative(720)); // bitrate alone is sufficient
+    assert(!limited.alternative(0) && !limited.alternative(2160));
+    choice = limited;
+    auto once = choice.resolve("a", local, false, b, 1080);
+    assert(once.height == 720 && once.fps == 60 && once.kbps == 6500);
+    assert(once.hevc && once.automaticFec && once.mode == AbrMode::Off);
+    assert(choice.temporaryDisplay && choice.profile.height == -1 && choice.profile.kbps == 16000);
+    for (int change = 0; change < 4; ++change) {
+        choice = limited;
+        const auto regular = choice.resolve(change == 0 ? "b" : "a", change == 1 ? remote : local,
+                                            change == 2, b, change == 3 ? 720 : 1080);
+        assert(!choice.temporaryDisplay && !choice.suggestedKbps);
+        assert(regular.kbps == (change == 0 || change == 2 ? b.kbps : native.kbps));
+    }
+    choice = limited;
+    choice.suggestedKbps = 2000;
+    assert(choice.alternative(720)->height == 540 && choice.alternative(720)->fps == 30);
+    choice.suggestedKbps = 500;
+    assert(!choice.alternative(720));
+    for (int height : {-1, 360, 480, 540, 720, 1080})
+        for (int fps : {30, 40, 60}) for (int screen : {720, 1080})
+            for (int rate = 500; rate <= 16500; rate += 500) {
+                choice.profile.height = height;
+                choice.profile.fps = fps;
+                choice.suggestedKbps = rate;
+                if (auto preset = choice.alternative(screen)) {
+                    assert(preset->valid() && preset->height <= screen && preset->fps <= fps);
+                    assert(preset->height <= choice.profile.displayHeight(screen));
+                    assert(preset->kbps == rate && preset->kbps < choice.profile.kbps);
+                }
+            }
     {
         Profiles profiles(dir);
         assert(!profiles.find("a", 1));
+        assert(!profiles.tools().wheel && profiles.aim("a", 1).mode == vplus::AimMode::Native);
         assert(!profiles.save("", 1, a));
         assert(!profiles.save("a", 0, a));
         assert(!profiles.save("a", 1, {}));
@@ -46,6 +81,14 @@ int main(int argc, char** argv) {
         assert(!fs::exists(file));
         assert(profiles.save("a", 1, a) && profiles.save("b", 1, b));
         assert(profiles.save("a", 2, b));
+        assert(profiles.saveAim("a", 2, {vplus::AimMode::Stick, 125, 1}));
+        assert(!profiles.saveAim("", 1, {}) && !profiles.saveAim("a", 0, {}));
+        assert(!profiles.saveAim("a", 2, {vplus::AimMode::Mouse, 130, 0}));
+        vplus::Preferences prefs{3, vplus::Low | vplus::Rates, true};
+        prefs.actions[1] = vplus::Action::Mute;
+        assert(profiles.saveTools(prefs));
+        prefs.actions[3] = vplus::Action(99);
+        assert(!profiles.saveTools(prefs));
         assert(profiles.measured("a", local, good, 1000));
         assert(!profiles.measured("a", local, {}, 1100));
         assert(!profiles.measured("a", local, {ProbeStatus::Complete, NAN}, 1100));
@@ -56,6 +99,13 @@ int main(int argc, char** argv) {
         assert(p && p->height == -1 && p->fps == 40 && p->scale == 75 && p->kbps == 6300);
         assert(p->mode == AbrMode::Quality && p->automaticFec && p->hevc);
         assert(!profiles.find("b", 2));
+        assert(profiles.aim("b", 2).mode == vplus::AimMode::Native);
+        assert(profiles.aim("a", 1).mode == vplus::AimMode::Native);
+        assert(profiles.aim("a", 2).mode == vplus::AimMode::Stick);
+        assert(profiles.aim("a", 2).sensitivity == 125 && profiles.aim("a", 2).invert == 1);
+        const auto prefs = profiles.tools();
+        assert(prefs.wheel && prefs.actions[1] == vplus::Action::Mute && prefs.corner == 3);
+        assert(prefs.metrics == (vplus::Low | vplus::Rates));
         assert(!profiles.find("a", 2)->hevc && profiles.find("b", 1)->kbps == 12000);
         assert(profiles.suggestion("a", local, 720, 11500, 1010) == 0);
         assert(profiles.suggestion("a", local, 720, 11501, 1000) == 10000);
@@ -120,4 +170,9 @@ int main(int argc, char** argv) {
     std::ofstream(file) << R"({"version":1,"links":{},"games":{"a:2":{"height":4294968016,)"
                            R"("scale":100,"fps":60,"kbps":500,"hevc":false,"abr":1,"fec":false}}})";
     assert(!Profiles(dir).find("a", 2));
+    std::ofstream(file) << R"({"version":1,"links":{},"games":{},"tools":{"local":{"corner":4294967299,)"
+                          R"("metrics":0,"wheel":true,"actions":[1,1,1,1]}},"aim":{"a:2":{"mode":4294967297,)"
+                          R"("sensitivity":100,"invert":0}}})";
+    assert(!Profiles(dir).tools().wheel);
+    assert(Profiles(dir).aim("a", 2).mode == vplus::AimMode::Native);
 }

@@ -15,6 +15,9 @@ cxx=("${CXX:-g++}" -std=c++17 "${flags[@]}")
 cc=("${CC:-gcc}" "${flags[@]}")
 "${cxx[@]}" "$tests/bitrate.cpp" "$src/Bitrate.cpp" -lexpat -o "$out/bitrate"
 "${cxx[@]}" "$tests/adaptive.cpp" -o "$out/adaptive"
+"${cxx[@]}" "$tests/tools.cpp" -o "$out/tools"
+"$out/tools"
+echo "PASS tools"
 "${cxx[@]}" "$tests/abr.cpp" "$src/Abr.cpp" -l:libjansson.so.4 -o "$out/abr"
 "${cxx[@]}" "$tests/network.cpp" "$src/NetworkProbe.cpp" -l:libjansson.so.4 -o "$out/network"
 "${cxx[@]}" -DPLATFORM_SWITCH "$tests/games.cpp" app/src/streaming/switch/GameProfiles.cpp \

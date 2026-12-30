@@ -40,6 +40,24 @@ void MoonlightInputManager::releasePad() { pad.cancel(); }
 void MoonlightInputManager::resetPad() {
     pad.reset();
     precision = false;
+    gyro.reset();
+    vplus::zoom().set(0);
+}
+void MoonlightInputManager::setZoom(float factor) {
+    if (factor >= 1 && precision) {
+        releasePad();
+        precision = false;
+    }
+    panStatus.reset();
+    vplus::zoom().set(factor);
+}
+void MoonlightInputManager::setAim(vplus::Aim value) {
+    const bool native = !gyro.local();
+    gyro.configure(value);
+    // Do not leave the last real angular velocity latched on the virtual pad.
+    auto* session = MoonlightSession::activeSession();
+    if (native && gyro.local() && session && session->is_active() && (announcedControllers & 1))
+        LiSendControllerMotionEvent(0, LI_MOTION_TYPE_GYRO, 0, 0, 0);
 }
 #endif
 
@@ -114,6 +132,13 @@ MoonlightInputManager::MoonlightInputManager() {
         ->getControllerSensorStateChanged()
         ->subscribe([this](brls::SensorEvent event) {
             if (!inputEnabled) return;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            if (event.controllerIndex == 0 && gyro.local()) {
+                if (event.type == brls::SensorEventType::GYRO)
+                    gyro.sample(event.data[0], event.data[1], std::chrono::steady_clock::now());
+                return;
+            }
+#endif
             
             switch (event.type) {
                 case brls::SensorEventType::ACCEL:
@@ -346,6 +371,9 @@ void MoonlightInputManager::setRumbleEnabled(bool enabled) {
 void MoonlightInputManager::dropInput() {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     releasePad();
+    gyro.reset();
+    vplus::zoom().cancel();
+    wheelHold = {};
 #endif
     if (inputDropped)
         return;
@@ -368,9 +396,15 @@ void MoonlightInputManager::dropInput() {
     bool res = true;
     // Drop gamepad state
     for (short i = 0; i < GAMEPADS_MAX; i++) {
-        if (announcedControllers & (1 << i))
+        if (announcedControllers & (1 << i)) {
             res &= LiSendMultiControllerEvent(i, announcedControllers, 0, 0, 0,
                                               0, 0, 0, 0) == 0;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            // A pad in the same position after a local overlay must be
+            // transmitted again, even if the sticks have not moved.
+            lastGamepadStates[i] = {};
+#endif
+        }
     }
 
     // Drop touchscreen mouse state
@@ -401,6 +435,9 @@ GamepadState MoonlightInputManager::getControllerState(int controllerNum,
     brls::Application::getPlatform()->getInputManager()->updateControllerState(&rawController, controllerNum);
     holdBackHeldWhileDisabled(controllerNum, rawController);
     holdBackLocalCombos(controllerNum, rawController);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    const bool aiming = rawController.buttons[brls::BUTTON_LT] && !specialKey;
+#endif
 #ifdef __SWITCH__
     auto* switchInput = static_cast<brls::SwitchInputManager*>(brls::Application::getPlatform()->getInputManager());
     controller = switchInput->isHalfJoyConMappingActive(controllerNum) ? rawController : mapController(rawController);
@@ -437,6 +474,13 @@ GamepadState MoonlightInputManager::getControllerState(int controllerNum,
             rightYAxis = 0;
         }
     }
+
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (controllerNum == 0 && gyro.local()) {
+        const auto delta = gyro.apply(aiming, rightXAxis, rightYAxis, std::chrono::steady_clock::now());
+        if (delta.x || delta.y) LiSendMouseMoveEvent(short(delta.x), short(delta.y));
+    }
+#endif
 
     GamepadState gamepadState{
         .buttonFlags = 0,
@@ -582,6 +626,12 @@ void MoonlightInputManager::holdBackLocalCombos(
 
     const auto now = std::chrono::steady_clock::now();
     uint32_t forwarded = buttons;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (controllerNum == 0 && wheelEnabled) {
+        constexpr uint32_t sticks = (1U << brls::BUTTON_LSB) | (1U << brls::BUTTON_RSB);
+        forwarded &= wheelHold.update(buttons, sticks, now);
+    }
+#endif
     for (int i = 0; i < 3; i++) {
         uint32_t combo = 0;
         for (auto button : combos[i].buttons)
@@ -600,6 +650,9 @@ void MoonlightInputManager::holdBackLocalCombos(
 void MoonlightInputManager::handleControllers(bool specialKey) {
     const bool newStream = resetControllers.exchange(false);
     const short connected = connectedControllers();
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (newStream || !(connected & 1)) gyro.reset();
+#endif
     // Player 1 stays on the host, so a game keeps its pad while controllers
     // are swapped.
     const short mask = connected | 0x1;
@@ -677,7 +730,8 @@ void MoonlightInputManager::handleInput(bool ignoreTouch) {
     bool specialKey = !ignoreTouch && !Settings::instance().touchscreen_mouse_mode() && states.size() == 1;
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    if (precision) specialKey = false;
+    if (localTouchMode()) specialKey = false;
+    if (ignoreTouch) gyro.reset();
 #endif
     handleControllers(specialKey);
 
@@ -761,6 +815,26 @@ void MoonlightInputManager::handleInput(bool ignoreTouch) {
         return;
     }
     if (pad.cancelling()) pad.cancel();
+    auto& zoom = vplus::zoom();
+    if (zoom.enabled()) {
+        const float w = Application::contentWidth, h = Application::contentHeight;
+        if (ignoreTouch || w <= 0 || h <= 0 || pad.cancelling()) {
+            zoom.cancel();
+            return;
+        }
+        vplus::LocalZoom::Point contacts[2]{};
+        int count = 0;
+        for (const auto& state : states) {
+            if (!state.pressed) continue;
+            if (count < 2) contacts[count] = {state.position.x / w, state.position.y / h};
+            ++count;
+        }
+        auto tap = zoom.update(count, contacts[0], contacts[1], w, h, std::chrono::steady_clock::now());
+        if (tap && LiSendMousePositionEvent(short(tap->x * 32000), short(tap->y * 32000),
+                                           32000, 32000) == 0)
+            leftMouseClick();
+        return;
+    }
 #endif
     if (!Settings::instance().touchscreen_mouse_mode()) {
         // Do not process touch events, useful if onscreen keyboard is presented

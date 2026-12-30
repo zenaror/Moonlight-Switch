@@ -10,6 +10,8 @@ Testamos o Foundation em um Switch de primeira geração, no portátil e no dock
 
 **Se o vídeo parar na B64.** Com o controle de FEC v1 negociado, o cliente pede um quadro completo após cerca de cinco segundos de espera sem vídeo. Se o Foundation voltar a enviar dados, a sessão continua. Se a espera chegar a dez segundos, o cliente tenta retomar o mesmo jogo. O volume do áudio e o movimento da cena não entram nessa decisão. Isso exige que o console e o aplicativo continuem respondendo.
 
+**ABR Equilibrado na B64.** No dock, em um menu animado a 1080p60 com HEVC e FEC do servidor, o alvo ficou em 20,2 Mbps durante 15 minutos. A taxa de vídeo útil foi menor e houve duas quedas breves de fluidez. O teste não determina o limite em partida nem explica a tela laranja da B61.
+
 **Teste da B64 no dock.** Uma cópia de teste simulou a interrupção da leitura dos pacotes de vídeo durante uma transmissão HEVC em 1080p60. O áudio continuou chegando. O receptor pediu um quadro completo e, como o vídeo continuou indisponível, o cliente retomou a transmissão na primeira tentativa. A versão normal, sem simulação, retomou o mesmo jogo pelo catálogo e o encerrou pelo menu. A recuperação de um travamento do sistema continua sem confirmação.
 
 **B63 no dock.** Com HEVC 1080p60 e FEC do servidor, o ABR do Foundation chegou ao teto dos perfis Baixa latência e Qualidade. No perfil Qualidade, o alvo se manteve em 15,1 Mbps por 15 minutos. Desligar o ABR restaurou a base. Também foi possível desconectar pelo menu e retomar o mesmo jogo. Esses resultados se limitam à cena e à rede testadas.
@@ -50,13 +52,30 @@ Se ocorrer um PANIC, anote a versão do NRO, o horário, a última ação e a ú
 8. **Touchpad de precisão** (Windows Precision Touchpad) envia até cinco contatos como um quadro. Use o console fora do dock. Arraste com um dedo, role e faça pinça com dois, teste gestos de três ou quatro dedos configurados no Windows. A interpretação depende do driver e do sistema do host. O modo suspende os atalhos de toque para teclado e mouse. Desligue para recuperar os gestos locais. Pressione − e + para acessar o menu. Desde a B33, se a fila de entrada ficar cheia durante um gesto, retire os dedos e repita o gesto quando a conexão se recuperar.
 9. **Super Commands** só aparece quando a entrada do aplicativo na lista do servidor contém comandos aceitos pelo cliente. Confira nome e ID antes de confirmar. O servidor pode executar ações elevadas. Use apenas um PC confiável. O ACK indica recebimento, sem informar resultado. Não repita automaticamente se a resposta se perder. O cliente usa a política HTTPS do pareamento existente. Pareamentos antigos podem não possuir chave pública fixada. Na B34, atalhos e Favoritos consultam a lista ao iniciar a transmissão. Ao confirmar um comando, o cliente confere novamente a lista do mesmo jogo. Se o nome ou o ID mudar, ele cancela o envio. Feche e reabra o menu para ver as alterações.
 
+### Ferramentas do Moonlight V+ na B65
+
+Durante a transmissão, abra o menu com **− e +** juntos ou use o atalho que você configurou. A aba **Moonlight V+** reúne quatro recursos opcionais.
+
+| Recurso | Como usar |
+|---|---|
+| Mira com ZL | Escolha **Mouse** ou **Analógico D** e segure **ZL** no primeiro controle. O segundo modo funciona em jogos que não aceitam mouse e controle juntos. Ajuste a sensibilidade e a inversão de cada eixo. **Nativo** mantém o envio dos sensores ao PC. |
+| Painel de uma linha | Ative **Mostrar linha V+**, escolha o canto e ligue os indicadores desejados. Os FPS mostram quadros novos. **RX** indica quantos chegaram ao cliente. O alvo e o vídeo útil podem ser diferentes. |
+| Roda de atalhos | Ative **Segurar L3 + R3** se o atalho estiver livre. Pressione os dois analógicos, aponte com um deles ou com o direcional, solte os botões mantendo a direção e volte ao centro. Para cancelar, centralize antes de soltar ou pressione **B**. Escolha a função de cada direção no menu. |
+| Zoom local | Selecione **1× · Gestos** ou um nível até 3×. Arraste com um dedo, amplie ou reduza com dois e toque com três para voltar a 1×. Um toque curto clica na posição ampliada. Escolha **Desligado** para voltar ao toque normal. Ativar o Touchpad de Precisão desliga o zoom e vice-versa. |
+
+**1% low** usa o inverso do percentil 99 dos últimos 240 intervalos entre quadros novos. Aguarde pelo menos 100 intervalos. **PC** mede o preparo dos quadros informado pelo host. **RTT** mede ida e volta na rede e **Dec** mede a decodificação. Um traço indica que falta uma leitura válida. Essas medidas não incluem todo o tempo entre o botão e a TV.
+
+Em **Foundation → Ganho do TRRS**, escolha de −20 a +20 dB. O padrão de cada nova transmissão é 0 dB. Com o microfone ligado, a barra ao lado de **MIC** indica o pico local após o ajuste. Aumentar o ganho também aumenta o ruído. O limitador reduz picos antes da codificação. **Silenciar** na roda só silencia o microfone ativo. Para transmitir, use o menu do microfone. Confira o recebimento no PC.
+
+Ao sair pelo menu, a mira fica salva por PC e jogo, independente do perfil de vídeo. A posição, os indicadores e os atalhos valem para todos os jogos. O zoom volta ao normal ao reconectar e a captura de áudio exige nova ativação. A roda não executa comandos do servidor.
+
 ### Últimos ajustes por jogo
 
 Na lista de um PC com Foundation pareado e sem jogo em execução, **A** usa as configurações gerais. A partir da B36, o selo **ZR** na capa indica que há ajustes salvos. **ZR → Perfil** mostra resolução ou escala nativa, FPS, codec, bitrate inicial, ABR e FEC. Escolha **Iniciar**, **Esquecer** ou **B** para voltar.
 
 Após **Encerrar aplicativo**, o jogo pode levar alguns segundos para fechar no PC. A partir da B36, o cliente consulta o estado até três vezes se o mesmo jogo ainda aparecer em execução. Se precisar, use **X** para atualizar a lista.
 
-Ao sair normalmente de uma transmissão ativa, o cliente cria o primeiro perfil e guarda mudanças confirmadas no menu. Usar **A** sem fazer ajustes preserva o perfil anterior. O perfil é separado por PC e aplicativo. O arquivo local `foundation-profiles.json` fica junto de `settings.json`. Ele não contém áudio, certificados, comandos, controles ou preferências de monitor. A troca de modo no dock acompanha a tela se a resolução do perfil for **Nativa**.
+Ao sair normalmente de uma transmissão ativa, o cliente cria o primeiro perfil e guarda mudanças confirmadas no menu. Usar **A** sem fazer ajustes preserva o perfil anterior. O perfil é separado por PC e aplicativo. O arquivo local `foundation-profiles.json` fica junto de `settings.json`. Desde a B65, também guarda a mira, a disposição do painel e a roda. O arquivo não contém áudio, certificados, comandos, pareamento ou preferências de monitor. A troca de modo no dock acompanha a tela se a resolução do perfil for **Nativa**.
 
 Desde a B35, se a gravação for interrompida, o cliente prefere o último documento confirmado. As cópias completas que sobrarem recebem o sufixo `.saved-N`. Se aparecer um erro ao salvar, preserve os arquivos `foundation-profiles.json*` e confira o espaço livre do cartão. Arquivos desconhecidos ou incompletos podem bloquear a gravação.
 
@@ -86,7 +105,9 @@ Com o PC pareado e sem aplicativo em execução, pressione **R** na lista de apl
 
 O resultado mostra a velocidade de download, o tempo de resposta HTTPS e sua variação. A sugestão reserva 35% da banda medida, arredonda para baixo em passos de 0,5 Mbps e considera até 10 Mbps para 720p60 e 20 Mbps para 1080p60. São pontos de partida. O teste curto não mede perda de vídeo, decodificação ou estabilidade durante o jogo. Os ajustes e o ABR permanecem como estavam.
 
-A partir da B28, se o bitrate inicial superar a sugestão em mais de 15%, o cliente oferece **Manter bitrate** ou **Usar sugestão** antes de abrir o jogo. **B** cancela o início. Só vale o último teste concluído nos últimos 30 minutos para o mesmo PC e endereço. A sugestão vale por uma sessão e não muda o perfil salvo nem a barra global. Retomar um jogo em andamento não exibe o aviso.
+Se o bitrate inicial superar a sugestão em mais de 15%, escolha **Manter bitrate** ou **Só bitrate** antes de abrir o jogo. **B** cancela o início. Só vale um teste concluído nos últimos 30 minutos para o mesmo PC e endereço. Retomar um jogo em andamento não exibe o aviso.
+
+Na B65, **Perfil temporário** aparece quando uma resolução ou taxa de quadros menor se ajusta à estimativa. Confira os valores antes de escolher. Vale só para essa sessão, com bitrate fixo, mantendo codec e FEC. Trocar de tela entre a oferta e a conexão invalida o perfil temporário. A opção preserva o perfil de vídeo salvo e a barra global.
 
 ### Escolher a proteção contra perdas
 

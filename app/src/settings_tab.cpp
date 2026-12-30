@@ -849,7 +849,11 @@ SettingsTab::SettingsTab() {
 
     streamStats->init("settings/stream_stats"_i18n,
                       {"hints/off"_i18n, "settings/stream_stats_compact"_i18n,
-                       "settings/stream_stats_detailed"_i18n},
+                       "settings/stream_stats_detailed"_i18n,
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                       "vplus/line"_i18n,
+#endif
+                      },
                       (int)Settings::instance().stream_stats_mode(),
                       [](int selected) {
                           Settings::instance().set_stream_stats_mode(

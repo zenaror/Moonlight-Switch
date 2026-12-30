@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../../app/src/streaming/switch/RtpStats.hpp"
 #include "../../app/src/streaming/switch/DecoderInput.hpp"
+#include "../../app/src/streaming/switch/FrameTiming.hpp"
+#include "../../app/src/streaming/switch/PerformanceLine.hpp"
 #include <cassert>
 
 static RTP_VIDEO_STATS video;
@@ -50,6 +52,40 @@ static void checkDecoderInput() {
     assert(rate.kbps(3000000) == 1000);
     rate.submit(3000001, -1);
     assert(!rate.kbps(3000001));
+    rate.submit(0, 500, 10);
+    rate.submit(1000, 500, 25);
+    rate.submit(500000, 500, 0);
+    rate.submit(1000000, 500, 65);
+    assert(rate.hostMs(1000000) == 4.5 && !rate.hostMs(3001000));
+    rate.submit(2000000, 500);
+    assert(!rate.hostMs(2000000));
+    rate.submit(3000000, 500, 30);
+    assert(rate.hostMs(3000000) == 3.);
+    rate.reset();
+    assert(!rate.hostMs(3000000));
+
+    switch_stats::PresentedIntervals presented;
+    using namespace std::chrono_literals;
+    auto now = std::chrono::steady_clock::time_point{} + 1s;
+    presented.present(now);
+    for (int i = 0; i < 98; ++i) presented.present(now += 16ms);
+    presented.present(now += 100ms);
+    assert(!presented.onePercentLow(now));
+    presented.present(now += 40ms);
+    assert(presented.onePercentLow(now) == 25.);
+    vplus::PerformanceLine hud;
+    assert(hud.format(0, "Target", "Video") == "– FPS");
+    hud.shown = 0;
+    hud.low = 25.;
+    hud.target = 20.2;
+    hud.video = 14.67;
+    const auto line = hud.format(vplus::Low | vplus::Rates | vplus::Host, "Alvo", "Vídeo");
+    assert(line == "0 FPS   1% low 25.0   Alvo 20.2   Vídeo 14.7 Mbps   PC – ms");
+    for (int i = 0; i < 240; ++i) presented.present(now += 20ms);
+    assert(presented.onePercentLow(now) == 50.);
+    assert(!presented.onePercentLow(now + 3s));
+    presented.present(now += 3s);
+    assert(!presented.onePercentLow(now));
 }
 
 int main() {

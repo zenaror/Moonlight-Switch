@@ -526,6 +526,9 @@ void AVFrameQueue::updateFrameCounterLocked(std::chrono::steady_clock::time_poin
 
 void AVFrameQueue::countPresentedLocked(const AVFrame* frame, std::chrono::steady_clock::time_point now) {
     counterPresented++;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (presentedIntervals) presentedIntervals->present(now);
+#endif
     for (auto& arrival : arrivals) {
         if (arrival.pts == frame->pts && arrival.time != std::chrono::steady_clock::time_point{}) {
             counterLatency += now - arrival.time;
@@ -540,6 +543,7 @@ void AVFrameQueue::cleanup() {
     std::lock_guard<std::mutex> lock(m_mutex);
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (timing) timing.emplace();
+    if (presentedIntervals) presentedIntervals.emplace();
 #endif
     arrivals = {};
     nextArrival = 0;

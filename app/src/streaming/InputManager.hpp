@@ -14,6 +14,10 @@
 #include <chrono>
 #include <mutex>
 #include <optional>
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "switch/GyroAim.hpp"
+#include "switch/LocalZoom.hpp"
+#endif
 
 // Moonlight ready gamepad
 struct GamepadState {
@@ -70,8 +74,13 @@ class MoonlightInputManager : public Singleton<MoonlightInputManager> {
   public:
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     bool precision = false;
+    bool localTouchMode() const { return precision || vplus::zoom().enabled() || wheelBusy; }
+    bool wheelBusy = false;
+    bool wheelEnabled = false;
+    void setZoom(float factor);
     void releasePad();
     void resetPad();
+    void setAim(vplus::Aim value);
 #endif
     MoonlightInputManager();
     void dropInput();
@@ -122,6 +131,10 @@ class MoonlightInputManager : public Singleton<MoonlightInputManager> {
     std::chrono::steady_clock::time_point lastDesktopScrollEvent;
     bool inputDropped = false;
     bool inputEnabled = true;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    vplus::GyroAim gyro;
+    ComboHold wheelHold;
+#endif
     std::atomic<bool> resetControllers = true;
     short announcedControllers = 0;
 

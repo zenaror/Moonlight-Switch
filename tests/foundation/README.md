@@ -1,5 +1,9 @@
 # Switch 1 validation tools
 
+`tools.cpp` checks ZL aim, physical stick mixing, subpixel movement, stale samples, touch-to-viewport transforms, gesture cancellation and shortcut selection including stick drift. `games.cpp` verifies display-specific temporary presets, route changes, resume, old profiles and invalid optional settings. `headset.cpp` checks gain and peak limiting on synthetic PCM and mute transitions without using an audio device.
+
+`pacing.py` compares traces with and without frame interval sampling. `rtp_stats.cpp` checks 1% lows, host preparation time and unavailable fields. The Switch build runs `nro_labels.py` against the NRO to verify both overlay layouts, widget types, localized labels and home menu credits. These checks do not measure physical controllers, TRRS hardware or sustained throughput.
+
 `fec.c` covers sequence gaps, frame counter rollover, duplicate and reordered blocks, partial loss, missing entire frames, and session resets. A skipped frame with no measurable packet loss must leave a gap in the summaries, while the local HUD retains the observed totals.
 
 `fec_queue.c` sends synthetic RTP packets through a patched copy of the pinned common-c video queue. It removes individual packets and entire blocks from frames with two to four blocks. It checks the summary, frame gaps and delivery of the surrounding frames with the extension enabled and disabled, including losses across a sampling boundary. Initialize the recursive submodules, including nanors, before running the suite.

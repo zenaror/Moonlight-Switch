@@ -413,7 +413,7 @@ void Settings::load() {
             if (json_t* stream_stats = json_object_get(settings, "stream_stats")) {
                 if (json_typeof(stream_stats) == JSON_INTEGER) {
                     auto mode = json_integer_value(stream_stats);
-                    if (mode >= (int)StreamStatsMode::OFF && mode <= (int)StreamStatsMode::DETAILED)
+                    if (mode >= (int)StreamStatsMode::OFF && mode <= (int)StreamStatsMode::LAST)
                         m_stream_stats_mode = (StreamStatsMode)mode;
                 }
             }

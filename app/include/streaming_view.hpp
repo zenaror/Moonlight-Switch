@@ -17,6 +17,7 @@
 #include "GameStreamClient.hpp"
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "../src/foundation/Abr.hpp"
+#include "../src/streaming/switch/QuickWheel.hpp"
 #endif
 #include "MoonlightSession.hpp"
 #include "two_finger_scroll_recognizer.hpp"
@@ -67,6 +68,13 @@ class StreamingView : public brls::Box {
     int activeFps() const { return session->stream_fps(); }
     uint64_t controlGeneration = 0;
     bool bitratePending = false;
+    const vplus::Preferences& tools() const { return preferences; }
+    const vplus::Aim& aim() const { return motion; }
+    void setTools(const vplus::Preferences& value);
+    void setAim(const vplus::Aim& value);
+    void setLineVisible(bool visible);
+    bool wheelConflict() const;
+    void refreshWheel();
 #endif
     Host getHost() { return host; }
 
@@ -79,6 +87,17 @@ class StreamingView : public brls::Box {
     void cancelCommands();
     void sendCommand(const foundation::Endpoint& endpoint, size_t index);
     game::Launch launch;
+    vplus::Preferences preferences;
+    vplus::Aim motion;
+    bool toolsChanged = false, aimChanged = false, lineChanged = false;
+    bool collectingPresented = false;
+    StreamStatsMode lastStatsMode = StreamStatsMode::OFF;
+    void drawLine(NVGcontext* vg, float width, float height);
+    vplus::QuickWheel wheel;
+    void cancelWheel();
+    bool handleWheel();
+    void runAction(vplus::Action action);
+    void drawWheel(NVGcontext* vg, float width, float height);
     bool rememberProfile = false;
     bool collectingTiming = false;
     bool reconnectLoading = false;

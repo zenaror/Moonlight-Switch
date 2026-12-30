@@ -60,6 +60,7 @@ private:
     friend class AVFrameHolder;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     std::optional<switch_stats::FrameTiming> timing;
+    std::optional<switch_stats::PresentedIntervals> presentedIntervals;
 #endif
     AVFrame* acquireFrameLocked();
     bool pushTransferredLocked(AVFrame* item);
@@ -174,6 +175,21 @@ class AVFrameHolder : public Singleton<AVFrameHolder> {
         std::lock_guard<std::mutex> lock(m_frame_queue.m_mutex);
         if (enabled) m_frame_queue.timing.emplace();
         else m_frame_queue.timing.reset();
+    }
+    void collectPresented(bool enabled) {
+        std::lock_guard<std::mutex> lock(m_frame_queue.m_mutex);
+        if (enabled) m_frame_queue.presentedIntervals.emplace();
+        else m_frame_queue.presentedIntervals.reset();
+    }
+    std::optional<double> onePercentLow(std::chrono::steady_clock::time_point now) const {
+        // Sort a snapshot off the queue lock and only at HUD refresh time.
+        std::optional<switch_stats::PresentedIntervals> snapshot;
+        {
+            std::lock_guard<std::mutex> lock(m_frame_queue.m_mutex);
+            snapshot = m_frame_queue.presentedIntervals;
+        }
+        if (!snapshot) return {};
+        return snapshot->onePercentLow(now);
     }
     void markFeedback() {
         std::lock_guard<std::mutex> lock(m_frame_queue.m_mutex);

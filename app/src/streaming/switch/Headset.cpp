@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "Headset.hpp"
+#include "MicGain.hpp"
 #include "../../foundation/Microphone.h"
 #include <switch.h>
 #include <borealis/core/logger.hpp>
@@ -15,6 +16,8 @@ std::atomic_bool error{false};
 std::thread worker;
 std::atomic_uint sent{0};
 std::atomic_uint interval{0}, peak{0};
+std::atomic_uint level{0};
+std::atomic_int gain{0};
 
 unsigned activeInterval() {
     const unsigned id = interval.load();
@@ -36,6 +39,7 @@ bool capture() {
     // A buffer may have captured muted samples even when it is released live.
     // Only forward blocks submitted and completed in one uninterrupted interval.
     unsigned submitted[3]{}, encodedInterval = 0;
+    MicGain limiter;
     auto append = [&](int index) {
         submitted[index] = activeInterval();
         return R_SUCCEEDED(audinAppendAudioInBuffer(&buffers[index]));
@@ -68,6 +72,7 @@ bool capture() {
                 ok = false;
                 break;
             }
+            if (encodedInterval != id) limiter = {};
             encodedInterval = id;
             const auto* samples = static_cast<const int16_t*>(released->buffer);
             int16_t mono[frames];
@@ -78,10 +83,12 @@ bool capture() {
                 mono[i] = sample;
                 maximum = std::max(maximum, sample < 0 ? -sample : sample);
             }
+            const int output = limiter.process(mono, frames, maximum, gain.load(std::memory_order_relaxed));
             const int n = opus_encode(encoder, mono, frames, packet, sizeof(packet));
             if (n <= 0) ok = false;
             else if (activeInterval() == id) {
                 peak = maximum;
+                level = output;
                 if (foundationMicSend(packet, n) <= 0) ok = false;
                 else if (sent.fetch_add(1, std::memory_order_relaxed) == 0)
                     brls::Logger::info("Foundation mic: first encrypted datagram sent, host reception unconfirmed");
@@ -96,12 +103,16 @@ bool capture() {
 }
 State state() { return mode; }
 unsigned inputPeak() { return mode == Live ? peak.load() : 0; }
+unsigned outputPeak() { return mode == Live ? level.load() : 0; }
+int gainDb() { return gain.load(std::memory_order_relaxed); }
+void setGainDb(int value) { gain.store(std::clamp(value, -20, 20), std::memory_order_relaxed); }
 unsigned sentPackets() { return sent.load(std::memory_order_relaxed); }
 bool failed() { return error.exchange(false); }
 void stop() {
     mode = Off;
     if (worker.joinable()) worker.join();
     peak = 0;
+    level = 0;
     if (const unsigned total = sent.exchange(0))
         brls::Logger::info("Foundation mic: capture stopped after {} datagrams", total);
     foundationMicRequest(false);
@@ -113,6 +124,7 @@ void select(State next) {
     if (next == Live && mode != Live) {
         ++interval;
         peak = 0;
+        level = 0;
     }
     mode = next;
     brls::Logger::info("Foundation mic: {}", next == Live ? "transmit" : "muted");

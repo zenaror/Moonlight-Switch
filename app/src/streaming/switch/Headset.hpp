@@ -11,4 +11,7 @@ void stop();
 bool failed();
 unsigned sentPackets();
 unsigned inputPeak();
+unsigned outputPeak();
+int gainDb();
+void setGainDb(int value);
 }

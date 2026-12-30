@@ -272,7 +272,8 @@ int MoonlightSession::video_decoder_submit_decode_unit(
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
         // Single video producer. Count completed video payloads, excluding
         // audio, FEC and transport headers. Reuse the existing monotonic clock.
-        m_active_session->decoderInput.submit(now, decode_unit->fullLength);
+        m_active_session->decoderInput.submit(now, decode_unit->fullLength,
+                                              decode_unit->frameHostProcessingLatency);
 #endif
         return m_active_session->m_video_decoder->submit_decode_unit(
             decode_unit);

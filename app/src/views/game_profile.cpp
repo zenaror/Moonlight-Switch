@@ -45,11 +45,22 @@ void prepare(const Host& host, const Start& start, const Profile& profile,
         start(choice);
         return;
     }
-    auto* warning = new Dialog(fmt::format(fmt::runtime("probe/warning"_i18n),
-                                           profile.kbps / 1000., suggestion / 1000.));
-    warning->addButton("probe/continue"_i18n, [start, choice] { start(choice); });
+    const Launch original = choice;
     choice.suggestedKbps = suggestion;
+    const int display = Application::windowHeight;
+    const auto option = choice.alternative(display);
+    auto message = fmt::format(fmt::runtime("probe/warning"_i18n),
+                               profile.kbps / 1000., suggestion / 1000.);
+    if (option)
+        message += fmt::format(fmt::runtime("probe/profile_description"_i18n),
+                               option->height, option->fps, option->kbps / 1000.);
+    auto* warning = new Dialog(message);
+    warning->addButton("probe/continue"_i18n, [start, original] { start(original); });
     warning->addButton("probe/use"_i18n, [start, choice] { start(choice); });
+    if (option) {
+        choice.temporaryDisplay = display;
+        warning->addButton("probe/profile_once"_i18n, [start, choice] { start(choice); });
+    }
     warning->open();
 }
 }

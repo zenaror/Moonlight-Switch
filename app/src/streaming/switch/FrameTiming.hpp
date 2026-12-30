@@ -4,8 +4,38 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <optional>
 
 namespace switch_stats {
+// The local clock can repeat an old frame at 60 Hz. Record only the times
+// at which the renderer gets a new frame, using the existing queue clock.
+class PresentedIntervals {
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point last{};
+    std::array<uint32_t, 240> gaps{};
+    size_t used = 0, next = 0;
+public:
+    void present(Clock::time_point now) {
+        const auto us = std::chrono::duration_cast<std::chrono::microseconds>(now - last).count();
+        if (last == Clock::time_point{} || us <= 0 || us > 2000000) {
+            used = next = 0;
+        } else {
+            gaps[next] = uint32_t(us);
+            next = (next + 1) % gaps.size();
+            used = std::min(used + 1, gaps.size());
+        }
+        last = now;
+    }
+
+    std::optional<double> onePercentLow(Clock::time_point now) const {
+        if (used < 100 || now < last || now - last > std::chrono::seconds(2)) return {};
+        auto sorted = gaps;
+        const auto p99 = sorted.begin() + (used - 1 - used / 100);
+        std::nth_element(sorted.begin(), p99, sorted.begin() + used);
+        return 1000000. / *p99;
+    }
+};
+
 // Sample the existing queue timestamps only while detailed stats are on.
 // One millisecond per bucket, with the last bucket covering gaps over 64 ms.
 struct Intervals {

@@ -27,7 +27,15 @@ enum KeyboardType : int { COMPACT, FULLSIZED };
 
 enum class ButtonOverrideType : int { NONE, SCREENSHOT, HOME, CHAT };
 
-enum class StreamStatsMode : int { OFF, COMPACT, DETAILED };
+enum class StreamStatsMode : int {
+    OFF, COMPACT, DETAILED,
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    LINE,
+    LAST = LINE
+#else
+    LAST = DETAILED
+#endif
+};
 
 enum class PowerProfile : int { AUTO, BATTERY_SAVER, PERFORMANCE };
 

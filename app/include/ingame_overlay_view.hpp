@@ -27,6 +27,13 @@ class IngameOverlay : public brls::Box {
     BRLS_BIND(brls::AppletFrame, applet, "applet");
 };
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+class StreamToolsTab final : public brls::Box {
+  public:
+    explicit StreamToolsTab(StreamingView* stream);
+};
+#endif
+
 // MARK: - Logout Tab
 class LogoutTab : public brls::Box {
   public:

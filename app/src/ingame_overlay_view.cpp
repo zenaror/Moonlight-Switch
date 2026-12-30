@@ -134,6 +134,7 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
         pad->init("settings/precision_pad"_i18n, MoonlightInputManager::instance().precision, [](bool enabled) {
             auto& inputs = MoonlightInputManager::instance();
             inputs.releasePad();
+            if (enabled) inputs.setZoom(0);
             inputs.precision = enabled;
         });
     } else pad->removeFromSuperView(true);
@@ -155,6 +156,20 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
                     headset::select(static_cast<headset::State>(selected));
             });
     } else mic->removeFromSuperView(true);
+    auto* gain = static_cast<brls::SelectorCell*>(getView("mic_gain"));
+    if (features.microphone) {
+        static constexpr int db[] = {-20, -15, -10, -6, -3, 0, 3, 6, 10, 15, 20};
+        std::vector<std::string> values;
+        int current = 5;
+        for (int level : db) {
+            if (level == headset::gainDb()) current = int(values.size());
+            values.push_back((level > 0 ? "+" : "") + std::to_string(level) + " dB");
+        }
+        gain->init("vplus/gain"_i18n, values, current, [](int selected) {
+            if (selected >= 0 && size_t(selected) < std::size(db))
+                headset::setGainDb(db[selected]);
+        });
+    } else gain->removeFromSuperView(true);
     auto* fec = static_cast<brls::SelectorCell*>(getView("runtime_fec"));
     if (features.fec) {
         std::vector<std::string> modes{"settings/fec_host"_i18n, "settings/fec_auto"_i18n};
@@ -279,6 +294,9 @@ IngameOverlay::IngameOverlay(StreamingView* streamView)
 #endif
     // Scope the factories to this overlay, never to a global session pointer.
     tabs->addTab("streaming/options"_i18n, [streamView] { return new OptionsTab(streamView); });
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    tabs->addTab("Moonlight V+", [streamView] { return new StreamToolsTab(streamView); });
+#endif
     tabs->addTab("streaming/logout"_i18n, [streamView] { return new LogoutTab(streamView); });
 
     addGestureRecognizer(
@@ -459,7 +477,11 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
 
     debugButton->init("settings/stream_stats"_i18n,
                       {"hints/off"_i18n, "settings/stream_stats_compact"_i18n,
-                       "settings/stream_stats_detailed"_i18n},
+                       "settings/stream_stats_detailed"_i18n,
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                       "vplus/line"_i18n,
+#endif
+                      },
                       (int)Settings::instance().stream_stats_mode(),
                       [](int selected) {
                           Settings::instance().set_stream_stats_mode(

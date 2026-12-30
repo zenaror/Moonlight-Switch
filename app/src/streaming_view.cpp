@@ -19,6 +19,7 @@
 #include "click_gesture_recognizer.hpp"
 #include "helper.hpp"
 #include "ingame_overlay_view.hpp"
+#include <cmath>
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "streaming/switch/Headset.hpp"
 #include "streaming/switch/RtpStats.hpp"
@@ -107,6 +108,11 @@ void overrideButtonsIfNeeded(bool value)
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 StreamingView::StreamingView(const Host& host, const AppInfo& app, const game::Launch& choice)
     : launch(choice), host(host), app(app) {
+    preferences = game::profiles().tools();
+    refreshWheel();
+    MoonlightInputManager::instance().setAim({});
+    MoonlightInputManager::instance().setZoom(0);
+    headset::setGainDb(0);
 #else
 StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host), app(app) {
 #endif
@@ -155,7 +161,10 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
                 // Recheck after connecting. A cached favorite may resolve to
                 // another endpoint or an app may have started in the meantime.
                 const auto initial = launch.resolve(server.profileId, server.route(),
-                                                    server.currentGame != 0, game::defaults());
+                                                    server.currentGame != 0, game::defaults(),
+                                                    Application::windowHeight);
+                setAim(game::profiles().aim(launch.pc, this->app.app_id));
+                aimChanged = false;
                 if (initial.valid()) {
                     session->setInitialProfile(initial);
                     rememberProfile = !server.currentGame &&
@@ -204,7 +213,7 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
     static bool lMouseKeyUsed = false;
     addGestureRecognizer(new FingersGestureRecognizer([](){
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-                             if (MoonlightInputManager::instance().precision) return -1;
+                             if (MoonlightInputManager::instance().localTouchMode()) return -1;
 #endif
                              return Settings::instance().get_keyboard_fingers();
                          }, [this] { addKeyboard(); }));
@@ -213,7 +222,7 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
         new ClickGestureRecognizer(1, [](TapGestureStatus status) {
             if (Settings::instance().touchscreen_mouse_mode()
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-                || MoonlightInputManager::instance().precision
+                || MoonlightInputManager::instance().localTouchMode()
 #endif
             ) return;
 
@@ -229,7 +238,7 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
         new ClickGestureRecognizer(2, [](TapGestureStatus status) {
             if (Settings::instance().touchscreen_mouse_mode()
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-                || MoonlightInputManager::instance().precision
+                || MoonlightInputManager::instance().localTouchMode()
 #endif
             ) return;
 
@@ -259,7 +268,7 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
 
             if (Settings::instance().touchscreen_mouse_mode()
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-                || MoonlightInputManager::instance().precision
+                || MoonlightInputManager::instance().localTouchMode()
 #endif
             ) return;
 
@@ -294,7 +303,7 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
             [this](TwoFingerScrollState state) {
                 if (Settings::instance().touchscreen_mouse_mode()
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-                || MoonlightInputManager::instance().precision
+                || MoonlightInputManager::instance().localTouchMode()
 #endif
             ) return;
 
@@ -358,6 +367,9 @@ void StreamingView::onFocusGained() {
     if (terminated || session->is_terminated()) return;
 #endif
     MoonlightInputManager::instance().setInputEnabled(true);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    refreshWheel();
+#endif
     MoonlightInputManager::instance().setRumbleEnabled(windowFocused && !terminated);
 
     if (!blocked) {
@@ -381,6 +393,9 @@ void StreamingView::onFocusGained() {
 }
 
 void StreamingView::onFocusLost() {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    cancelWheel();
+#endif
 #ifdef __SWITCH2__
     if (auto* context = Switch2VulkanContext::current())
         context->setFrameDriven(false);
@@ -412,7 +427,10 @@ void StreamingView::onWindowFocusChanged(bool focused) {
 
     windowFocused = focused;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    if (!focused) cancelCommands();
+    if (!focused) {
+        cancelWheel();
+        cancelCommands();
+    }
 #endif
     Logger::info("StreamingView: window focus {}", focused ? "gained" : "lost");
 
@@ -475,6 +493,7 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
     if (controlGeneration != session->generation()) {
         // Never forward a previous session's pending contacts to a new host.
         MoonlightInputManager::instance().resetPad();
+        cancelWheel();
         controlGeneration = session->generation();
         cancelCommands();
         if (abrChannel) abrChannel->cancelled = true;
@@ -498,11 +517,23 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
         nvgFontFaceId(vg, Application::getFont(FONT_REGULAR));
         nvgTextAlign(vg, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
         nvgBeginPath(vg);
-        nvgRoundedRect(vg, width - 84, 12, 70, 30, 6);
+        nvgRoundedRect(vg, width - 151, 12, 137, 30, 6);
         nvgFillColor(vg, nvgRGBA(175, 0, 22, 230));
         nvgFill(vg);
         nvgFillColor(vg, nvgRGBA(255, 255, 255, 255));
-        nvgText(vg, width - 29, 27, "MIC", nullptr);
+        nvgText(vg, width - 102, 27, "MIC", nullptr);
+        const auto level = headset::outputPeak();
+        const float fraction = std::sqrt(float(level) / 32768.f);
+        nvgBeginPath(vg);
+        nvgRoundedRect(vg, width - 92, 23, 66, 8, 4);
+        nvgFillColor(vg, nvgRGBA(0, 0, 0, 110));
+        nvgFill(vg);
+        if (fraction > 0) {
+            nvgBeginPath(vg);
+            nvgRoundedRect(vg, width - 92, 23, 66 * fraction, 8, 4);
+            nvgFillColor(vg, level >= 31600 ? nvgRGB(255, 210, 56) : nvgRGB(255, 255, 255));
+            nvgFill(vg);
+        }
         nvgRestore(vg);
     }
     if (adaptiveEnabled() && blocked && session->is_active() && !bitratePending) sampleAdaptive();
@@ -511,13 +542,19 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
     updateClocks();
 #endif
 
-    if (!tempInputLock && session->is_active())
-        handleInput();
-    handleDisconnectCombo();
-    if (terminated)
-        return;
-    handleOverlayCombo();
-    handleMouseInputCombo();
+    bool localWheel = false;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    localWheel = handleWheel();
+#endif
+    if (!localWheel) {
+        if (!tempInputLock && session->is_active())
+            handleInput();
+        handleDisconnectCombo();
+        if (terminated)
+            return;
+        handleOverlayCombo();
+        handleMouseInputCombo();
+    }
 
     if (session->connection_status_is_poor()) {
         nvgFontSize(vg, 20);
@@ -547,6 +584,20 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     showStats = showStats && session->is_active();
     const bool detailed = statsMode == StreamStatsMode::DETAILED;
+    if (lastStatsMode != statsMode) {
+        lastStatsMode = statsMode;
+        statsText.clear();
+    }
+    const bool line = showStats && statsMode == StreamStatsMode::LINE;
+    const bool measureLow = line && (preferences.metrics & vplus::Low);
+    if (measureLow != collectingPresented) {
+        collectingPresented = measureLow;
+        AVFrameHolder::instance().collectPresented(measureLow);
+    }
+    if (line) {
+        drawLine(vg, width, height);
+        showStats = false;
+    }
     if (collectingTiming != detailed) {
         collectingTiming = detailed;
         AVFrameHolder::instance().collectTiming(detailed);
@@ -584,6 +635,9 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
         nvgTextBox(vg, 20, 30, width, statsText.c_str(), nullptr);
     }
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (wheel.blocking()) drawWheel(vg, width, height);
+#endif
     Box::draw(vg, x, y, width, height, style, ctx);
 }
 
@@ -1091,13 +1145,18 @@ void StreamingView::terminate(bool terminateApp) {
     profile.kbps = launch.rememberedBitrate(profile.kbps);
     profile.automaticFec = profile.automaticFec && foundationFecActive();
     const bool save = rememberProfile && session->is_active() && !session->is_terminated() &&
-                      profile.valid() && !launch.pc.empty();
+                      profile.valid() && !launch.pc.empty() && !launch.temporaryDisplay;
 #endif
 
     MoonlightInputManager::instance().setRumbleEnabled(false);
     session->stop(terminateApp);
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (save && !game::profiles().save(launch.pc, app.app_id, profile))
+        brls::Application::notify("app_list/save_failed"_i18n);
+    if (toolsChanged && !game::profiles().saveTools(preferences))
+        brls::Application::notify("app_list/save_failed"_i18n);
+    if (lineChanged) Settings::instance().save();
+    if (aimChanged && !launch.pc.empty() && !game::profiles().saveAim(launch.pc, app.app_id, motion))
         brls::Application::notify("app_list/save_failed"_i18n);
 #else
     bool hasOverlays =
@@ -1307,6 +1366,12 @@ void StreamingView::onLayout() {
 StreamingView::~StreamingView() {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (collectingTiming) AVFrameHolder::instance().collectTiming(false);
+    if (collectingPresented) AVFrameHolder::instance().collectPresented(false);
+    cancelWheel();
+    MoonlightInputManager::instance().wheelEnabled = false;
+    headset::setGainDb(0);
+    MoonlightInputManager::instance().setAim({});
+    MoonlightInputManager::instance().setZoom(0);
     cancelCommands();
     if (abrChannel) abrChannel->cancelled = true;
 #endif

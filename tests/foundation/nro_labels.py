@@ -4,8 +4,10 @@
 from collections import Counter
 import json
 from pathlib import Path
+import re
 import struct
 import sys
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 TITLE = "Moonlight V+"
@@ -15,6 +17,38 @@ AUTHORS = "XITRIX & zenaror"
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def check_overlay(romfs):
+    """A missing view or a wrong widget type would break the lazy tab on first use."""
+    views = ROOT / "resources/xml/views/ingame_overlay"
+    required = {"aim_mode", "aim_speed", "aim_axis", "local_zoom", "corner",
+                "north", "east", "south", "west"}
+    switches = {"show_line", "rates", "received", "low", "host", "network", "decode", "use_wheel"}
+    ui = (views / "tools_tab.xml").read_text()
+    for name in ("tools_tab", "foundation_tab"):
+        raw = (views / f"{name}.xml").read_bytes()
+        require(raw in romfs, f"Missing or stale {name} in the NRO")
+        tree = ET.fromstring(b'<layout xmlns:brls="brls">' + raw + b'</layout>')
+        cells = [(e.attrib["id"], e.tag.split("}")[-1]) for e in tree.iter() if "id" in e.attrib]
+        require(len(cells) == len(dict(cells)), f"Duplicate id in {name}")
+        if name == "tools_tab":
+            expected = dict.fromkeys(required, "SelectorCell")
+            expected.update(dict.fromkeys(switches, "BooleanCell"))
+            require(dict(cells) == expected, "Unexpected V+ controls")
+        else:
+            require(dict(cells).get("mic_gain") == "SelectorCell", "Missing TRRS gain selector")
+
+    for path in ("views/stream_tools", "ingame_overlay_view", "settings_tab", "views/game_profile"):
+        ui += (ROOT / f"app/src/{path}.cpp").read_text()
+    keys = set(re.findall(r'vplus/([a-z_]+)', ui))
+    for lang in ("pt-BR", "en-US"):
+        strings = json.loads((ROOT / f"resources/i18n/{lang}/main.json").read_text(encoding="utf-8-sig"))
+        require(keys and all(strings["vplus"].get(k) for k in keys), f"Missing V+ labels in {lang}")
+        require(strings["probe"]["profile_once"] and
+                strings["probe"]["profile_description"].format(540, 60, 4.5).count("540") == 1,
+                f"Invalid temporary profile prompt in {lang}")
+    print(f"PASS {len(required | switches)} V+ controls, TRRS gain and {len(keys)} labels in both languages")
 
 
 def check(nro):
@@ -39,6 +73,7 @@ def check(nro):
     require(count > 0 and nacp[0] != 0, "Missing default NACP title")
 
     romfs = assets[files:files + length]
+    check_overlay(romfs)
     source = ROOT / "resources" / "i18n"
     labels = Counter()
     for path in sorted(source.glob("*/main.json")):

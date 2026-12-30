@@ -4,6 +4,7 @@
 
 #include <borealis/core/application.hpp>
 #include "DKVideoRenderer.hpp"
+#include "switch/LocalZoom.hpp"
 #include "Settings.hpp"
 #include <borealis/platforms/switch/switch_platform.hpp>
 
@@ -742,9 +743,10 @@ bool DKVideoRenderer::submitUpscalingPresentPass() {
 
     const auto ditheringStageStart = PostProcessClock::now();
     presentCmdbuf.bindRenderTargets(&colorTarget, &depthTarget);
-    presentCmdbuf.setViewports(
-        0, {{{0.0f, 0.0f, static_cast<float>(m_screen_width),
-              static_cast<float>(m_screen_height), 0.0f, 1.0f}}});
+    // Keep the intermediate images and sharpening kernel at their original
+    // size. Crop only the last pass, before Borealis draws the menus.
+    const auto view = vplus::zoom().viewport(m_screen_width, m_screen_height);
+    presentCmdbuf.setViewports(0, {{{view.x, view.y, view.width, view.height, 0.f, 1.f}}});
     presentCmdbuf.setScissors(
         0, {{{0, 0, static_cast<uint32_t>(m_screen_width),
               static_cast<uint32_t>(m_screen_height)}}});
@@ -763,6 +765,8 @@ bool DKVideoRenderer::submitUpscalingPresentPass() {
         m_video_render_stats_progress.dithered_frames++;
     }
 
+    if (vplus::zoom().scale() > 1)
+        presentCmdbuf.setViewports(0, {{{0, 0, float(m_screen_width), float(m_screen_height), 0, 1}}});
     queue.submitCommands(presentCmdMemRing.end(presentCmdbuf));
     return true;
 }
@@ -1122,6 +1126,29 @@ void DKVideoRenderer::releaseImageSlots() {
 int frames = 0;
 uint64_t timeCount = 0;
 
+void DKVideoRenderer::submitDirect() {
+    if (vplus::zoom().scale() <= 1) {
+        queue.submitCommands(cmdlist);
+        return;
+    }
+    // The direct decode list inherits the current framebuffer viewport.
+    // Wrap it in an existing fenced ring slice, never mutate an in-flight
+    // static list or the shared vertices. Keep the screen scissor in place.
+#ifdef SUPPORT_UPSCALING
+    auto& ring = presentCmdMemRing;
+    auto& commands = presentCmdbuf;
+#else
+    auto& ring = updateCmdMemRing;
+    auto& commands = updateCmdbuf;
+#endif
+    const auto view = vplus::zoom().viewport(m_screen_width, m_screen_height);
+    ring.begin(commands);
+    commands.setViewports(0, {{{view.x, view.y, view.width, view.height, 0.f, 1.f}}});
+    commands.callList(cmdlist);
+    commands.setViewports(0, {{{0, 0, float(m_screen_width), float(m_screen_height), 0, 1}}});
+    queue.submitCommands(ring.end(commands));
+}
+
 void DKVideoRenderer::draw(NVGcontext* vg, int width, int height, AVFrame* frame,
                            int imageFormat) {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
@@ -1171,13 +1198,13 @@ void DKVideoRenderer::draw(NVGcontext* vg, int width, int height, AVFrame* frame
                 m_video_render_stats_progress.post_processed_frames++;
             }
         } else {
-            queue.submitCommands(cmdlist);
+            submitDirect();
             // Start the GPU on the video now instead of when the UI frame
             // is submitted at the end of the draw.
             vctx->queueFlush();
         }
 #else
-        queue.submitCommands(cmdlist);
+        submitDirect();
         vctx->queueFlush();
 #endif
     }

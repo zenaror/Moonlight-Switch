@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "GameProfiles.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -38,8 +39,36 @@ int Profile::displayHeight(int nativeHeight) const {
     return height == -1 ? (nativeHeight * scale + 50) / 100 : height;
 }
 
+std::optional<Profile> Launch::alternative(int nativeHeight) const {
+    if (!profile.valid() || (nativeHeight != 720 && nativeHeight != 1080) ||
+        suggestedKbps < 500 || suggestedKbps >= profile.kbps) return {};
+    const int requested = profile.displayHeight(nativeHeight);
+    // Approximate starting points at 60 Hz. Prefer preserving the cadence
+    // down to 540p, then try 30 Hz. Never raise the original resolution,
+    // frame rate or bitrate. This is a suggestion, not a decoder limit.
+    struct Preset { int lines, kbps; };
+    constexpr Preset presets[] = {{1080, 12000}, {720, 6000}, {540, 3500},
+                                  {480, 2600}, {360, 1500}};
+    for (const int hz : {profile.fps, 30}) {
+        for (const auto& p : presets) {
+            if (p.lines > std::min(requested, nativeHeight) ||
+                (hz > 30 && p.lines < std::min(540, requested)) ||
+                suggestedKbps * 60 < p.kbps * hz) continue;
+            if (requested == p.lines && profile.fps == hz) return {};
+            Profile value = profile;
+            value.height = p.lines;
+            value.scale = 100;
+            value.fps = hz;
+            value.kbps = suggestedKbps;
+            value.mode = foundation::AbrMode::Off;
+            return value;
+        }
+    }
+    return {};
+}
+
 Profile Launch::resolve(const std::string& connectedPC, const std::string& route,
-                        bool resuming, const Profile& global) {
+                        bool resuming, const Profile& global, int nativeHeight) {
     if (pc != connectedPC || resuming || !profile.valid()) {
         profile = global;
         suggestedKbps = 0;
@@ -47,6 +76,13 @@ Profile Launch::resolve(const std::string& connectedPC, const std::string& route
     pc = connectedPC;
     if (endpoint != route || suggestedKbps < 500 || suggestedKbps >= profile.kbps)
         suggestedKbps = 0;
+    if (temporaryDisplay) {
+        if (temporaryDisplay == nativeHeight) {
+            if (const auto value = alternative(nativeHeight)) return *value;
+        }
+        temporaryDisplay = 0;
+        suggestedKbps = 0;
+    }
     Profile initial = profile;
     if (suggestedKbps) initial.kbps = suggestedKbps;
     return initial;
@@ -108,12 +144,17 @@ struct Profiles::Data {
         if (json_equal(old, entry.get())) return true;
         Json copy(json_copy(root.get()), json_decref);
         if (!copy) return false;
-        auto* items = json_copy(section(name));
+        // B64 and earlier have only games and links. Extend lazily. A
+        // malformed optional section must not be overwritten on load.
+        auto* original = section(name);
+        if (original && !json_is_object(original)) return false;
+        auto* items = original ? json_copy(original) : json_object();
         if (!items || json_object_set_new(copy.get(), name, items) != 0) return false;
         if (json_is_null(entry.get())) {
             if (json_object_del(items, id.c_str()) != 0) return false;
         } else if (json_object_set(items, id.c_str(), entry.get()) != 0) return false;
-        if (json_object_size(json_object_get(copy.get(), "games")) > maxGames ||
+        if (json_object_size(json_object_get(copy.get(), "aim")) > maxGames ||
+            json_object_size(json_object_get(copy.get(), "games")) > maxGames ||
             json_object_size(json_object_get(copy.get(), "links")) > maxHosts ||
             json_dumpb(copy.get(), nullptr, 0, JSON_COMPACT) > maxBytes ||
             fileExists(temporary) || fileExists(previous)) return false;
@@ -169,6 +210,47 @@ bool Profiles::save(const std::string& pc, int app, const Profile& p) {
 
 bool Profiles::forget(const std::string& pc, int app) {
     return identifier(pc) && app > 0 && data->update("games", key(pc, app), json_null());
+}
+
+vplus::Aim Profiles::aim(const std::string& pc, int app) const {
+    if (!identifier(pc) || app <= 0) return {};
+    auto* row = json_object_get(data->section("aim"), key(pc, app).c_str());
+    json_int_t mode, sensitivity, invert;
+    if (json_unpack(row, "{s:I,s:I,s:I}", "mode", &mode, "sensitivity", &sensitivity, "invert", &invert) ||
+        mode < 0 || mode > int(vplus::AimMode::Stick) || sensitivity < 50 || sensitivity > 200 ||
+        invert < 0 || invert > 3) return {};
+    const vplus::Aim value{vplus::AimMode(mode), int(sensitivity), int(invert)};
+    return value.valid() ? value : vplus::Aim{};
+}
+
+bool Profiles::saveAim(const std::string& pc, int app, const vplus::Aim& value) {
+    if (!identifier(pc) || app <= 0 || !value.valid()) return false;
+    return data->update("aim", key(pc, app),
+        json_pack("{s:i,s:i,s:i}", "mode", int(value.mode), "sensitivity", value.sensitivity,
+                  "invert", value.invert));
+}
+
+vplus::Preferences Profiles::tools() const {
+    auto* row = json_object_get(data->section("tools"), "local");
+    json_int_t corner, metrics, actions[4];
+    int enabled;
+    if (json_unpack(row, "{s:I,s:I,s:b,s:[I,I,I,I!]}", "corner", &corner, "metrics", &metrics,
+                    "wheel", &enabled, "actions", &actions[0], &actions[1], &actions[2], &actions[3]) ||
+        corner < 0 || corner > 3 || metrics < 0 || metrics > vplus::allMetrics) return {};
+    vplus::Preferences value{int(corner), unsigned(metrics), bool(enabled)};
+    for (size_t i = 0; i < value.actions.size(); ++i) {
+        if (actions[i] < 0 || actions[i] > int(vplus::Action::None)) return {};
+        value.actions[i] = vplus::Action(actions[i]);
+    }
+    return value;
+}
+
+bool Profiles::saveTools(const vplus::Preferences& value) {
+    if (!value.valid()) return false;
+    const auto& a = value.actions;
+    return data->update("tools", "local",
+        json_pack("{s:i,s:i,s:b,s:[i,i,i,i]}", "corner", value.corner, "metrics", int(value.metrics),
+                  "wheel", value.wheel, "actions", int(a[0]), int(a[1]), int(a[2]), int(a[3])));
 }
 
 bool Profiles::measured(const std::string& pc, const std::string& endpoint,
