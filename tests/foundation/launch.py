@@ -1,4 +1,4 @@
-"""Exercise the GameStream launch and resume paths with in-memory replies."""
+"""Exercise GameStream launch, resume and quit with in-memory replies."""
 from pathlib import Path
 import os
 import subprocess
@@ -14,6 +14,7 @@ STUBS = r"""
 #include "errors.h"
 #include "http.h"
 #include "Bitrate.hpp"
+#include "SessionReply.hpp"
 #include <cassert>
 #include <cstring>
 #include <cstdio>
@@ -26,7 +27,7 @@ STUBS = r"""
 std::string info, response, request;
 bool bitrate = false;
 int readStatus = GS_OK;
-int probes = 0;
+int probes = 0, requests = 0;
 bool foundation::supportsBitrate(const Endpoint& endpoint, AbrCapabilities& caps) {
     ++probes;
     if (bitrate) caps = {true, 30000};
@@ -36,6 +37,7 @@ bool foundation::supportsBitrate(const Endpoint& endpoint, AbrCapabilities& caps
 int http_request(const std::string& url, Data* out, HTTPRequestTimeout,
                  const std::atomic_bool*, const std::string& pin) {
     assert(pin == "test-pin");
+    ++requests;
     request = url;
     if (readStatus != GS_OK) return readStatus;
     auto& reply = url.find("/serverinfo?") != std::string::npos ? info : response;
@@ -51,7 +53,8 @@ struct CryptoManager {
     }
 };
 const char* LiGetLaunchUrlQueryParameters() { return "&existing=1"; }
-void gs_set_error(std::string) {}
+std::string lastError;
+void gs_set_error(std::string error) { lastError = error; }
 """
 
 SCENARIOS = r"""
@@ -146,6 +149,60 @@ int main() {
     assert(run("<resume>0</resume>") == GS_FAILED && server.bitrateClient.empty());
     assert(run(launch) == GS_OK && request.find("/resume?") != std::string::npos);
     assert(run("<resume>0</resume><gamesession>1</gamesession>") == GS_FAILED);
+    // A 200 status alone doesn't confirm an action. Keep the last working
+    // URL and the host's game ID until an unambiguous response arrives.
+    for (const std::string tag : {"gamesession", "resume", "cancel"}) {
+        const bool quit = tag == "cancel";
+        const int game = tag == "gamesession" ? 0 : 15;
+        server.currentGame = game;
+        const auto previousUrl = server.sessionUrl;
+        const auto previousClient = server.bitrateClient;
+        assert(previousUrl);
+        auto submit = [&](const std::string& answer) {
+            const int before = requests;
+            response = "<root status_code=\"200\">" + answer + "</root>";
+            const int result = quit ? gs_quit_app(&server) : gs_start_app(&server, &config, 7, false, false, 1);
+            assert(requests == before + 1);
+            assert(request.find(quit ? "/cancel?" : game ? "/resume?" : "/launch?") != std::string::npos);
+            return result;
+        };
+        auto flag = [&](const std::string& value) { return "<" + tag + ">" + value + "</" + tag + ">"; };
+        for (const auto& invalid : {std::string{}, flag(""), flag("\t0 \n"), flag("?"), flag("2"),
+                 flag("11"), flag("1") + flag(""), flag("<value>1</value>"),
+                 "<info>" + flag("1") + "</info>", flag("0") + flag("1")}) {
+            lastError.clear();
+            assert(submit(invalid + "<sessionUrl0>rtsp://other.test</sessionUrl0>") == GS_FAILED);
+            assert(!lastError.empty() && server.currentGame == game);
+            assert(server.sessionUrl == previousUrl && server.serverInfo.rtspSessionUrl == previousUrl->c_str());
+            assert(quit ? server.bitrateClient == previousClient : server.bitrateClient.empty());
+        }
+        assert(submit(quit ? "<resume>1</resume>" : "<cancel>1</cancel>") == GS_FAILED);
+        if (tag == "resume") {
+            assert(submit(flag("") + "<gamesession>1</gamesession>") == GS_FAILED);
+            assert(submit(flag("1") + "<gamesession>0</gamesession>") == GS_FAILED);
+        }
+        assert(submit("<appInstance>A</appInstance>" + flag("\r\n 1\t") +
+                      "<sessionUrl0>rtsp://host.test:48010</sessionUrl0>") == GS_OK);
+        assert(server.currentGame == (game ? game : 7));
+        if (quit) {
+            assert(server.bitrateClient == previousClient && server.sessionUrl == previousUrl);
+        } else {
+            assert(!server.bitrateClient.empty());
+            assert(!strcmp(server.serverInfo.rtspSessionUrl, "rtsp://host.test:48010"));
+        }
+    }
+    // A shortcut for app 7 cannot replace the currently running app 15.
+    assert(run(launch) == GS_OK && server.currentGame == 15);
+    assert(request.find("/resume?") != std::string::npos && request.find("appid=") == std::string::npos);
+    assert(run(resume) == GS_OK && server.currentGame == 15);
+    for (const std::string bad : {"<root status_code=\"403\"><cancel>1</cancel></root>",
+                                  "<root status_code=\"200\"><cancel>1</cancel>"}) {
+        response = bad;
+        assert(gs_quit_app(&server) != GS_OK && server.currentGame == 15);
+    }
+    readStatus = GS_TIMEOUT;
+    assert(gs_quit_app(&server) == GS_TIMEOUT && server.currentGame == 15);
+    readStatus = GS_OK;
     // A partial /serverinfo must fail discovery instead of throwing in
     // the XML reader or passing a zero codec mask to common-c.
     const std::string mask = "<ServerCodecModeSupport>3</ServerCodecModeSupport>";
@@ -166,6 +223,7 @@ def main():
     harness += method(client, "static int load_serverinfo(")
     harness += method(client, "int gs_applist(")
     harness += method(client, "int gs_start_app(")
+    harness += method(client, "int gs_quit_app(")
     with tempfile.TemporaryDirectory() as tmp:
         binary = Path(tmp) / "test"
         (Path(tmp) / "borealis.hpp").write_text(

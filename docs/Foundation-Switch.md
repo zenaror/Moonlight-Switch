@@ -16,6 +16,8 @@ Testamos o Foundation em um Switch de primeira geração, no portátil e no dock
 
 **Reconexão.** Na B50, um indicador de espera substitui os dados da transmissão anterior. Se a tentativa falhar, o cliente informa quando o pedido excedeu o tempo de espera. Confira se o jogo continua aberto no PC e tente novamente pela lista. O cliente não relança o jogo por conta própria.
 
+**Confirmação do Foundation.** A B60 exige confirmação ao iniciar, retomar ou encerrar um jogo. Se a resposta chegar vazia ou contraditória, atualize a lista com **X** para verificar o estado do jogo antes de tentar novamente. Se um atalho retomar outro jogo que já estava aberto, o cliente mantém o identificador desse jogo. A correção foi verificada em testes locais no PC. A última transmissão no Switch usou a B59.
+
 **Quedas em sequência.** Na B56, se a conexão volta mas o vídeo continua falhando, o Switch faz até três retomadas automáticas. Se a falha persistir, ele para a transmissão e mostra um aviso. Feche o aviso para voltar à lista. O jogo no PC não recebe uma ordem de encerramento. O contador zera quando a mesma conexão entrega o equivalente a um segundo de quadros novos, por exemplo, 60 quadros a 60 FPS. A troca de perfil ou FEC, a preparação do microfone e o repouso também zeram o contador. Uma falha no próprio pedido de retomada continua sendo informada de imediato.
 
 **Interrupção com o menu aberto.** A partir da B55, se a sessão terminar com uma janela de ajuste sobre o menu, o cliente fecha as janelas em ordem e descarta a prévia pendente. Se aparecer um aviso de erro, feche-o para voltar à lista. Essa saída não pede para encerrar o jogo no PC.

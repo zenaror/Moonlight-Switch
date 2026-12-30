@@ -58,3 +58,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B57** — verifica a gravação das configurações gerais antes de substituir o arquivo anterior. Se o processo parar durante a troca, o cliente procura a última versão confirmada. Um arquivo principal ilegível fica preservado.
 - **B58** — ao perder o foco, o teclado virtual solta teclas e modificadores, encerra o pulso local de vibração e descarta toques interrompidos. Ao voltar, solte o botão de confirmação antes de pressioná-lo de novo.
 - **B59** — solta também os atalhos X, Y, L e R ao interromper ou fechar o teclado. Mantém os toques rápidos e evita uma segunda pressão quando o dedo já segura a mesma tecla na tela.
+- **B60** — trata respostas vazias do PC, exige confirmação do Foundation ao iniciar, retomar ou encerrar o jogo e preserva o identificador do jogo ativo ao retomar por outro atalho. Testada localmente no PC. Validação física pendente.

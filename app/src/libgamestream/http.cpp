@@ -157,12 +157,21 @@ int http_request(const std::string& url, Data* data,
         return GS_OUT_OF_MEMORY;
     }
 
-    *data = Data(http_data->memory, http_data->size);
-
-    if (http_data->size > 3000) {
-        brls::Logger::info("Curl: Response: Ok");
-    } else {
-        brls::Logger::info("Curl: Response:\n{}", http_data->memory);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // With no response body curl never ran the write callback. Keep an
+    // initialized empty Data for the caller and don't log the unused buffer.
+    if (!http_data->size) {
+        *data = Data();
+        brls::Logger::info("Curl: Empty response");
+    } else
+#endif
+    {
+        *data = Data(http_data->memory, http_data->size);
+        if (http_data->size > 3000) {
+            brls::Logger::info("Curl: Response: Ok");
+        } else {
+            brls::Logger::info("Curl: Response:\n{}", http_data->memory);
+        }
     }
 
     free(http_data->memory);

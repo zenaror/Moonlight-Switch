@@ -18,7 +18,7 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 `pacing.py` replays bursts, gaps and resynchronization through the frame queue with a synthetic clock. It compares the frame and depth at each draw with timing counters disabled and enabled, using both ownership paths. It also checks 45 combinations of 30, 59.94 and 60 Hz sources, arrival phases and jitter on a buffered 60 Hz display. It cannot measure GPU load or display latency.
 
-`launch.py` passes synthetic server information and launch responses to the client's GameStream functions. The HTTP adapter, bitrate probe and random bytes are stubs. It checks the absence of extra query parameters without negotiated support, separate display and bitrate support, fresh session names, and the lifetime of the optional RTSP URL across repeated reconnects. No server is contacted.
+`launch.py` passes synthetic server information and session responses to the client's GameStream functions. The HTTP adapter, bitrate probe and random bytes are stubs. It checks the absence of extra query parameters without negotiated support, separate display and bitrate support, fresh session names and the lifetime of the optional RTSP URL across repeated reconnects. It also checks missing, repeated and conflicting acknowledgments and the game ID when a shortcut resumes a different app. No server is contacted.
 
 `headset.cpp` runs the actual capture thread with synthetic sample markers and stubs for audio input, Opus and transport. It checks pending buffers across mute, mute during an encode, capture format, setup failures, shutdown and retry. No audio device is opened.
 
@@ -61,9 +61,15 @@ Install the libcurl and OpenSSL development packages and the OpenSSL command-lin
 ```bash
 python3 -B tests/foundation/https_loopback.py
 SANITIZE=1 python3 -B tests/foundation/https_loopback.py
+python3 -B tests/foundation/session_loopback.py
+SANITIZE=1 python3 -B tests/foundation/session_loopback.py
 ```
 
-This test runs the Switch HTTP adapter against a local HTTPS server. It creates temporary client and server identities, uses loopback only and leaves the real pairing untouched. It checks the public key pin, probe size and nonce, cancellation, connection reuse and the order of bitrate and ABR requests. Only the specific disabled-controller response should switch a running ABR session to local control. The server also returns a valid XML body with a failed HTTP status to check that a failed bitrate restore stays visible.
+Both scripts create temporary client and server identities, use loopback only and leave real pairings untouched.
+
+`https_loopback.py` checks the Switch Foundation HTTP adapter, public key pin, probe size and nonce, cancellation, connection reuse and the order of bitrate and ABR requests. Only the specific disabled-controller response should switch a running ABR session to local control. The server also returns a valid XML body with a failed HTTP status to check that a failed bitrate restore stays visible.
+
+`session_loopback.py` uses the GameStream HTTP adapter, XML reader and session functions. It tries an empty body, a missing acknowledgment, truncated XML and a valid reply for each of launch, resume and quit. It checks the 12 requests in order and verifies the game ID after each response. The bitrate probe, random bytes and logging are stubs. This test does not start a video stream.
 
 ## Controlled video packet loss
 

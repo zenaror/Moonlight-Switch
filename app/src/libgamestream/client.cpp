@@ -19,6 +19,7 @@
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "../foundation/Bitrate.hpp"
+#include "../foundation/SessionReply.hpp"
 #endif
 #include "Settings.hpp"
 #include "client.h"
@@ -654,17 +655,31 @@ int gs_start_app(PSERVER_DATA server, STREAM_CONFIGURATION* config, int appId,
 
     // A successful HTTP transfer can still carry a rejected launch or
     // resume. Commit the session only when the host accepts the request.
-    if (server->currentGame != 0) {
-        ret = xml_search(data, "resume", &result);
-        if (ret != GS_OK) return ret;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (server->foundationCandidate) {
+        const auto action = server->currentGame ? foundation::SessionAction::Resume
+                                                : foundation::SessionAction::Launch;
+        if (!foundation::sessionAccepted({reinterpret_cast<const char*>(data.bytes()), data.size()}, action)) {
+            gs_set_error("The host did not confirm the streaming session.");
+            return GS_FAILED;
+        }
+        // /resume has no appid. A shortcut for another game cannot change
+        // the identity reported by the host, including for the quit poll.
+        if (!server->currentGame) server->currentGame = appId;
+    } else
+#endif
+    {
+        if (server->currentGame != 0) {
+            ret = xml_search(data, "resume", &result);
+            if (ret != GS_OK) return ret;
+        }
+        if (result.empty()) {
+            ret = xml_search(data, "gamesession", &result);
+            if (ret != GS_OK) return ret;
+        }
+        if (result == "0") return GS_FAILED;
+        server->currentGame = appId;
     }
-    if (result.empty()) {
-        ret = xml_search(data, "gamesession", &result);
-        if (ret != GS_OK) return ret;
-    }
-    if (result == "0") return GS_FAILED;
-
-    server->currentGame = appId;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     server->bitrateClient = std::move(bitrateClient);
 #endif
@@ -692,6 +707,18 @@ int gs_quit_app(PSERVER_DATA server) {
                             server->pinnedKey)) != GS_OK)
         goto exit;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (server->foundationCandidate) {
+        ret = xml_status(data);
+        if (ret != GS_OK) return ret;
+        if (!foundation::sessionAccepted({reinterpret_cast<const char*>(data.bytes()), data.size()},
+                                         foundation::SessionAction::Cancel)) {
+            gs_set_error("The host did not confirm the quit request.");
+            return GS_FAILED;
+        }
+        return GS_OK;
+    }
+#endif
     if ((ret = xml_status(data) != GS_OK)) {
         goto exit;
     } else if ((ret = xml_search(data, "cancel", &result)) != GS_OK) {
