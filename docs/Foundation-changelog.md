@@ -71,3 +71,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B70** — o bitrate comum acompanha mudanças de resolução, FPS e escala nativa. O ajuste é opcional e permite editar a barra à mão. Recomenda 10 Mbps em 720p60 e 20 Mbps em 1080p60. Preserva a base do ABR e as escolhas temporárias do teste de rede.
 - **B71** — o Deko3D descarta quadros sem mapeamento de imagem, refaz os dois planos depois de uma atualização parcial e reserva as posições das texturas antes de alocar os comandos. A causa da tela laranja continua em aberto.
 - **B72** — o contador de quadros novos, a latência e a recuperação passam a considerar o envio do desenho final. Se o Deko3D recusar todos os desenhos por dez segundos seguidos, o cliente usa a mesma regra de até três retomadas das falhas de vídeo nas sessões com FEC v1.
+- **B73** — ao retomar, o painel descarta a amostra de desenho anterior e exclui a pausa do cálculo de FPS. Uma conexão nova começa com a própria contagem de perdas.

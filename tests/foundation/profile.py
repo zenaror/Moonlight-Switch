@@ -155,9 +155,14 @@ static void rejectedDraws() {
         frames(s, 500, true);
         fakeMs += 2000;
         frames(s, 500, true); // scheduler pause
+        s.m_session_stats.video_render_stats.rendered_fps = 60;
+        s.m_session_stats.video_decode_stats.network_dropped_frames = 17;
+        s.m_last_stats_update_ms = fakeMs;
         s.set_suspended(true);
         frames(s, 900, true);
         s.set_suspended(false);
+        assert(!s.m_last_stats_update_ms && !s.m_session_stats.video_render_stats.rendered_fps);
+        assert(s.m_session_stats.video_decode_stats.network_dropped_frames == 17);
         assert(starts == before && !s.is_terminated());
         for (int attempt = 0; attempt < 4; ++attempt) {
             // 10 s of uninterrupted rejections with a live UI. An old

@@ -64,6 +64,8 @@ The same test runs the Switch 1 exit path against a simulated activity stack. It
 
 A refused final pass after a successful intermediate pass must keep the submission count unchanged. `pacing.py` covers a rejected picture later submitted on a hold, one skip on replacement, latency, 1% lows and queue resets. `profile.py` exercises the ten-second draw timeout and the common retry limit at 30, 40 and 60 FPS. It includes an unavailable window, suspension, a scheduler gap and a simultaneous worker request.
 
+The renderer also runs at a simulated 60 Hz before a pause and 30 Hz afterwards. Both a completed measurement and a partial one must be discarded. The first fresh window contains seven submissions over 200 ms. The connection test checks that changing streams clears the per-second loss baseline. The profile test checks that suspending a session clears its display sample while keeping its cumulative network count.
+
 `scripts/foundation-build.sh` also runs `python3 -B tests/foundation/switch_tls.py build/switch/Moonlight.elf` with devkitA64 on PATH. It checks both GameStream error functions in the linked Switch 1 binary for the libnx thread pointer helper and C++ destructor registration. Direct reads of TPIDR_EL0 here can crash the client on a network error. Check timeout handling and thread exit on the console separately.
 
 `nro_labels.py` checks all populated title records and verifies that the staged translations are embedded in the Switch 1 NRO. It checks the app name, author credits and version placeholder and compares the other translation keys to the original resources.

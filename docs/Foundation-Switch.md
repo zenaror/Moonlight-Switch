@@ -8,6 +8,8 @@ O menu de aplicativos mostra **Moonlight V+**. O NRO e a aba **Sobre** identific
 
 Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe o áudio e o vídeo. O cliente pede para retomar o mesmo jogo no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.
 
+**Painel após a retomada na B73.** Ao reconectar ou voltar do repouso, o cliente inicia uma nova medição da taxa de desenho. O intervalo sem transmissão ficava misturado à primeira leitura ou o painel repetia a taxa anterior. Até chegar uma amostra de decodificação ou de desenho, o painel detalhado mostra **N/A**. A contagem de perdas por segundo recomeça ao trocar de conexão.
+
 **Quadros e retomada na B72.** O painel conta uma imagem nova quando o cliente envia o desenho final. Se o primeiro envio falhar, o cliente ainda pode tentar a mesma imagem. Ela conta uma vez se o envio funcionar ou como um descarte se outra imagem tomar o lugar dela antes disso. A latência vai da chegada ao início do desenho aceito. O tempo até a TV exibir a imagem fica fora dessa medida.
 
 Nas conexões com a extensão de FEC v1 do Foundation, dez segundos seguidos de desenhos recusados acionam a retomada. O limite de três tentativas é compartilhado com as falhas de rede e decodificação. A retomada depende de o aplicativo continuar respondendo. A causa da tela laranja segue em aberto.

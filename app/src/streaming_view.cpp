@@ -431,6 +431,7 @@ void StreamingView::onWindowFocusChanged(bool focused) {
     windowFocused = focused;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (!focused) {
+        statsText.clear();
         cancelWheel();
         cancelCommands();
     }
@@ -455,8 +456,12 @@ void StreamingView::onWindowFocusChanged(bool focused) {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 void StreamingView::updateReconnectIndicator() {
     if (controlGeneration != session->generation()) {
-        // The cached HUD and the common-c counters can outlive the stream.
+        // A new stream can publish the same window number as the previous
+        // one. Its first loss delta must start from its own zero baseline.
         statsText.clear();
+        frameCounterSecond = 0;
+        frameCounterLostBase = 0;
+        frameCounterLost = 0;
         if (controlGeneration && !session->is_active() && !reconnectLoading) {
             reconnectLoading = true;
             loader->setHidden(false);
@@ -943,7 +948,12 @@ std::string StreamingView::buildStatsText() {
     const bool recent = stats->video_decode_stats.recent(sampleUs / 1000);
     // Rendering can continue at 60 Hz with no new decode samples. Keep
     // the cumulative counters, but do not present the last rates as live.
-    if (!recent) {
+    if (!recent && !stats->video_render_stats.rendered_frames) {
+        statistics = fmt::format(
+            "Host / incoming / decoding / rendering FPS: N/A (no recent sample)\n"
+            "Frames missing at decoder input: {}\n",
+            stats->video_decode_stats.network_dropped_frames);
+    } else if (!recent) {
         statistics = fmt::format(
             "Host / incoming / decoding FPS: N/A (no recent sample)\n"
             "Rendering frame rate: {:.2f} FPS\n"

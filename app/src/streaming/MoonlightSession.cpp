@@ -776,6 +776,9 @@ void MoonlightSession::set_suspended(bool suspended) {
     if (suspended) {
         headset::stop();
         m_auto_restarts = 0;
+        // A short loss of focus can end before the next HUD refresh.
+        m_session_stats.video_render_stats = {};
+        m_last_stats_update_ms = 0;
     }
 #endif
     brls::Logger::info("MoonlightSession: rendering {}",

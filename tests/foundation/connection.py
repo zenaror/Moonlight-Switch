@@ -282,6 +282,8 @@ struct StreamingView {
     Session* session = &state;
     Loader* loader = &spinner;
     std::string statsText;
+    uint64_t frameCounterSecond = 0;
+    uint32_t frameCounterLostBase = 0, frameCounterLost = 0;
     uint64_t controlGeneration = 0;
     bool reconnectLoading = false, terminated = false, terminationReported = false;
     int exits = 0;
@@ -365,12 +367,17 @@ int main() {
     v.state.active = true;
     v.spinner.setHidden(true);
     v.statsText = "previous FEC";
+    v.frameCounterSecond = 1;
+    v.frameCounterLostBase = 27;
+    v.frameCounterLost = 3;
     v.draw();
     assert(v.spinner.calls == 1 && !v.statsText.empty());
+    assert(v.frameCounterSecond == 1 && v.frameCounterLostBase == 27 && v.frameCounterLost == 3);
     v.state.active = false;
     ++v.state.gen;
     for (int i=0;i<120;++i) v.draw();
     assert(v.spinner.calls == 2 && !v.spinner.hidden && v.statsText.empty());
+    assert(!v.frameCounterSecond && !v.frameCounterLostBase && !v.frameCounterLost);
     ++v.state.gen;
     v.draw();
     assert(v.spinner.calls == 2);

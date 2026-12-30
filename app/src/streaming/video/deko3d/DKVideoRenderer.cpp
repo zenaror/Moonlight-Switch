@@ -1077,6 +1077,10 @@ bool DKVideoRenderer::updateFrameMapping(AVFrame* frame) {
 }
 
 void DKVideoRenderer::invalidateHardwareResources() {
+    // This renderer survives a reconnect or a return from sleep. Neither
+    // a completed measurement nor a partial interval spans that boundary.
+    m_video_render_stats_progress = {};
+    m_video_render_stats_cache = {};
     if (!m_is_initialized) {
         return;
     }

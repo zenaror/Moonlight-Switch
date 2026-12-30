@@ -4,6 +4,8 @@
 
 We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy interrupts audio and video. The client asks the PC to resume the same game. Physical tests use Foundation. Standard Sunshine compatibility checks use simulated responses.
 
+**Statistics after resuming in B73.** The renderer survives a restart. It now discards its published and partial measurements when invalidating the previous frame mappings. The detailed overlay displays **N/A** while both decoder and renderer samples are unavailable. Reconnecting starts a separate loss count for the new stream. A brief loss of focus on the same stream preserves its cumulative packet counters.
+
 **Switch 1 frame submission in B72.** The queue counts a new picture when the renderer submits its final pass. A later draw can still submit a rejected picture once. Replacing it first adds one local skip. The HUD uses the start of the accepted draw for the arrival interval and the 1% low sample. GPU completion and display response are outside that measurement.
 
 On streams advertising FEC control v1, ten seconds of continuously rejected submissions use the same three automatic retries as transport and decoder failures. A successful draw, an empty queue, a missing display, suspension or a scheduling gap over one second interrupts the timer. A local draw failure sends no keyframe request. This path requires a responsive application. Host tests simulate the failures.

@@ -45,8 +45,8 @@ struct Logger {
 
 static bool allocates = true;
 static int creations, frames;
-static uint64_t timeCount;
-uint64_t LiGetMillis() {return 1;}
+static uint64_t timeCount, nowMs = 1;
+uint64_t LiGetMillis() {return nowMs;}
 using PostProcessClock = std::chrono::steady_clock;
 template<class T> uint64_t toMicroseconds(T) {return 1;}
 constexpr int DkMemBlockFlags_CpuUncached=1, DkMemBlockFlags_GpuCached=2, DkMemBlockFlags_Image=4;
@@ -167,6 +167,13 @@ int main() {
         view.m_upscaling_enabled = path == 3;
         Picture a,b;
         b.map.handle = 4;
+        int drawsAtReset = 0;
+        auto reset = [&] {
+            view.invalidateHardwareResources();
+            drawsAtReset = view.queue.draws;
+            assert(!view.m_video_render_stats_progress.rendered_frames);
+            assert(!view.m_video_render_stats_cache.rendered_frames);
+        };
         auto show = [&](Picture& p) {
             const int before = view.queue.draws;
             const bool accepted = view.submitFrame(nullptr,1280,720,&p.frame,0);
@@ -175,12 +182,12 @@ int main() {
             assert(view.updateCmdMemRing.begins == view.updateCmdMemRing.ends);
             assert(view.queue.bindings == view.updateCmdMemRing.ends);
             assert(view.presentations == (path ? view.queue.draws : 0));
-            assert(int(view.m_video_render_stats_progress.rendered_frames) == view.queue.draws);
+            assert(int(view.m_video_render_stats_progress.rendered_frames) == view.queue.draws - drawsAtReset);
         };
         show(a);
         show(a);
         assert(view.queue.draws == 2 && view.context.writes == 2 && view.context.barriers == 1);
-        view.invalidateHardwareResources();
+        reset();
         assert(view.frameMappings.empty() && view.currentMappingIndex == -1);
         a.storage.data = nullptr;
         show(a);
@@ -211,7 +218,7 @@ int main() {
         show(a);
         assert(view.currentMappingIndex == -1 && view.queue.draws == 5);
         view.context.fail = -1;
-        view.invalidateHardwareResources();
+        reset();
         allocates = false;
         show(a);
         assert(view.frameMappings.empty() && view.queue.draws == 5);
@@ -236,12 +243,39 @@ int main() {
             // The intermediate pass is not a draw to the display.
             view.canPresent = false;
             assert(!view.submitFrame(nullptr,1280,720,&a.frame,0));
-            assert(view.m_video_render_stats_progress.rendered_frames == 66);
-            assert(view.m_video_render_stats_progress.post_processed_frames == 66);
-            assert(view.m_video_render_stats_progress.upscaled_frames == (path == 3 ? 66 : 0));
+            assert(view.m_video_render_stats_progress.rendered_frames == 61);
+            assert(view.m_video_render_stats_progress.post_processed_frames == 61);
+            assert(view.m_video_render_stats_progress.upscaled_frames == (path == 3 ? 61 : 0));
             view.canPresent = true;
             assert(view.submitFrame(nullptr,1280,720,&a.frame,0));
-            assert(view.m_video_render_stats_progress.rendered_frames == 67);
+            assert(view.m_video_render_stats_progress.rendered_frames == 62);
+        }
+        // A complete previous window can be replayed as-is, or a partial
+        // measurement can include the entire downtime in the new FPS.
+        for (bool partial : {false, true}) {
+            reset();
+            const auto start = nowMs + 1000;
+            for (int i = 0; i <= (partial ? 18 : 12); ++i) {
+                nowMs = start + i * 1000 / 60;
+                assert(view.submitFrame(nullptr,1280,720,&a.frame,0));
+            }
+            assert(view.m_video_render_stats_cache.rendered_fps == 60);
+            assert(view.m_video_render_stats_progress.rendered_frames == (partial ? 6 : 0));
+            nowMs += 10000;
+            reset();
+            assert(!view.m_video_render_stats_cache.rendered_fps);
+            assert(!view.m_video_render_stats_cache.post_processed_frames);
+            assert(!view.m_video_render_stats_progress.measurement_start_timestamp);
+            const auto resume = nowMs + 500;
+            for (int i = 0; i <= 6; ++i) {
+                nowMs = resume + i * 1000 / 30;
+                assert(view.submitFrame(nullptr,1280,720,&a.frame,0));
+                if (i < 6) assert(!view.m_video_render_stats_cache.rendered_frames);
+            }
+            const auto& stats = view.m_video_render_stats_cache;
+            assert(stats.measurement_start_timestamp == resume);
+            assert(stats.rendered_frames == 7 && stats.rendered_fps == 30);
+            assert(stats.post_processed_frames == (path ? 7 : 0));
         }
         view.releaseImageSlots();
         assert(view.context.live == 0);
