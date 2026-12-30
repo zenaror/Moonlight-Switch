@@ -49,8 +49,11 @@ touch "$out/stubs"/{switch.h,borealis/core/logger.hpp,opus/opus.h}
 common=extern/moonlight-common-c
 rs="$common/nanors"
 mkdir "$out/stage"
-cp "$common"/src/{ControlStream,InputStream,RtspConnection,SdpGenerator,RtpVideoQueue}.c "$out/stage/"
+cp "$common"/src/{ControlStream,InputStream,RtspConnection,SdpGenerator,RtpVideoQueue,VideoStream}.c "$out/stage/"
 patch -s --batch --fuzz=0 -d "$out/stage" -p1 < "$src/common-c.patch"
+"${cc[@]}" -std=gnu11 -ffunction-sections -fdata-sections -I"$out/stage" -I"$src" \
+    -I"$common/src" -I"$common/enet/include" "$tests/video_timeout.c" "$src/FoundationFec.c" \
+    "$common/src/PlatformCrypto.c" -Wl,--gc-sections -lcrypto -o "$out/video_timeout"
 "${cc[@]}" -std=gnu11 -ffunction-sections -fdata-sections -I"$src" -I"$common/src" \
     -I"$common/enet/include" -I"$rs" -I"$rs/deps/obl" -I"$rs/deps" \
     "$tests/fec_queue.c" "$out/stage/RtpVideoQueue.c" "$src/FrameBytes.c" "$src/FoundationFec.c" \
@@ -65,7 +68,7 @@ if [[ ${TEST_MBEDTLS:-0} == 1 ]]; then
     "$out/mic_mbedtls"
     echo "PASS mic_mbedtls"
 fi
-for test in bitrate adaptive abr network fec fec_queue frame_bytes rtp_stats displays commands applist session touchpad contacts overlay_mouse microphone mic_transport headset; do
+for test in bitrate adaptive abr network fec fec_queue video_timeout frame_bytes rtp_stats displays commands applist session touchpad contacts overlay_mouse microphone mic_transport headset; do
     "$out/$test"
     echo "PASS $test"
 done

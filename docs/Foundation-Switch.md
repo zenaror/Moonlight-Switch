@@ -8,6 +8,8 @@ O menu de aplicativos mostra **Moonlight V+**. O NRO e a aba **Sobre** identific
 
 Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe o áudio e o vídeo. O cliente pede para retomar o mesmo jogo no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.
 
+**Se o vídeo parar na B64.** Com o controle de FEC v1 negociado, o cliente pede um quadro completo após cerca de cinco segundos de espera sem vídeo. Se o Foundation voltar a enviar dados, a sessão continua. Se a espera chegar a dez segundos, o cliente tenta retomar o mesmo jogo. O volume do áudio e o movimento da cena não entram nessa decisão. Isso exige que o console e o aplicativo continuem respondendo.
+
 **B63 no dock.** Com HEVC 1080p60 e FEC do servidor, o ABR do Foundation chegou ao teto dos perfis Baixa latência e Qualidade. No perfil Qualidade, o alvo se manteve em 15,1 Mbps por 15 minutos. Desligar o ABR restaurou a base. Também foi possível desconectar pelo menu e retomar o mesmo jogo. Esses resultados se limitam à cena e à rede testadas.
 
 **Recuperação automática.** Durante uma transmissão real, uma cópia de teste da B63 simulou uma falha no receptor de vídeo. O cliente retomou o jogo automaticamente na primeira tentativa e voltou a receber áudio. A simulação ficou fora do NRO de distribuição. A interrupção da B61 e a tela laranja continuam sem causa confirmada.
@@ -118,7 +120,7 @@ Para montar o ZIP com documentação, licenças e hashes, use `bash scripts/foun
 
 ## Manutenção e licenças
 
-O protocolo fica em `app/src/foundation`. O adaptador HTTPS usa o cliente pareado em `libgamestream`. O adaptador de áudio do Switch fica em `streaming/switch/Headset.cpp`. O CMake aplica o patch em cópias de cinco unidades do common-c, sem mudar o gitlink. Em atualizações do upstream, verifique o patch, os números de recursos e os formatos de pacote antes de compilar. O suporte adicional é condicionado ao Switch original. Nenhum trabalho foi iniciado para outros consoles.
+O protocolo fica em `app/src/foundation`. O adaptador HTTPS usa o cliente pareado em `libgamestream`. O adaptador de áudio do Switch fica em `streaming/switch/Headset.cpp`. O CMake aplica o patch em cópias de seis unidades do common-c, sem mudar o gitlink. Em atualizações do upstream, verifique o patch, os números de recursos e os formatos de pacote antes de compilar. O suporte adicional é condicionado ao Switch original. Nenhum trabalho foi iniciado para outros consoles.
 
 No Switch 1, `app/src/switch/focus.patch` também ajusta cópias de `application.cpp`, `box.cpp` e `touch/tap_gesture.cpp` do Borealis. As alterações cuidam da restauração do foco, da remoção de controles e da validade das ações de entrada. O ZIP inclui o NOTICE original do Borealis e os demais avisos em `docs/licenses/`.
 
@@ -139,6 +141,7 @@ Preserve [a licença do cliente](../LICENSE) e os avisos originais. Referências
 - [Moonlight-Switch](https://github.com/XITRIX/Moonlight-Switch/tree/5a53717d001ef2d42b1fc67911e59cb5956e6e7e) e moonlight-common-c fixado em 0f8d8f8.
 - [qiin2333/moonlight-common-c](https://github.com/qiin2333/moonlight-common-c/tree/39e442e1f30c5687bab370f82f9f908063c8113f), GPLv3. Microphone.c adapta MicrophoneStream.c e Touchpad.inc usa o formato e a fila descritos em Input.h e InputStream.c.
 - [Moonlight V+ Android](https://github.com/qiin2333/moonlight-vplus/tree/00a71142dde1de6b331b24f3df392ff7dca040cf) como referência das faixas de ABR, da troca manual e do teste de rede. [Moonlight Qt](https://github.com/qiin2333/moonlight-qt/tree/313ebb7d99a288aec704addac43f9a75f55524c1) para o tratamento das respostas do Foundation.
+- [Temporização do Moonlight V+](https://github.com/qiin2333/moonlight-common-c/blob/e789d27a75f6c8d435bed3fac6512fe65f0fbe91/src/VideoStream.c) e [repetição de quadros do Foundation](https://github.com/AlkaidLab/foundation-sunshine/blob/344242d644835f6b00880cce5558d277a30a146c/src/video_idle_policy.h) como referências para a detecção de interrupções na B64.
 - [Foundation Sunshine instalado](https://github.com/qiin2333/Sunshine/tree/d1bf61510a20169f012deb1d8035ab9fe952696e) e [revisão consultada](https://github.com/qiin2333/Sunshine/tree/a6c372acf9d3902067bbdbf0c82931487007c98f). Referências de protocolo em nvhttp, RTSP, stream e input.
 - [libnx](https://github.com/switchbrew/libnx/blob/v4.12.0/nx/source/services/audin.c) para captura. O pipeline de reprodução continua em Audren.
 
