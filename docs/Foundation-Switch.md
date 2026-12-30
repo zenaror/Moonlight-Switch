@@ -10,6 +10,8 @@ Testamos o Foundation em um Switch de primeira geração, no portátil e no dock
 
 **Se o vídeo parar na B64.** Com o controle de FEC v1 negociado, o cliente pede um quadro completo após cerca de cinco segundos de espera sem vídeo. Se o Foundation voltar a enviar dados, a sessão continua. Se a espera chegar a dez segundos, o cliente tenta retomar o mesmo jogo. O volume do áudio e o movimento da cena não entram nessa decisão. Isso exige que o console e o aplicativo continuem respondendo.
 
+**Teste da B64 no dock.** Uma cópia de teste simulou a interrupção da leitura dos pacotes de vídeo durante uma transmissão HEVC em 1080p60. O áudio continuou chegando. O receptor pediu um quadro completo e, como o vídeo continuou indisponível, o cliente retomou a transmissão na primeira tentativa. A versão normal, sem simulação, retomou o mesmo jogo pelo catálogo e o encerrou pelo menu. A recuperação de um travamento do sistema continua sem confirmação.
+
 **B63 no dock.** Com HEVC 1080p60 e FEC do servidor, o ABR do Foundation chegou ao teto dos perfis Baixa latência e Qualidade. No perfil Qualidade, o alvo se manteve em 15,1 Mbps por 15 minutos. Desligar o ABR restaurou a base. Também foi possível desconectar pelo menu e retomar o mesmo jogo. Esses resultados se limitam à cena e à rede testadas.
 
 **Recuperação automática.** Durante uma transmissão real, uma cópia de teste da B63 simulou uma falha no receptor de vídeo. O cliente retomou o jogo automaticamente na primeira tentativa e voltou a receber áudio. A simulação ficou fora do NRO de distribuição. A interrupção da B61 e a tela laranja continuam sem causa confirmada.
