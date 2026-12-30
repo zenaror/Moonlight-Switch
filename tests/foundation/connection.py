@@ -30,7 +30,10 @@ static void LiStopConnection() { assert(!running); ++stops; }
 static std::string operator""_i18n(const char* s, size_t) { return s; }
 
 namespace brls {
-struct Logger { template<class... T> static void error(T...) {} };
+struct Logger {
+    template<class... T> static void error(T...) {}
+    template<class... T> static void info(T...) {}
+};
 void async(std::function<void()> f) { workers.push_back(f); }
 void sync(std::function<void()> f) { pending.push_back(f); }
 }
@@ -56,6 +59,7 @@ static int LiStartConnection(int* data, int* config, int*, int*, int*, void*, in
 }
 """
 stubs = r"""
+constexpr int ML_ERROR_NO_VIDEO_TRAFFIC = -100;
 std::function<void(GSResult<int>)> response;
 struct GameStreamClient {
     static GameStreamClient& instance() { static GameStreamClient c; return c; }
@@ -75,7 +79,10 @@ struct MoonlightSession {
     std::string m_address;
     int m_app_id{}, m_config{}, m_connection_callbacks{}, m_video_callbacks{}, m_audio_callbacks{};
     std::atomic_bool m_stop_requested{false};
-    bool m_suspended{}, m_is_active{};
+    bool m_suspended{}, m_is_active{}, m_is_terminated{};
+    int m_termination_error = 0;
+    void handle_connection_terminated(int code);
+    void recover() { assert(false); }
     Renderer renderer, *m_video_renderer = &renderer;
     void connection_started() { assert(std::this_thread::get_id() == ui); ++active; }
     void start(ServerCallback<bool>);
@@ -171,6 +178,25 @@ int main() {
         assert(delivered == 1 && active == 1 && calls == 4);
         s.stop(false);
     }
+    // A receiver can announce the end before LiStartConnection returns.
+    // Both UI tasks must run, but the late result must not reactivate playback.
+    for (int code : {0, ML_ERROR_NO_VIDEO_TRAFFIC}) {
+        for (bool startFailed : {false, true}) {
+            failed = startFailed;
+            MoonlightSession s;
+            int delivered = 0;
+            s.start([&](GSResult<bool> result) {
+                assert(!result.isSuccess() && result.code() == GS_CANCELLED);
+                ++delivered;
+            });
+            response(GSResult<int>::success(11));
+            brls::sync([&] { s.handle_connection_terminated(code); });
+            run();
+            assert(active == 1 && delivered == 1 && !s.m_start);
+            assert(s.m_is_terminated && s.m_termination_error == code);
+            s.stop(false);
+        }
+    }
 }
 """
 
@@ -187,6 +213,9 @@ def reconnect_fixture(src):
     view = (src / "streaming_view.cpp").read_text()
     draw = method(view, "void StreamingView::draw(")
     before_video = draw[draw.index("if (!windowFocused)"):draw.index("session->draw(")]
+    launch = view.index("session->start([ASYNC_TOKEN, generation")
+    completion = view[view.index("if (terminated) return;", launch):
+                      view.index("}, result.value().isSunshine());", launch)]
     return r"""
 #include "errors.h"
 #include <algorithm>
@@ -220,6 +249,11 @@ struct Loader {
     int calls = 0;
     bool hidden = false;
     void setHidden(bool value) { hidden = value; ++calls; }
+};
+struct Cancelled {
+    int code() const { return GS_CANCELLED; }
+    bool isSuccess() const { return false; }
+    std::string error() const { return "unexpected"; }
 };
 struct Activity {
     bool hidden = false, overlay = true;
@@ -262,6 +296,9 @@ struct StreamingView {
     void updateReconnectIndicator();
     void reportTermination();
     void finishExit();
+    void complete(uint64_t generation, Cancelled result) {
+""" + completion + r"""
+    }
     void draw() {
 """ + before_video + r"""
         updateReconnectIndicator();
@@ -359,9 +396,17 @@ int main() {
         closeDialog();
         assert(failed.exits == 1);
     }
+    StreamingView replaced;
+    replaced.complete(replaced.state.gen + 1, {});
+    assert(!replaced.spinner.calls && !replaced.exits);
+    replaced.complete(replaced.state.gen, {});
+    assert(replaced.spinner.hidden && replaced.exits == 1);
     StreamingView video;
     dialogs = 0;
+    video.state.ended = true;
     video.state.termination = ML_ERROR_NO_VIDEO_TRAFFIC;
+    video.complete(video.state.gen, {});
+    assert(video.spinner.hidden && !video.exits && !dialogs);
     video.reportTermination();
     assert(lastMessage == "error/no_video" && dialogs == 1);
     closeDialog();
@@ -568,7 +613,8 @@ def main():
         check(reconnect_fixture(src), Path(folder), "switch-reconnect")
         check(touch_fixture(src), Path(folder), "switch-touch")
         check(launch_fixture(src), Path(folder), "launch-queue")
-        check(fixture + result + stubs + start + stop + scenarios,
+        ended = method(session, "void MoonlightSession::handle_connection_terminated(")
+        check(fixture + result + stubs + start + stop + ended + scenarios,
               Path(folder), "connection")
 
 if __name__ == "__main__":

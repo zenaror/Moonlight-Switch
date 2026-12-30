@@ -8,6 +8,10 @@ O menu de aplicativos mostra **Moonlight V+**. O NRO e a aba **Sobre** identific
 
 Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe o áudio e o vídeo. O cliente pede para retomar o mesmo jogo no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.
 
+**Encerramento da conexão na B69.** O cliente preserva o aviso de desconexão se o Switch recusar a criação da tarefa que o envia. Se a sessão terminar durante a abertura, uma resposta atrasada não volta a ativá-la nem apaga o erro original. Verificações em PC com falhas simuladas. A recuperação depende de o aplicativo e o sistema continuarem respondendo.
+
+**ABR no dock na B68.** Com HEVC em 1080p60, FEC Servidor e base de 10,1 Mbps, o alvo do Equilibrado ficou em 20,2 Mbps nas leituras ao longo de 30 min 20 s na abertura animada de um jogo. A mediana de vídeo útil foi 14,97 Mbps. Houve quatro quedas de fluidez. O limite sustentável em partida e a causa da tela laranja continuam em aberto.
+
 **Se o decodificador ficar sem produzir imagens na B68.** Mesmo quando a rede entrega quadros completos, o decodificador pode continuar aceitando dados sem mostrar vídeo novo. No Foundation com FEC v1, após cinco segundos de chamadas contínuas sem imagem, o cliente pede um quadro de referência. Se o vídeo continuar assim até dez segundos, o cliente tenta reconectar. Uma pausa superior a um segundo entre chamadas reinicia o prazo. O mecanismo depende de o decodificador devolver o controle e o sistema continuar respondendo.
 
 **Se a conexão mudar com o menu aberto.** As seleções da aba Foundation feitas na conexão anterior são descartadas. Reabra a aba para conferir as opções da nova conexão. Os botões de desconectar e encerrar continuam no menu.

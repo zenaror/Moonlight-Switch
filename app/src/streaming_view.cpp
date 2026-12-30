@@ -190,6 +190,8 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
                 loader->setHidden(true);
                 if (result.code() == GS_CANCELLED) {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                    // finishExit() must still show the original error, if any.
+                    if (session->is_terminated()) return;
                     // The endpoint changed while this launch was in flight.
                     terminate(false);
 #endif

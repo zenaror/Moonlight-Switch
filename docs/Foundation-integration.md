@@ -4,6 +4,10 @@
 
 We tested Foundation on a first-generation Switch in handheld and docked modes with H.264 and HEVC. Bitrate changes take effect during playback. Changing FPS, resolution or the FEC policy interrupts audio and video. The client asks the PC to resume the same game. Physical tests use Foundation. Standard Sunshine compatibility checks use simulated responses.
 
+**Disconnect delivery in B69.** The Switch 1 build patches only its own copy of `Connection.c`. If the termination thread cannot start, the winning worker calls the client listener unless shutdown has begun. The listener only posts a generation-checked UI task. It must never call `LiStopConnection()` or wait for the UI on the worker. A terminal event that wins the race with startup keeps its original exit reason. Host tests simulate thread creation failure, concurrent receiver errors and a late startup completion. Recovery requires a responsive system and a functioning UI queue.
+
+**B68 docked Balanced ABR.** The 1080p60 hardware HEVC run with server FEC and a 10.1 Mbps base showed a 20.2 Mbps target at every reading over 30 min 20 s in an animated title sequence. Median useful video was 14.97 Mbps. Four intervals of reduced cadence occurred. This does not establish a maximum in gameplay or explain the orange screen.
+
 **B64 docked Balanced ABR.** At 1080p60 with hardware HEVC and server FEC, the target held at 20.2 Mbps for 15 minutes. The animated menu used less video bandwidth and showed two brief dips in frame rate. This run does not establish a gameplay limit or explain the orange screen on B61.
 
 **B63 docked playback.** With hardware HEVC at 1080p60 and server FEC, the Foundation controller reached the Low latency and Quality ceilings. The Quality target held at 15.1 Mbps for 15 minutes. Turning ABR off restored the starting bitrate. The client also disconnected from the menu and resumed the same game. Neither ceiling establishes the device's maximum throughput.

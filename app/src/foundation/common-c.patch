@@ -1,3 +1,23 @@
+--- a/Connection.c
++++ b/Connection.c
+@@ -174,9 +174,17 @@
+     // Invoke the termination callback on a separate thread
+     err = PltCreateThread("AsyncTerm", terminationCallbackThreadFunc, NULL, &terminationCallbackThread);
+     if (err != 0) {
++#if defined(__SWITCH__)
++        // This client posts to the UI and never stops the connection here.
++        // The first error has claimed alreadyTerminated, so no other worker
++        // can deliver the notice if AsyncTerm could not start.
++        if (!ConnectionInterrupted) originalTerminationCallback(errorCode);
++        return;
++#else
+         // Nothing we can safely do here, so we'll just assert on debug builds
+         Limelog("Failed to create termination thread: %d\n", err);
+         LC_ASSERT(err == 0);
++#endif
+     }
+
+ #if defined(__SWITCH__)
 --- a/ControlStream.c
 +++ b/ControlStream.c
 @@ -1,3 +1,5 @@

@@ -10,6 +10,8 @@
 
 `audio_queue.c` exercises the actual RTP audio queue and parity codec with synthetic payloads and a virtual clock. It checks immediate in-order delivery across sequence rollover, fast recovery, all 24 data packet orders, release of queued packets across blocks, late parity and expiration with both 5 ms and 10 ms packets. No audio device is used.
 
+`termination.c` runs the staged Switch termination path with a stubbed thread launcher. It checks one notification when both receiver threads report errors, normal shutdown, thread creation failure, and interruption before or during that failure. `connection.py` also exercises a late success or failure after a terminal event and verifies that the original no-video message survives. The client callback must defer all stop and retry work to the UI even if it runs directly on the receiver.
+
 `video_timeout.c` runs the patched video receiver and ping loop with scripted reads, a stubbed sender and a test clock. It covers silence, continuous or intermittent partial traffic, static frames, non-keyframes, recovery on the last read, suspension before or after a keyframe request, a stop at the deadline, startup errors, a socket failure and the unnegotiated path. The queue reports completed frames through a stub. The fixture hands off to the same error code exercised by `profile.py`.
 
 `frame_bytes.c` checks useful frame length on ordered RTP lists with one to three FEC blocks, full or short final fragments and genuine zero bytes. It covers unsupported headers, stale samples, reconnects and clock rollover. `rtp_stats.cpp` checks how the overlay shows valid and unavailable rates and hides the field without support.

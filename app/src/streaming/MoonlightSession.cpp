@@ -127,14 +127,16 @@ void MoonlightSession::connection_started() {
 }
 
 void MoonlightSession::connection_terminated(int error_code) {
+#if !defined(PLATFORM_SWITCH) || defined(PLATFORM_SWITCH2)
     brls::Logger::info("MoonlightSession: Connection terminated with code: {}", error_code);
-
-    // This runs on moonlight-common-c's termination thread. libnx cannot
-    // detach threads, so on Switch the library joins this thread instead
-    // (#328), and calling LiStopConnection() from here would deadlock waiting
-    // for the thread that is waiting for us. Hand the work to the main thread.
+#endif
+    // Switch joins AsyncTerm (#328). If thread creation fails on Switch 1
+    // this can also be a receiver itself. Never stop or join from here.
     const uint64_t generation = m_session_generation.load();
     brls::sync([generation, error_code] {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        brls::Logger::info("MoonlightSession: Connection terminated with code: {}", error_code);
+#endif
         if (m_active_session && m_active_session->m_generation == generation)
             m_active_session->handle_connection_terminated(error_code);
     });
@@ -473,6 +475,12 @@ void MoonlightSession::start(ServerCallback<bool> callback, bool is_sunshine) {
             return;
         }
         m_start.reset();
+        // The receive threads start before LiStartConnection returns. A
+        // terminal event already handled on the UI owns the exit reason.
+        if (m_is_terminated) {
+            callback(GSResult<bool>::failure("", GS_CANCELLED));
+            return;
+        }
         if (result.isSuccess()) connection_started();
         callback(result);
     };
