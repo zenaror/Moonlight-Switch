@@ -272,14 +272,29 @@ void StreamingInputOverlay::populateHintWithDefaultItems() {
                                            }));
 }
 
+#if !defined(PLATFORM_SWITCH) || defined(PLATFORM_SWITCH2)
 void sendClick(char key) {
     LiSendKeyboardEvent(key, KEY_ACTION_DOWN, 0);
     brls::delay(100, [key]() {
     LiSendKeyboardEvent(key, KEY_ACTION_UP, 0);
     });
 }
+#endif
 
 void StreamingInputOverlay::populateHintWithKeyboardItems() {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    auto shortcut = [this](const std::string& hint, ControllerButton button) {
+        actionsToFree.push_back(registerAction(hint, button, [this, button](View*) {
+            if (keyboard && windowFocused && !leaving)
+                keyboard->pressShortcut(button);
+            return true;
+        }, false, true));
+    };
+    shortcut("←", BUTTON_LB);
+    shortcut("→", BUTTON_RB);
+    shortcut("mouse_input/space"_i18n, BUTTON_Y);
+    shortcut("mouse_input/delete"_i18n, BUTTON_X);
+#else
     actionsToFree.push_back(registerAction("←",
                                            ControllerButton::BUTTON_LB,
                                            [](View* view) { 
@@ -307,6 +322,7 @@ void StreamingInputOverlay::populateHintWithKeyboardItems() {
                                                 sendClick(0x08);
                                                 return true; 
                                             }, false, true));
+#endif
 }
 
 brls::AppletFrame* StreamingInputOverlay::getAppletFrame() { return applet; }

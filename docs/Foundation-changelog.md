@@ -57,3 +57,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B56** — limita a três as retomadas automáticas seguidas quando a conexão volta e o vídeo continua falhando. Repetir a imagem congelada não zera o contador. Se as falhas persistirem, o Switch volta à lista após o aviso, sem pedir para fechar o jogo no PC.
 - **B57** — verifica a gravação das configurações gerais antes de substituir o arquivo anterior. Se o processo parar durante a troca, o cliente procura a última versão confirmada. Um arquivo principal ilegível fica preservado.
 - **B58** — ao perder o foco, o teclado virtual solta teclas e modificadores, encerra o pulso local de vibração e descarta toques interrompidos. Ao voltar, solte o botão de confirmação antes de pressioná-lo de novo.
+- **B59** — solta também os atalhos X, Y, L e R ao interromper ou fechar o teclado. Mantém os toques rápidos e evita uma segunda pressão quando o dedo já segura a mesma tecla na tela.

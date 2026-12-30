@@ -12,6 +12,7 @@ from test_stream_lifecycle import ROOT, method
 prefix = r"""
 #include <algorithm>
 #include <cassert>
+#include <chrono>
 #include <cstdlib>
 #include <deque>
 #include <functional>
@@ -24,6 +25,12 @@ struct Activity;
 struct Point {};
 using Sound = int;
 constexpr int SOUND_TOUCH = 9, BUTTON_A = 1, BUTTON_X = 2, BUTTON_B = 3;
+constexpr int BUTTON_LB = 4, BUTTON_RB = 5, BUTTON_Y = 6;
+namespace brls {
+    using ControllerButton = int;
+    using ::BUTTON_LB, ::BUTTON_RB, ::BUTTON_X, ::BUTTON_Y;
+}
+struct ControllerState { bool buttons[7]{}; };
 enum class InputType { TOUCH, GAMEPAD };
 enum class TouchPhase { NONE, START, STAY, END };
 enum class GestureState { UNSURE, FAILED, INTERRUPTED, END };
@@ -54,6 +61,8 @@ struct Logger { template<class... T> static void debug(T...) {} };
 struct Event { template<class... T> void fire(T...) {} };
 struct Application {
     inline static Audio audio;
+    inline static ControllerState pad;
+    static const ControllerState& getControllerState() { return pad; }
     inline static Event globalHintsUpdateEvent, globalFocusChangeEvent, globalInputTypeChangeEvent;
     inline static std::vector<Activity*> activitiesStack;
     inline static std::vector<View*> focusStack;
@@ -110,7 +119,8 @@ struct Box : View {
     void addView(View* child) { children.push_back(child); child->parent = this; }
     void invalidate() {}
 };
-enum KeyboardKeys { Shift, Letter, _VK_KEY_MAX };
+enum KeyboardKeys { Shift, Letter, VK_LEFT, VK_RIGHT, VK_SPACE, VK_BACK, _VK_KEY_MAX };
+struct KeyboardState { bool keys[_VK_KEY_MAX]{}; };
 constexpr int KEY_ACTION_DOWN = 1, KEY_ACTION_UP = 2;
 static bool refuse;
 static std::vector<int> events;
@@ -130,13 +140,16 @@ int LiSendKeyboardEvent(int key, int action, int) {
 }
 struct KeyboardView : Box {
     bool keysState[_VK_KEY_MAX]{};
-    struct { bool keys[_VK_KEY_MAX]{}; } sent;
+    KeyboardState sent{};
+    // SHORTCUTS
     Event shiftUpdated;
     unsigned inputGeneration = 1;
     bool windowFocused = true;
     bool waitForConfirmUp = false;
     explicit KeyboardView(bool) {}
     int getKeyCode(KeyboardKeys key) { return key; }
+    KeyboardState getKeyboardState();
+    void pressShortcut(brls::ControllerButton);
     void windowFocusChanged(bool);
     void releaseKeys();
     bool acceptTap(bool, unsigned&) const;
@@ -295,6 +308,53 @@ int main() {
         assert(!keyboard.acceptTap(false, finger));
         assert((events == std::vector<int>{1,11,2,12,11,12}));
     }
+    // Use the real shortcut table and expire pulses without sleeping.
+    KeyboardView keyboard(true);
+    auto& buttons = App::pad.buttons;
+    for (auto& shortcut : keyboard.shortcuts) {
+        const int button = shortcut.button;
+        const int key = button == BUTTON_X ? VK_BACK : button == BUTTON_Y ? VK_SPACE :
+                        button == BUTTON_LB ? VK_LEFT : VK_RIGHT;
+        const int down = key*10 + 1, up = down + 1;
+        events.clear();
+        buttons[button] = true;
+        keyboard.sampleShortcutButtons();
+        keyboard.pressShortcut(button);
+        assert(events.empty()); // opening or resuming with a held button
+        buttons[button] = false;
+        keyboard.sampleShortcutButtons();
+        refuse = true;
+        keyboard.pressShortcut(button);
+        refuse = false;
+        keyboard.forwardKeys();
+        assert(events.empty());
+        keyboard.pressShortcut(button);
+        keyboard.pressShortcut(button);
+        assert((events == std::vector<int>{down,up,down}));
+        keyboard.keysState[key] = true;
+        shortcut.releaseAt = {};
+        keyboard.forwardKeys();
+        keyboard.pressShortcut(button);
+        assert(events.size() == 3); // an overlapping finger still holds it
+        keyboard.keysState[key] = false;
+        keyboard.forwardKeys();
+        assert((events == std::vector<int>{down,up,down,up}));
+        events.clear();
+        keyboard.pressShortcut(button);
+        refuse = true;
+        keyboard.windowFocusChanged(false);
+        refuse = false;
+        keyboard.pressShortcut(button);
+        assert((events == std::vector<int>{down}));
+        keyboard.windowFocusChanged(true);
+        keyboard.pressShortcut(button);
+        assert((events == std::vector<int>{down,up}));
+        keyboard.sampleShortcutButtons();
+        keyboard.pressShortcut(button);
+        keyboard.willDisappear(true);
+        keyboard.forwardKeys();
+        assert((events == std::vector<int>{down,up,down,up}));
+    }
 }
 """
 
@@ -313,9 +373,11 @@ def fixture(path):
     app = (path / "application.cpp").read_text()
     tap = (path / "touch/tap_gesture.cpp").read_text()
     keys = (ROOT / "app/src/keyboard_view.cpp").read_text()
+    header = (ROOT / "app/include/keyboard_view.hpp").read_text()
+    shortcuts = fragment(header, "struct Shortcut {", "brls::Event<bool>::Subscription")
     overlay = (ROOT / "app/src/streaming_input_overlay.cpp").read_text()
     view = (core / "view.cpp").read_text()
-    return "\n".join((prefix,
+    return "\n".join((prefix.replace("// SHORTCUTS", shortcuts),
         method(app, "void Application::giveFocus("),
         method(app, "bool Application::setInputType("),
         method(app, "bool Application::handleAction("),
@@ -326,6 +388,10 @@ def fixture(path):
         method(keys, "bool KeyboardView::acceptConfirm("),
         method(keys, "void KeyboardView::releaseKeys("),
         method(keys, "void KeyboardView::windowFocusChanged("),
+        method(keys, "KeyboardState KeyboardView::getKeyboardState("),
+        method(keys, "bool KeyboardView::queueKey("),
+        method(keys, "void KeyboardView::sampleShortcutButtons("),
+        method(keys, "void KeyboardView::pressShortcut("),
         method(keys, "void KeyboardView::forwardKeys("),
         method(keys, "void KeyboardView::willDisappear("),
         "View::~View() {",

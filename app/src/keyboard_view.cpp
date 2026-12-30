@@ -307,6 +307,10 @@ bool KeyboardView::acceptConfirm(bool pressed) {
 void KeyboardView::releaseKeys() {
     ++inputGeneration;
     waitForConfirmUp = true;
+    for (auto& shortcut : shortcuts) {
+        shortcut.releaseAt = {};
+        shortcut.waitForUp = true;
+    }
     for (bool& key : keysState) key = false;
     forwardKeys();
     // The frame that normally ends the 100 ms pulse may never be drawn.
@@ -328,13 +332,46 @@ void KeyboardView::windowFocusChanged(bool focused) {
     }
 }
 
-void KeyboardView::forwardKeys() {
-    for (int i = 0; i < _VK_KEY_MAX; ++i) {
-        if (keysState[i] == sent.keys[i]) continue;
-        if (LiSendKeyboardEvent(getKeyCode(static_cast<KeyboardKeys>(i)),
-                                keysState[i] ? KEY_ACTION_DOWN : KEY_ACTION_UP, 0) == 0)
-            sent.keys[i] = keysState[i];
+bool KeyboardView::queueKey(KeyboardKeys key, bool down) {
+    if (LiSendKeyboardEvent(getKeyCode(key), down ? KEY_ACTION_DOWN : KEY_ACTION_UP, 0) != 0)
+        return false;
+    sent.keys[key] = down;
+    return true;
+}
+
+void KeyboardView::sampleShortcutButtons() {
+    // Use the mapped input from this frame, not the sample before suspension.
+    if (!windowFocused) return;
+    for (auto& shortcut : shortcuts)
+        if (!Application::getControllerState().buttons[shortcut.button])
+            shortcut.waitForUp = false;
+}
+
+void KeyboardView::pressShortcut(brls::ControllerButton button) {
+    if (!windowFocused) return;
+    for (auto& shortcut : shortcuts) {
+        if (shortcut.button != button) continue;
+        const auto key = shortcut.key;
+        if (shortcut.waitForUp || keysState[key]) return;
+        // End the previous pulse before a rapid second tap or auto-repeat.
+        shortcut.releaseAt = {};
+        if (sent.keys[key] && !queueKey(key, false)) return;
+        if (queueKey(key, true))
+            shortcut.releaseAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
+        return;
     }
+}
+
+void KeyboardView::forwardKeys() {
+    // A shortcut and a finger can hold the same key. Only the last release
+    // sends key-up. No timer callback can reach a later keyboard or session.
+    auto wanted = getKeyboardState();
+    const auto now = std::chrono::steady_clock::now();
+    for (const auto& shortcut : shortcuts)
+        if (shortcut.releaseAt > now) wanted.keys[shortcut.key] = true;
+    for (int i = 0; i < _VK_KEY_MAX; ++i)
+        if (wanted.keys[i] != sent.keys[i])
+            queueKey(static_cast<KeyboardKeys>(i), wanted.keys[i]);
 }
 
 void KeyboardView::willDisappear(bool resetState) {
@@ -347,6 +384,9 @@ void KeyboardView::willDisappear(bool resetState) {
 void KeyboardView::draw(NVGcontext* vg, float x, float y, float width,
                         float height, brls::Style style,
                         brls::FrameContext* ctx) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    sampleShortcutButtons();
+#endif
     Box::draw(vg, x, y, width, height, style, ctx);
 
     if (rumblingActive) {

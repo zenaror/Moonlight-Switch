@@ -8,6 +8,9 @@
 #pragma once
 
 #include <borealis.hpp>
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include <chrono>
+#endif
 #include <map>
 
 enum KeyboardKeys
@@ -77,6 +80,7 @@ class KeyboardView : public brls::Box {
     KeyboardState getKeyboardState();
     short getKeyCode(KeyboardKeys key);
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    void pressShortcut(brls::ControllerButton button);
     void forwardKeys();
     void willDisappear(bool resetState = false) override;
 #endif
@@ -90,6 +94,17 @@ class KeyboardView : public brls::Box {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     bool keysState[_VK_KEY_MAX]{};
     KeyboardState sent{};
+    struct Shortcut {
+        brls::ControllerButton button;
+        KeyboardKeys key;
+        std::chrono::steady_clock::time_point releaseAt{};
+        bool waitForUp = true;
+    } shortcuts[4] = {
+        {brls::BUTTON_LB, VK_LEFT}, {brls::BUTTON_RB, VK_RIGHT},
+        {brls::BUTTON_Y, VK_SPACE}, {brls::BUTTON_X, VK_BACK},
+    };
+    bool queueKey(KeyboardKeys key, bool down);
+    void sampleShortcutButtons();
     brls::Event<bool>::Subscription windowFocusSubscription;
     unsigned inputGeneration = 1;
     bool windowFocused = true;
