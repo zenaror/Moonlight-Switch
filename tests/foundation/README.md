@@ -12,6 +12,8 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 `games.cpp` exercises the real profile store in a disposable directory. It covers app and PC isolation, native scaling, approved starting rates, changed endpoints, stale probes, resume behavior, interrupted writes, invalid files and removing a single profile.
 
+`settings_file.cpp` runs in a separate directory with synthetic settings. It temporarily lowers the test process's file size limit and injects errors during close, replacement and rollback. It checks recovery order, corrupt data, preserving leftovers and skipping unchanged writes. It never reads the user's settings.
+
 `backlight.py` checks the Switch 1 Borealis patch with a mock service. It covers an unavailable backlight service, subsequent recovery and release after each access. It does not simulate system crashes.
 
 `pacing.py` replays bursts, gaps and resynchronization through the frame queue with a synthetic clock. It compares the frame and depth at each draw with timing counters disabled and enabled, using both ownership paths. It also checks 45 combinations of 30, 59.94 and 60 Hz sources, arrival phases and jitter on a buffered 60 Hz display. It cannot measure GPU load or display latency.

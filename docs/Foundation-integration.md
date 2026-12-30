@@ -55,6 +55,8 @@ Profiles include Native scaling or fixed height, FPS, codec, starting bitrate, A
 
 From B35 on, recovery prefers the last committed file. Complete v1 leftovers get a `.saved-N` suffix. If saving fails, back up all `foundation-profiles.json*` files and check free space. Unrecognized staging files block further writes to protect their contents.
 
+B57 keeps the upstream `settings.json` schema and path on Switch 1. It skips identical saves, closes and verifies `.vplus-new` before moving the current file to `.vplus-prev`, then installs the verified copy. This accommodates FAT filesystems that reject renaming over an existing file. On startup the main file takes precedence. If missing, the previous file wins over the staged one. Only a complete staged document can recover a first save. An unreadable primary stays untouched and disables saves until restart. A readable previous copy can still supply settings in memory. Interrupted writes can leave local copies with a `.saved-N` suffix. Keep them private. This protects against interrupted application writes, with no guarantee against filesystem or card damage.
+
 ## Test the connection before playing
 
 Press **R** in the paired PC's app list when no app is running. **Test network** appears if the host offers version 1 of the [Foundation bandwidth probe](https://github.com/AlkaidLab/foundation-sunshine/blob/344242d644835f6b00880cce5558d277a30a146c/src/nvhttp/network_probe.cpp). Press **B** to cancel. The test downloads up to 4 MiB from the PC over HTTPS. No iPerf installation is required.

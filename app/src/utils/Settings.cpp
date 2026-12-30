@@ -6,6 +6,9 @@
 #include <iomanip>
 #include <climits>
 #include <filesystem>
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "../switch/SettingsFile.hpp"
+#endif
 #ifdef __SWITCH__
 #include <borealis/platforms/switch/switch_input.hpp>
 #endif
@@ -187,7 +190,15 @@ void Settings::set_mouse_scroll_multiplier(int percent)
 void Settings::load() {
     loadBaseLayouts();
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    json_t* root = switch_settings::File(settings_file_path(m_working_dir)).load(m_settings_writable);
+    if (!m_settings_writable) {
+        Logger::warning("Settings: cannot safely replace settings.json");
+        Application::notify("app_list/save_failed"_i18n);
+    }
+#else
     json_t* root = json_load_file(settings_file_path(m_working_dir).c_str(), 0, nullptr);
+#endif
 
     if (root && json_typeof(root) == JSON_OBJECT)
     {
@@ -781,7 +792,17 @@ void Settings::save()
             json_object_set_new(root, "mapping_layouts", hosts);
         }
         
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        if (!m_settings_writable || m_working_dir.empty() ||
+            json_array_size(json_object_get(root, "hosts")) != m_hosts.size() ||
+            !switch_settings::File(settings_file_path(m_working_dir)).save(root)) {
+            Logger::warning("Settings: failed to save settings.json");
+            if (!Application::getActivitiesStack().empty())
+                Application::notify("app_list/save_failed"_i18n);
+        }
+#else
         json_dump_file(root, settings_file_path(m_working_dir).c_str(), JSON_INDENT(4));
+#endif
         json_decref(root);
     }
 }

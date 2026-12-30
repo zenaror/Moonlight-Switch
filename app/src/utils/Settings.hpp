@@ -349,6 +349,9 @@ class Settings : public Singleton<Settings> {
     void save();
 
   private:
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    bool m_settings_writable = false;
+#endif
     std::string m_working_dir;
     std::string m_launch_path;
     std::string m_key_dir;

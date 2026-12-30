@@ -2,6 +2,8 @@
 
 O menu de aplicativos mostra **Moonlight V+**. O NRO e a aba **Sobre** identificam **XITRIX & zenaror**. A pasta de configurações continua sendo `Moonlight-Switch`. Preserve a pasta ao atualizar para manter os pareamentos.
 
+**Se uma gravação for interrompida.** Na B57, o cliente confere uma cópia temporária antes de substituir `settings.json`. Se o arquivo principal faltar na próxima abertura, ele prioriza a última versão confirmada. Se o arquivo existir mas estiver ilegível, o cliente o preserva e bloqueia novas gravações nessa execução. Em caso de aviso, confira o espaço livre com o app fechado e preserve a pasta inteira, inclusive `settings.json.vplus-*`. Não compartilhe esses arquivos. A recuperação depende da integridade dos dados no cartão.
+
 **Versão experimental.** O desenvolvimento parte de XITRIX/Moonlight-Switch em `5a53717d001ef2d42b1fc67911e59cb5956e6e7e`, no fork zenaror. A branch é `dev/foundation-switch`. Não execute a B4 nem arquivos com prefixo TEST-ONLY.
 
 Testamos o Foundation em um Switch de primeira geração, no portátil e no dock, com H.264 e HEVC. O bitrate muda durante a transmissão. Trocar FPS, resolução ou política de FEC interrompe o áudio e o vídeo. O cliente pede para retomar o mesmo jogo no PC. Os testes físicos deste marco usam o Foundation. A compatibilidade com Sunshine convencional é verificada em testes locais com respostas simuladas.

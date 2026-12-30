@@ -21,6 +21,9 @@ cc=("${CC:-gcc}" "${flags[@]}")
     "$src/NetworkProbe.cpp" -l:libjansson.so.4 -o "$out/games"
 "$out/games" "$out"
 echo "PASS games"
+"${cxx[@]}" "$tests/settings_file.cpp" -l:libjansson.so.4 -Wl,--wrap=rename,--wrap=fclose -o "$out/settings_file"
+"$out/settings_file" "$out"
+echo "PASS settings_file"
 "${cc[@]}" -std=c11 "$tests/fec.c" "$src/FoundationFec.c" -o "$out/fec"
 "${cc[@]}" -std=gnu11 -Iextern/moonlight-common-c/src -Iextern/moonlight-common-c/enet/include \
     "$tests/frame_bytes.c" "$src/FrameBytes.c" -o "$out/frame_bytes"
