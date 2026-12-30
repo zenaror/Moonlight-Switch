@@ -86,26 +86,44 @@ struct FoundationFeatures {
     bool any() const { return bitrate || fec || microphone || touchpad || commands; }
 };
 
+bool hasCurrentSession(uint64_t generation) {
+    auto* session = MoonlightSession::activeSession();
+    return session && session->generation() == generation &&
+           session->is_active() && !session->is_suspended();
+}
+
 class FoundationTab final : public brls::Box {
   public:
     FoundationTab(StreamingView* streamView, FoundationFeatures features);
 
   private:
-    std::shared_ptr<int> bitrateLifetime = std::make_shared<int>(0);
+    std::shared_ptr<int> lifetime = std::make_shared<int>(0);
 };
 
 FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures features) {
     this->inflateFromXMLRes("xml/views/ingame_overlay/foundation_tab.xml");
+
+    // A network or decoder restart can replace the stream before the next
+    // draw updates controlGeneration, or while a picker is fading out.
+    auto sameSession = [generation = streamView->controlGeneration] {
+        return hasCurrentSession(generation);
+    };
+    auto valid = [weak = std::weak_ptr<int>(lifetime), sameSession] {
+        return !weak.expired() && sameSession();
+    };
+    // Closing the overlay can destroy this tab before the animation ends.
+    // At that point only the session must still match.
+    auto closeAndApply = [this, sameSession](auto apply) {
+        this->dismiss([sameSession, apply] {
+            if (sameSession()) apply();
+        });
+    };
 
     auto* adaptive = static_cast<brls::DetailCell*>(getView("adaptive_bitrate"));
     auto* bitrate = static_cast<brls::DetailCell*>(getView("runtime_bitrate"));
     auto* commands = static_cast<brls::DetailCell*>(getView("super_commands"));
     if (features.commands) {
         commands->setText("Super Commands");
-        auto valid = [weak = std::weak_ptr<int>(bitrateLifetime), generation = streamView->controlGeneration] {
-            auto* session = MoonlightSession::activeSession();
-            return !weak.expired() && session && session->is_active() && session->generation() == generation;
-        };
         commands->registerClickAction([valid, streamView](View*) {
             if (!valid()) return true;
             const auto list = streamView->getApp().commands;
@@ -131,7 +149,8 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
     } else commands->removeFromSuperView(true);
     auto* pad = static_cast<brls::BooleanCell*>(getView("precision_pad"));
     if (features.touchpad) {
-        pad->init("settings/precision_pad"_i18n, MoonlightInputManager::instance().precision, [](bool enabled) {
+        pad->init("settings/precision_pad"_i18n, MoonlightInputManager::instance().precision, [valid](bool enabled) {
+            if (!valid()) return;
             auto& inputs = MoonlightInputManager::instance();
             inputs.releasePad();
             if (enabled) inputs.setZoom(0);
@@ -147,11 +166,10 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
             modes.push_back("settings/mic_live"_i18n);
         } else modes.push_back("settings/mic_prepare"_i18n);
         mic->init("settings/mic"_i18n, modes, ready ? int(headset::state()) : 0, [](int) {},
-            [this, streamView, ready](int selected) {
-                auto* active = MoonlightSession::activeSession();
-                if (!active || !active->is_active()) return;
+            [valid, closeAndApply, streamView, ready](int selected) {
+                if (!valid()) return;
                 if (!ready && selected == 1)
-                    this->dismiss([streamView] { streamView->prepareHeadset(); });
+                    closeAndApply([streamView] { streamView->prepareHeadset(); });
                 else if (ready && selected >= 0 && selected <= 2)
                     headset::select(static_cast<headset::State>(selected));
             });
@@ -165,8 +183,8 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
             if (level == headset::gainDb()) current = int(values.size());
             values.push_back((level > 0 ? "+" : "") + std::to_string(level) + " dB");
         }
-        gain->init("vplus/gain"_i18n, values, current, [](int selected) {
-            if (selected >= 0 && size_t(selected) < std::size(db))
+        gain->init("vplus/gain"_i18n, values, current, [valid](int selected) {
+            if (valid() && selected >= 0 && size_t(selected) < std::size(db))
                 headset::setGainDb(db[selected]);
         });
     } else gain->removeFromSuperView(true);
@@ -174,11 +192,11 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
     if (features.fec) {
         std::vector<std::string> modes{"settings/fec_host"_i18n, "settings/fec_auto"_i18n};
         fec->init("settings/fec_request"_i18n, modes, streamView->automaticFec() ? 1 : 0, [](int) {},
-            [this, streamView](int selected) {
-                if (selected < 0 || selected > 1) return;
+            [valid, closeAndApply, streamView](int selected) {
+                if (!valid() || selected < 0 || selected > 1) return;
                 const bool automatic = selected == 1;
                 if (streamView->automaticFec() != automatic)
-                    this->dismiss([streamView, automatic] { streamView->reconnectFec(automatic); });
+                    closeAndApply([streamView, automatic] { streamView->reconnectFec(automatic); });
             });
     } else fec->removeFromSuperView(true);
     auto* fps = static_cast<brls::SelectorCell*>(getView("runtime_fps"));
@@ -192,23 +210,23 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
         if (rate != 30 && rate != 60) rates.push_back(std::to_string(rate));
         if (lines != 720 && lines != 1080) sizes.push_back(std::to_string(lines) + "p");
         fps->init("settings/fps_request"_i18n, rates, rate == 30 ? 0 : rate == 60 ? 1 : 2, [](int) {},
-            [this, streamView](int selected) {
-                if (selected < 0 || selected > 1) return;
+            [valid, closeAndApply, streamView](int selected) {
+                if (!valid() || selected < 0 || selected > 1) return;
                 const int value = selected == 0 ? 30 : 60;
                 if (streamView->activeFps() != value)
-                    this->dismiss([streamView, value] { streamView->reconnectProfile(0, value); });
+                    closeAndApply([streamView, value] { streamView->reconnectProfile(0, value); });
             });
         resolution->init("settings/res_request"_i18n, sizes,
-            lines == 720 ? 0 : lines == 1080 ? 1 : 2, [](int) {}, [this, streamView](int selected) {
-                if (selected < 0 || selected > 1) return;
+            lines == 720 ? 0 : lines == 1080 ? 1 : 2, [](int) {}, [valid, closeAndApply, streamView](int selected) {
+                if (!valid() || selected < 0 || selected > 1) return;
                 const int height = selected == 0 ? 720 : 1080;
                 if (streamView->activeHeight() != height)
-                    this->dismiss([streamView, height] { streamView->reconnectProfile(height, 0); });
+                    closeAndApply([streamView, height] { streamView->reconnectProfile(height, 0); });
             });
         if (streamView->canRestoreProfile()) {
             restore->setText("settings/restore_profile"_i18n);
-            restore->registerClickAction([this, streamView](View*) {
-                this->dismiss([streamView] { streamView->reconnectProfile(0, 0); });
+            restore->registerClickAction([valid, closeAndApply, streamView](View*) {
+                if (valid()) closeAndApply([streamView] { streamView->reconnectProfile(0, 0); });
                 return true;
             });
         } else restore->removeFromSuperView(true);
@@ -221,10 +239,6 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
         using foundation::AbrMode;
         const std::vector<std::string> names{"settings/abr_off"_i18n, "settings/abr_balanced"_i18n,
             "settings/abr_quality"_i18n, "settings/abr_latency"_i18n};
-        auto valid = [weak = std::weak_ptr<int>(bitrateLifetime), generation = streamView->controlGeneration,
-                      streamView] {
-            return !weak.expired() && generation == streamView->controlGeneration;
-        };
         auto refresh = [valid, streamView, names, adaptive, bitrate] {
             if (!valid()) return;
             const auto& state = streamView->bitrateState();
@@ -278,18 +292,23 @@ IngameOverlay::IngameOverlay(StreamingView* streamView)
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     // TabFrame builds the first tab synchronously in pushActivity. Open the
     // smaller controls first to avoid stalling the video queue on the Switch.
-    const auto data = GameStreamClient::instance().server_data(streamView->getHost());
-    if (data.foundationCandidate && data.paired) {
-        const FoundationFeatures features{
+    auto controls = [streamView]() -> FoundationFeatures {
+        if (!hasCurrentSession(streamView->controlGeneration)) return {};
+        const auto data = GameStreamClient::instance().server_data(streamView->getHost());
+        if (!data.foundationCandidate || !data.paired) return {};
+        return {
             !data.bitrateClient.empty() && streamView->bitrateState().base >= 500,
             foundationFecActive(), foundationMicAvailable(),
             (LiGetHostFeatureFlags() & FOUNDATION_PAD_FRAMES) != 0,
             !streamView->getApp().commands.empty()};
-        if (features.any()) {
-            tabs->addTab("Foundation", [streamView, features] {
-                return new FoundationTab(streamView, features);
-            });
-        }
+    };
+    if (controls().any()) {
+        tabs->addTab("Foundation", [streamView, controls] {
+            // TabFrame invokes the factory again when focus returns. Don't
+            // reuse capabilities negotiated before a restart under the menu.
+            const auto features = controls();
+            return features.any() ? new FoundationTab(streamView, features) : nullptr;
+        });
     }
 #endif
     // Scope the factories to this overlay, never to a global session pointer.

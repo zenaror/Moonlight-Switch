@@ -4,6 +4,9 @@
 #include "Settings.hpp"
 #include "borealis.hpp"
 #include "MoonlightSession.hpp"
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "../../foundation/FoundationFec.h"
+#endif
 
 #include <cstring>
 
@@ -395,6 +398,7 @@ int FFmpegVideoDecoder::setup(int video_format, int width, int height,
     // object is reused. Never subtract its first ID from the previous stream.
     m_last_frame = 0;
     m_frames_in = m_frames_out = 0;
+    m_output_progress = {};
     m_video_decode_stats_progress = {};
     m_video_decode_stats_cache = {};
     {
@@ -800,6 +804,28 @@ int FFmpegVideoDecoder::submit_decode_unit(PDECODE_UNIT decode_unit) {
 
         m_packet->pts = int64_t(decode_unit->presentationTimeUs) * 1000;
         const int decoded_frames = decode(m_ffmpeg_buffer, length);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        // The receiver can complete every picture while the decoder accepts
+        // input without ever producing a frame. A short delay is normal.
+        // Count only uninterrupted callbacks, never time away in sleep.
+        if (decoded_frames > 0) {
+            m_output_progress.initialized = false;
+        } else if (!m_reconnect_requested && foundationFecActive()) {
+            const auto action = foundationPollVideo(&m_output_progress, before_decode / 1000, 0, 10000);
+            if (action == FOUNDATION_VIDEO_TIMEOUT) {
+                m_reconnect_requested = true;
+                brls::Logger::error("FFmpeg: No decoded frames, reconnecting");
+                MoonlightSession::requestRestart();
+            } else if (action == FOUNDATION_VIDEO_REQUEST_IDR && decoded_frames == 0) {
+                // Use common-c's normal decoder refresh path. A negative
+                // result already flushes and requests an IDR below.
+                m_consecutive_decode_errors = 0;
+                avcodec_flush_buffers(m_decoder_context);
+                m_frames_out = m_frames_in;
+                return DR_NEED_IDR;
+            }
+        }
+#endif
         if (decoded_frames >= 0) {
             m_consecutive_decode_errors = 0;
 

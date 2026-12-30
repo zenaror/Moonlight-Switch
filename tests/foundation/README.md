@@ -44,7 +44,11 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 The same test runs the Switch 1 exit path against a simulated activity stack. It checks nested dialogs, pending animations, loss of focus, an unrelated full-screen activity, user acknowledgment of errors and preservation of the catalog underneath the stream.
 
-`profile.py` also posts decoder and transport failures from worker threads. It exercises the automatic retry limit, two events for one connection, incomplete playback at 30, 40 and 60 FPS, repeated draws of the old frame, renewed playback, profile and FEC changes, sleep and a terminal stop without quitting the host app.
+`profile.py` also posts decoder and transport failures from worker threads. It exercises the automatic retry limit, two events for one connection, incomplete playback at 30, 40 and 60 FPS, repeated draws of the old frame, renewed playback, profile and FEC changes, sleep and a terminal stop without quitting the host app. It also checks both exit choices with a queued decoder restart, a pending completion and deferred recovery after sleep.
+
+`decoder.py` feeds complete units to the Switch decoding method with scripted output at 30, 40 and 60 FPS. It covers zero-picture callbacks, intermittent errors, delayed and batched output, sleep, output on the deadline, the first keyframe request, a single queued restart and the unnegotiated path. It substitutes the codec and clock.
+
+`overlay_session.py` runs the Foundation tab callbacks against simulated controls. It changes the active session before a selection returns and again during dismissal, checks tab lifetime and verifies capabilities on refocus. It never contacts a host or opens a microphone.
 
 `catalog.py` runs the Switch app list methods against local host and timer stubs. It verifies recovery from one read timeout, errors in both reads, a host change, input blocking, destruction during the wait and interaction with the poll after a quit. `session.cpp` checks host and route matching. `launch.py` and `connection.py` check that the transport timeout reaches the UI callback.
 

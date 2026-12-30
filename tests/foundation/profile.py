@@ -68,6 +68,46 @@ static void frames(MoonlightSession& s, int count, bool fresh) {
         s.draw(nullptr, 1280, 720);
     }
 }
+static void stopDuringRecovery() {
+    Settings::instance() = {};
+    startError = GS_OK;
+    for (bool quit : {false, true}) {
+        for (int stage : {0, 1, 2}) {
+            MoonlightSession s("host", 1);
+            s.connection_started();
+            const int before = starts;
+            events.clear();
+            // Stage 0: the menu stops before the main loop sees the failure.
+            // Stage 1: recovery has started, with completion still queued.
+            // Stage 2: the session was suspended while the request was queued.
+            std::thread([] {
+                MoonlightSession::requestRestart();
+                MoonlightSession::connection_terminated(-101);
+            }).join();
+            if (stage == 2) s.set_suspended(true);
+            if (stage != 0) brls::drain();
+            if (stage == 2) {
+                assert(s.m_restart_pending);
+                s.set_suspended(false);
+            }
+            if (stage == 1) assert(s.is_active() && starts == before + 1);
+            events.clear();
+            allowQuit = quit;
+            s.stop(quit);
+            allowQuit = false;
+            s.stop(!quit);
+            brls::drain();
+            brls::drain();
+            frames(s, 2, false);
+            assert(!s.is_active() && starts == before + (stage == 1));
+            std::vector<std::string> expected;
+            if (quit) expected.push_back("quit");
+            expected.push_back("invalidate");
+            expected.push_back("stop");
+            assert(events == expected);
+        }
+    }
+}
 static void recovery() {
     Settings::instance() = {};
     startError = GS_OK;
@@ -338,6 +378,7 @@ int main() {
         s.stop(false);
     }
     recovery();
+    stopDuringRecovery();
 }
 """
 
@@ -354,7 +395,9 @@ def main():
                               "struct STREAM_CONFIGURATION { int width=0, height=0; };")
     support = support.replace("struct AVFrameHolder {", "bool freshFrame = true; struct AVFrameHolder {")
     support = support.replace("*consumed=true;", "*consumed=freshFrame;")
-    support = support.replace("void quit(const std::string&,F){}", "void quit(const std::string&,F){assert(false);}")
+    support = support.replace("struct GameStreamClient {", "bool allowQuit = false; struct GameStreamClient {")
+    support = support.replace("void quit(const std::string&,F){}",
+                              'void quit(const std::string&,F){assert(allowQuit);events.push_back("quit");}')
     client = (ROOT / "app/src/streaming/GameStreamClient.hpp").read_text()
     result = client[client.index("template <typename T> struct GSResult"):client.index("//struct Host;")]
     support = (support[:support.index("template<class T> struct GSResult")] +

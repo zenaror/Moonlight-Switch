@@ -5,6 +5,7 @@
 #endif
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include <mutex>
+#include "../../foundation/VideoProgress.h"
 #endif
 
 #include "IFFmpegVideoDecoder.hpp"
@@ -79,6 +80,8 @@ class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
     std::mutex m_stats_mutex;
     VideoDecodeStats m_published_stats = {};
     VideoDecodeStats m_stats_readout = {};
+    // Owned exclusively by the decoder thread between setup and cleanup.
+    FoundationVideoProgress m_output_progress = {};
 #endif
     uint64_t m_stats_window_start = 0;
     int m_consecutive_decode_errors = 0;
