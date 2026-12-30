@@ -103,6 +103,25 @@
 +    }
 
      err |= addAttributeString(&optionHead, "x-nv-video[0].rateControlMode", "4");
+--- a/RtpAudioQueue.c
++++ b/RtpAudioQueue.c
+@@ -546,3 +546,6 @@
+     // If we have seen OOS data, we'll wait for a little while longer to see if OOS packets arrive before giving up.
+-    if (!queue->receivedOosData || PltGetMicroseconds() - queue->blockHead->queueTimeUs > (uint64_t)(AudioPacketDuration * RTPA_DATA_SHARDS) + (RTPQ_OOS_WAIT_TIME_MS * 1000)) {
++    // queueTimeUs is measured from the first shard. Both the block
++    // duration and the extra out-of-order grace period are in milliseconds.
++    const uint64_t waitUs = ((uint64_t)AudioPacketDuration * RTPA_DATA_SHARDS + RTPQ_OOS_WAIT_TIME_MS) * 1000;
++    if (!queue->receivedOosData || PltGetMicroseconds() - queue->blockHead->queueTimeUs > waitUs) {
+         LC_ASSERT(!isBefore16(queue->nextRtpSequenceNumber, queue->blockHead->fecHeader.baseSequenceNumber));
+@@ -604,2 +607,8 @@
+         if (packet->sequenceNumber == queue->nextRtpSequenceNumber) {
++            // A late packet can fill the hole in front of buffered data.
++            // Drain the ready prefix now. HANDLE_NOW would only deliver this
++            // packet and leave its successors waiting for another receive.
++            if (fecBlock->dataShardsReceived > pos + 1 || fecBlock->next != NULL) {
++                return RTPQ_RET_PACKET_READY;
++            }
+             queue->nextRtpSequenceNumber = packet->sequenceNumber + 1;
 --- a/RtpVideoQueue.c
 +++ b/RtpVideoQueue.c
 @@ -1,3 +1,5 @@

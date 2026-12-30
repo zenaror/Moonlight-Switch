@@ -8,6 +8,8 @@
 
 `fec_queue.c` sends synthetic RTP packets through a patched copy of the pinned common-c video queue. It removes individual packets and entire blocks from frames with two to four blocks. It checks the summary, frame gaps and delivery of the surrounding frames with the extension enabled and disabled, including losses across a sampling boundary. Initialize the recursive submodules, including nanors, before running the suite.
 
+`audio_queue.c` exercises the actual RTP audio queue and parity codec with synthetic payloads and a virtual clock. It checks immediate in-order delivery across sequence rollover, fast recovery, all 24 data packet orders, release of queued packets across blocks, late parity and expiration with both 5 ms and 10 ms packets. No audio device is used.
+
 `video_timeout.c` runs the patched video receiver and ping loop with scripted reads, a stubbed sender and a test clock. It covers silence, continuous or intermittent partial traffic, static frames, non-keyframes, recovery on the last read, suspension before or after a keyframe request, a stop at the deadline, startup errors, a socket failure and the unnegotiated path. The queue reports completed frames through a stub. The fixture hands off to the same error code exercised by `profile.py`.
 
 `frame_bytes.c` checks useful frame length on ordered RTP lists with one to three FEC blocks, full or short final fragments and genuine zero bytes. It covers unsupported headers, stale samples, reconnects and clock rollover. `rtp_stats.cpp` checks how the overlay shows valid and unavailable rates and hides the field without support.
