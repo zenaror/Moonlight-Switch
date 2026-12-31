@@ -137,7 +137,7 @@ Na B48, se o Switch precisar reduzir o bitrate por sobrecarga do decodificador o
 
 ### Testar a rede
 
-Com o PC pareado e sem aplicativo em execução, pressione **R** na lista de aplicativos. **Testar rede** aparece quando o Foundation anuncia o teste v1. **B** cancela. Cada teste recebe até 4 MiB do PC por HTTPS. Dispensa iPerf.
+Com o PC pareado e sem aplicativo em execução, pressione **R** na lista de aplicativos. **Testar rede** aparece quando o Foundation anuncia o teste v1. **B** cancela. A B76 pede 512 KiB por HTTPS para caber no prazo de envio do Foundation em conexões lentas. Respeita os limites anunciados pelo PC, até 4 MiB. Se o download ficar incompleto, o aplicativo descarta a medição. Dispensa iPerf.
 
 O resultado mostra a velocidade de download, o tempo de resposta HTTPS e sua variação. A sugestão reserva 35% da banda medida, arredonda para baixo em passos de 0,5 Mbps e considera até 10 Mbps para 720p60 e 20 Mbps para 1080p60. São pontos de partida. O teste curto não mede perda de vídeo, decodificação ou estabilidade durante o jogo. Os ajustes e o ABR permanecem como estavam.
 

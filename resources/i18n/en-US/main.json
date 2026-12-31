@@ -96,7 +96,7 @@
         "use": "Bitrate only",
         "profile_once": "Temporary profile",
         "profile_description": "\nTemporary profile · {}p, {} FPS and a fixed {:.1f} Mbps. Your saved profile stays unchanged.",
-        "running": "Testing the connection to the PC…\nDownloading up to 4 MiB",
+        "running": "Testing the connection to the PC…\nDownloading 512 KiB by default, up to 4 MiB",
         "streaming": "End the active stream before testing the network.",
         "limited": "Please wait a moment before testing again.",
         "failed": "Could not measure the connection. Check the host and try again.",

@@ -23,8 +23,12 @@ size_t networkProbeBytes(const std::string& capabilities) {
     auto* features = json_object_get(root.get(), "features");
     for (size_t i = 0; i < json_array_size(features); ++i) {
         const auto* feature = json_string_value(json_array_get(features, i));
-        if (feature && std::string_view(feature) == "bandwidth-probe-v1")
-            return size_t(std::min(maximum, json_int_t(maxProbeBytes)));
+        if (feature && std::string_view(feature) == "bandwidth-probe-v1") {
+            // Foundation v1 stops sending after three seconds. At 2 Mbps
+            // 512 KiB takes about 2.1 s, while 4 MiB would take 16.8 s.
+            constexpr json_int_t preferred = 512 * 1024;
+            return size_t(std::clamp(preferred, minimum, maximum));
+        }
     }
     return 0;
 }

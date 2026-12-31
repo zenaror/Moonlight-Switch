@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parents[1] / "app/src"
-SIZE = 4 * 1024 * 1024
+SIZE = 512 * 1024
 LOOPBACK = "127.0.0.1"
 
 
@@ -91,7 +91,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         host = self.server
         if url.path == "/api/network/capabilities":
             host.samples.append(port)
-            probe = dict(version=1, endpoint="/api/network/probe", minBytes=65536, maxBytes=SIZE)
+            probe = dict(version=1, endpoint="/api/network/probe", minBytes=65536, maxBytes=4 * 1024 * 1024)
             return self.answer(200, dict(version=1, features=["bandwidth-probe-v1"], bandwidthProbe=probe))
         if url.path == "/api/network/probe":
             return self.download(parse_qs(url.query))

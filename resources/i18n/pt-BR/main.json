@@ -96,7 +96,7 @@
         "use": "Só bitrate",
         "profile_once": "Perfil temporário",
         "profile_description": "\nPerfil temporário · {}p, {} FPS e {:.1f} Mbps fixos. O perfil salvo será mantido.",
-        "running": "Testando a conexão com o PC…\nDownload de até 4 MiB",
+        "running": "Testando a conexão com o PC…\nDownload de 512 KiB por padrão, até 4 MiB",
         "streaming": "Encerre a transmissão ativa antes de testar a rede.",
         "limited": "Aguarde um pouco antes de repetir o teste.",
         "failed": "Não foi possível medir a conexão. Confira o servidor e tente novamente.",

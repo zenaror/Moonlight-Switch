@@ -118,6 +118,16 @@ int main(int argc, char** argv) {
         assert(profiles.measured("a", remote, {ProbeStatus::Complete, 10}, 1010));
         assert(profiles.suggestion("a", remote, 1080, 12000, 1011) == 6500);
         assert(!profiles.suggestion("a", local, 1080, 24000, 1011));
+        assert(profiles.measured("a", remote, {ProbeStatus::Complete, 4.8}, 1012));
+        const int rate = profiles.suggestion("a", remote, 1080, 10094, 1013);
+        assert(rate == 3000);
+        Profile saved{-1, 100, 60, 10094, true};
+        Launch slower{"a", remote, saved, rate, 1080};
+        auto temporary = slower.resolve("a", remote, false, saved, 1080);
+        assert(temporary.height == 720 && temporary.fps == 30 && temporary.kbps == rate);
+        assert(temporary.hevc && temporary.mode == AbrMode::Off);
+        assert(slower.rememberedBitrate(temporary.kbps) == saved.kbps);
+        assert(slower.profile.height == -1 && slower.profile.fps == 60);
         assert(profiles.measured("a", remote, {ProbeStatus::Complete, .3}, 1020));
         assert(!profiles.suggestion("a", remote, 720, 12000, 1021));
         assert(profiles.forget("a", 1));

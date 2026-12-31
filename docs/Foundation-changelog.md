@@ -74,3 +74,4 @@ Comparação com 5a53717d, somente Switch original.
 - **B73** — ao retomar, o painel descarta a amostra de desenho anterior e exclui a pausa do cálculo de FPS. Uma conexão nova começa com a própria contagem de perdas.
 - **B74** — corrige a espera indefinida quando o decodificador deixa de produzir imagens e os quadros completos chegam com mais de um segundo de intervalo. Ao recuperar o foco, o cliente começa uma nova contagem.
 - **B75** — corrige uma espera sem fim quando o decodificador não produz imagem e o intervalo entre entregas varia em torno de dez segundos. O cliente confirma que o desenho continuou durante os intervalos maiores. Verificação com dados simulados.
+- **B76** — o teste de rede pede 512 KiB por padrão para concluir em conexões lentas antes de o Foundation cortar o envio. O cliente respeita os limites do PC e só sugere um perfil com a amostra completa. O perfil temporário vale para uma sessão.

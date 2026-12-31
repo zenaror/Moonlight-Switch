@@ -118,7 +118,9 @@ B57 keeps the upstream `settings.json` schema and path on Switch 1. It skips ide
 
 ## Test the connection before playing
 
-Press **R** in the paired PC's app list when no app is running. **Test network** appears if the host offers version 1 of the [Foundation bandwidth probe](https://github.com/AlkaidLab/foundation-sunshine/blob/344242d644835f6b00880cce5558d277a30a146c/src/nvhttp/network_probe.cpp). Press **B** to cancel. The test downloads up to 4 MiB from the PC over HTTPS. No iPerf installation is required.
+Press **R** in the paired PC's app list when no app is running. **Test network** appears if the host offers version 1 of the [Foundation bandwidth probe](https://github.com/AlkaidLab/foundation-sunshine/blob/344242d644835f6b00880cce5558d277a30a146c/src/nvhttp/network_probe.cpp). Press **B** to cancel. No iPerf installation is required.
+
+B76 requests 512 KiB over HTTPS by default. The reference host [stops sending after three seconds](https://github.com/AlkaidLab/foundation-sunshine/blob/344242d644835f6b00880cce5558d277a30a146c/src/nvhttp/network_probe_limiter.h). At 4.8 Mbps, 512 KiB takes about 0.87 seconds on the wire and 4 MiB takes about seven. The client respects the advertised size range up to a hard limit of 4 MiB. It discards incomplete responses. Short downloads are more sensitive to bursts on fast links.
 
 Following [Moonlight V+](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/nvstream/http/NvHTTP.kt#L1110-L1209), the client drops the first of four requests and reports mean HTTPS response time, mean absolute variation between consecutive responses and download throughput. Suggested starting bitrates use 65% of measured speed, rounded down to 0.5 Mbps steps and limited to 10 Mbps for 720p60 or 20 Mbps for 1080p60. This short sample cannot predict video loss, decoding load or sustained performance. It leaves settings and ABR unchanged.
 

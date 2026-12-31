@@ -13,9 +13,13 @@ static std::string capabilities(int minimum, int maximum) {
 
 int main() {
     const auto offer = capabilities(65536, maxProbeBytes);
-    assert(networkProbeBytes(offer) == maxProbeBytes);
+    constexpr size_t preferred = 512 * 1024;
+    const auto bytes = networkProbeBytes(offer);
+    assert(bytes == preferred);
     assert(networkProbeBytes(capabilities(65536, 65536)) == 65536);
-    assert(networkProbeBytes(capabilities(65536, maxProbeBytes * 2)) == maxProbeBytes);
+    assert(networkProbeBytes(capabilities(65536, maxProbeBytes * 2)) == preferred);
+    assert(networkProbeBytes(capabilities(1024 * 1024, maxProbeBytes)) == 1024 * 1024);
+    assert(networkProbeBytes(capabilities(maxProbeBytes, maxProbeBytes * 2)) == maxProbeBytes);
     assert(!networkProbeBytes(capabilities(0, 65536)));
     assert(!networkProbeBytes(capabilities(65536, 65535)));
     assert(!networkProbeBytes(capabilities(maxProbeBytes + 1, maxProbeBytes * 2)));
@@ -43,6 +47,13 @@ int main() {
     assert(!badVersion.header("X-Bandwidth-Probe-Version: 2\r\n"));
 
     const std::array<double, 4> ms{1000, 3, 6, 3};
+    ProbeSample slow(bytes, "abc");
+    assert(slow.header("X-Bandwidth-Probe-Version: 1\r\n"));
+    assert(slow.header("X-Bandwidth-Probe-Nonce: abc\r\n"));
+    assert(slow.consume(bytes));
+    const double seconds = bytes * 8.0 / 4800000;
+    assert(seconds < 3 && maxProbeBytes * 8.0 / 4800000 > 3);
+    assert(slow.measure(seconds, ms).startingMbps(20) == 3);
     assert(sample.consume(2));
     assert(sample.measure(.1, ms).status == ProbeStatus::Failed);
     assert(sample.consume(999998));
