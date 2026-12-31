@@ -20,6 +20,7 @@
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "../foundation/Bitrate.hpp"
 #include "../foundation/SessionReply.hpp"
+#include <mutex>
 #endif
 #include "Settings.hpp"
 #include "client.h"
@@ -154,6 +155,9 @@ static int load_serverinfo(PSERVER_DATA server, bool https) {
 
     server->paired = pairedText == "1";
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    server->pairedHttps = https && server->paired;
+    server->software = stateText.rfind("SUNSHINE_SERVER_", 0) == 0
+        ? SERVER_DATA::Software::Sunshine : SERVER_DATA::Software::GameStream;
     server->displaySupport = false;
     server->foundationCandidate = false;
     server->profileId.clear();
@@ -164,9 +168,20 @@ static int load_serverinfo(PSERVER_DATA server, bool https) {
         server->displaySupport = vdd == "1";
         xml_search(data, "SunshineVersion", &version);
         xml_search(data, "AiCapability", &ai);
-        server->foundationCandidate = !version.empty() &&
-            (ai == "0" || ai == "1" || version.find("杂鱼") != std::string::npos ||
-             version.find("Foundation") != std::string::npos);
+        // Only trust the paired server's metadata. A user-editable PC name
+        // (or the shared GameStream appversion) cannot identify a fork.
+        for (char& c : version)
+            if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+        const bool foundation = version.find("杂鱼") != std::string::npos ||
+                                version.find("foundation") != std::string::npos;
+        const bool prospero = version.find("prosperosunshine") != std::string::npos ||
+                              version.find("prospero sunshine") != std::string::npos;
+        server->foundationCandidate = !prospero && !version.empty() &&
+            (ai == "0" || ai == "1" || foundation);
+        if (prospero) server->software = SERVER_DATA::Software::Prospero;
+        else if (foundation) server->software = SERVER_DATA::Software::Foundation;
+        else if (server->foundationCandidate) server->software = SERVER_DATA::Software::Compatible;
+        else if (!version.empty()) server->software = SERVER_DATA::Software::Sunshine;
         if (server->foundationCandidate) {
             xml_search(data, "uniqueid", &server->profileId);
             // Legacy hosts may omit their UUID. The paired public-key
@@ -734,9 +749,38 @@ exit:
     return ret;
 }
 
+static bool prepare_client() {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // A tab change can start a second check before the first host replies.
+    // Only initialization is shared. Network requests run outside the lock.
+    static std::mutex initialization;
+    const std::lock_guard<std::mutex> lock(initialization);
+#endif
+    if (!CryptoManager::load_cert_key_pair()) {
+        brls::Logger::info("Client: No certs, generate new...");
+
+        if (!CryptoManager::generate_new_cert_key_pair()) {
+            brls::Logger::info("Client: Failed to generate certs...");
+            return false;
+        }
+    }
+
+    http_init(Settings::instance().key_dir());
+    return true;
+}
+
 int gs_init(PSERVER_DATA server, const std::string address,
             const std::string& serverCert) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    const auto normalized = Host::normalize_address(address);
+    if (normalized.empty()) {
+        gs_set_error("Invalid host address");
+        return GS_INVALID;
+    }
+    std::stringstream addressStream(normalized);
+#else
     std::stringstream addressStream(address);
+#endif
     std::string segment;
     std::vector<std::string> seglist;
     unsigned short httpPort = 47989; // Default HTTP port
@@ -751,16 +795,7 @@ int gs_init(PSERVER_DATA server, const std::string address,
         httpPort = atoi(seglist[1].c_str());
     }
     
-    if (!CryptoManager::load_cert_key_pair()) {
-        brls::Logger::info("Client: No certs, generate new...");
-
-        if (!CryptoManager::generate_new_cert_key_pair()) {
-            brls::Logger::info("Client: Failed to generate certs...");
-            return GS_FAILED;
-        }
-    }
-
-    http_init(Settings::instance().key_dir());
+    if (!prepare_client()) return GS_FAILED;
 
     LiInitializeServerInformation(&server->serverInfo);
     server->address = seglist[0];

@@ -121,6 +121,18 @@ static void roundtrip(Settings& s) {
     assert(s.bitrate()==expected && s.auto_adjust_bitrate()==enabled);
 }
 int main() {
+    using switch_video::stepKbps;
+    assert(stepKbps(10091, true) == 10500 && stepKbps(10091, false) == 10000);
+    assert(stepKbps(10500, true) == 11000 && stepKbps(10500, false) == 10000);
+    assert(stepKbps(10800, true) == 11000 && stepKbps(10800, false) == 10500);
+    for (int value = 500; value <= 100000; ++value) {
+        auto left = stepKbps(value, false), right = stepKbps(value, true);
+        assert(left % 500 == 0 && right % 500 == 0);
+        assert(left >= 500 && right <= 100000);
+        assert(value - left <= 500 && right - value <= 500);
+        assert(value == 500 ? left == 500 : left < value);
+        assert(value == 100000 ? right == 100000 : right > value);
+    }
     // Reference values use the final even pixel dimensions and round to Mbps.
     constexpr int expected[][4]={{1,1,2,3},{2,3,4,6},{3,4,5,7},{5,7,10,14},{10,13,20,20},{20,20,20,20}};
     constexpr int heights[]={360,480,540,720,1080,1440};

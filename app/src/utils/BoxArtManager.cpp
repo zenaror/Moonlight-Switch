@@ -16,7 +16,14 @@ namespace {
 // Files are named <host>-<app id>.png, with the host's MAC address (or its
 // address when the MAC is unknown) reduced to letters, digits and dots.
 std::string host_prefix(const Host& host) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    // A zero MAC is shared by unrelated hosts. Keep one cache per saved
+    // host, regardless of the address picked for the current session.
+    std::string owner = Host::usable_mac(host.mac) ? host.mac :
+        (host.address.empty() ? host.remoteAddress : host.address);
+#else
     std::string owner = host.mac.empty() ? host.preferred_address() : host.mac;
+#endif
     for (char& c : owner) {
         if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.')
             c = '_';

@@ -189,6 +189,9 @@ void MappingLayoutEditor::removeLayout() {
         }
 
         auto layouts = Settings::instance().get_mapping_laouts();
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        Settings::instance().forget_layout(layoutNumber);
+#endif
         layouts->erase(layouts->begin() + layoutNumber);
 
         dismiss();

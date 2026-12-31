@@ -30,7 +30,7 @@ class IngameOverlay : public brls::Box {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 class StreamToolsTab final : public brls::Box {
   public:
-    explicit StreamToolsTab(StreamingView* stream);
+    StreamToolsTab(StreamingView* stream, bool microphone, bool rates);
 };
 #endif
 
@@ -55,6 +55,10 @@ class OptionsTab : public brls::Box {
   private:
     StreamingView* streamView;
 
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    std::shared_ptr<int> lifetime = std::make_shared<int>(0);
+    void setupHostOptions();
+#endif
     static std::string getTextFromButtons(std::vector<brls::ControllerButton> buttons);
     static NVGcolor getColorFromButtons(const std::vector<brls::ControllerButton>& buttons);
     void setupButtonsSelectorCell(brls::DetailCell* cell, const std::vector<brls::ControllerButton>& buttons);

@@ -35,7 +35,7 @@ class SettingsTab : public brls::Box {
     BRLS_BIND(brls::BooleanCell, hwDecoding, "use_hw_decoding");
     BRLS_BIND(brls::SelectorCell, powerProfile, "power_profile");
     BRLS_BIND(brls::Header, header, "header");
-    BRLS_BIND(brls::Slider, slider, "slider");
+    BRLS_BIND(brls::Slider, slider, "video_bitrate_slider");
     BRLS_BIND(brls::SelectorCell, audioBackend, "audio_backend");
     BRLS_BIND(brls::BooleanCell, optimal, "optimal");
     BRLS_BIND(brls::BooleanCell, pcAudio, "pcAudio");

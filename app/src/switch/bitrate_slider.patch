@@ -1,0 +1,16 @@
+--- a/slider.cpp
++++ b/slider.cpp
+@@ -102,3 +102,5 @@
+         float delta        = status.position.x - status.startPosition.x;
++        if (id == "video_bitrate_slider")
++            delta *= 0.5f;
+
+         setProgress(lastProgress + delta / paddingWidth);
+@@ -138,3 +140,7 @@
+         static bool repeat = false;
++        // Physical arrows have a discrete action on this one slider.
++        if (id == "video_bitrate_slider" &&
++            (state.buttons[BUTTON_RIGHT] || state.buttons[BUTTON_LEFT]))
++            return;
+
+         if (state.buttons[BUTTON_NAV_RIGHT] && state.buttons[BUTTON_NAV_LEFT])

@@ -48,14 +48,22 @@ void MainTabs::refillTabs(bool keepFocus) {
 
     bool hasAnyFavorite = Settings::instance().has_any_favorite();
     if (hasAnyFavorite) {
-        addTab("tabs/favorites"_i18n, [this] { return this->favoriteTab; });
+        addTab("tabs/favorites"_i18n, [this] {
+            favoriteTab->refreshIfNeeded();
+            return favoriteTab;
+        });
         addSeparator();
     }
     lastHasAnyFavorites = hasAnyFavorite;
 
     auto hosts = Settings::instance().hosts();
-    for (const Host& host : hosts) {
-        addTab(host.hostname, [host] { return new HostTab(host); });
+    for (size_t i = 0; i < hosts.size(); ++i) {
+        // Host tabs are rebuilt on focus. Read any route changes made since
+        // this sidebar was constructed, including a switch back to Auto.
+        addTab(hosts[i].hostname, [i] {
+            const auto current = Settings::instance().hosts();
+            return i < current.size() ? new HostTab(current[i]) : nullptr;
+        });
     }
     if (!hosts.empty())
         addSeparator();

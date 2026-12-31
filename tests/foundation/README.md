@@ -1,5 +1,7 @@
 # Switch 1 validation tools
 
+`hosts.cpp` exercises the host model and Settings persistence in a temporary directory. It checks legacy addresses, distinct ports, one-session selection, per-host overrides, layout deletion, restoration and rollback on a failed write. `routes.py` runs the production selection and cache methods with simulated GameStream results. It covers automatic fallback, manual selection, pairing checks and late replies after removal.
+
 `tools.cpp` checks ZL aim, physical stick mixing, subpixel movement, stale samples, touch-to-viewport transforms, gesture cancellation and shortcut selection including stick drift. `games.cpp` verifies display-specific temporary presets, route changes, resume, old profiles and invalid optional settings. `headset.cpp` checks gain and peak limiting on synthetic PCM and mute transitions without using an audio device.
 
 `pacing.py` compares traces with and without frame interval sampling. `rtp_stats.cpp` checks 1% lows, host preparation time and unavailable fields. The Switch build runs `nro_labels.py` against the NRO to verify both overlay layouts, widget types, localized labels and home menu credits. These checks do not measure physical controllers, TRRS hardware or sustained throughput.

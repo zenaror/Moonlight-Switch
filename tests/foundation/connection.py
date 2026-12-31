@@ -214,7 +214,9 @@ def reconnect_fixture(src):
     draw = method(view, "void StreamingView::draw(")
     before_video = draw[draw.index("if (!windowFocused)"):draw.index("session->draw(")]
     launch = view.index("session->start([ASYNC_TOKEN, generation")
-    completion = view[view.index("if (terminated) return;", launch):
+    # Keep the first line aligned with the rest of the extracted callback.
+    start = view.index("if (terminated) return;", launch)
+    completion = view[view.rindex("\n", launch, start) + 1:
                       view.index("}, result.value().isSunshine());", launch)]
     return r"""
 #include "errors.h"

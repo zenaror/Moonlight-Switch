@@ -88,6 +88,24 @@ Se ocorrer um PANIC, anote a versão do NRO, o horário, a última ação e a ú
 8. **Touchpad de precisão** (Windows Precision Touchpad) envia até cinco contatos como um quadro. Use o console fora do dock. Arraste com um dedo, role e faça pinça com dois, teste gestos de três ou quatro dedos configurados no Windows. A interpretação depende do driver e do sistema do host. O modo suspende os atalhos de toque para teclado e mouse. Desligue para recuperar os gestos locais. Pressione − e + para acessar o menu. Desde a B33, se a fila de entrada ficar cheia durante um gesto, retire os dedos e repita o gesto quando a conexão se recuperar.
 9. **Super Commands** só aparece quando a entrada do aplicativo na lista do servidor contém comandos aceitos pelo cliente. Confira nome e ID antes de confirmar. O servidor pode executar ações elevadas. Use apenas um PC confiável. O ACK indica recebimento, sem informar resultado. Não repita automaticamente se a resposta se perder. O cliente usa a política HTTPS do pareamento existente. Pareamentos antigos podem não possuir chave pública fixada. Na B34, atalhos e Favoritos consultam a lista ao iniciar a transmissão. Ao confirmar um comando, o cliente confere novamente a lista do mesmo jogo. Se o nome ou o ID mudar, ele cancela o envio. Feche e reabra o menu para ver as alterações.
 
+### Endereços e opções por host
+
+Selecione um host e suba uma linha a partir de **Conectar** para **Adicionar novo endereço**. Digite um IPv4 ou nome de servidor, por exemplo `casa.exemplo:48989`. Sem porta, o cliente usa 47989. O mesmo nome pode servir a dois hosts em portas diferentes.
+
+- **Conectar** procura uma rota disponível que confirme o pareamento. Se a primeira falhar, tenta a próxima.
+- Em **Escolher endereço**, selecione uma linha disponível para usar apenas aquele endereço até sair da lista de jogos. **X** atualiza a disponibilidade. **Y** permite editar ou remover a linha. Mantenha pelo menos um endereço.
+- **Excluir host** pede confirmação e retira o cadastro, os endereços, os ajustes locais e os favoritos desse host do Switch. Os perfis por jogo e o servidor ficam intactos.
+
+**Botões neste host** começa em **Usar global**. Escolha **Sem inversão**, **Inverter A/B e X/Y** ou um layout personalizado. Isso afeta os botões enviados ao jogo. A navegação do aplicativo continua igual.
+
+Em **− e + → Opções**, o título mostra o host atual. Cada alteração vale para ele em todas as rotas. Teclado, toque, Guia, vibração, volume, mouse, ajustes de imagem, estatísticas e log continuam seguindo o global até serem personalizados. **Voltar a usar os ajustes globais** lista somente os campos alterados. Escolha um campo ou todos e confirme. A configuração de vídeo antes de conectar e os perfis por jogo continuam separados.
+
+O cliente só identifica a variante do Sunshine quando o servidor a informa. A aba **Foundation** depende dos recursos negociados na sessão. Sem eles, **Ferramentas locais** reúne as funções disponíveis de mira, zoom, painel e atalhos.
+
+Na barra de bitrate em **Configurações**, toque e analógico têm metade da sensibilidade usual. O direcional vai ao próximo múltiplo de 0,5 Mbps na direção escolhida. De 10,1 Mbps, a seta direita leva a 10,5 e a esquerda a 10,0. As regras do ABR permanecem iguais.
+
+Antes de voltar a uma versão anterior, faça uma cópia privada de `Moonlight-Switch/settings.json` com o aplicativo fechado. Uma versão antiga pode descartar os endereços extras e as opções por host ao salvar.
+
 ### Ferramentas do Moonlight V+ na B65
 
 Durante a transmissão, abra o menu com **− e +** juntos ou use o atalho que você configurou. A aba **Moonlight V+** reúne quatro recursos opcionais.

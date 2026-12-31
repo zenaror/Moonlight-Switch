@@ -52,10 +52,14 @@ const Host* find_host(const std::vector<Host>& hosts, const Host& target) {
 }
 
 void merge_host(Host& target, const Host& source) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    target.merge_addresses(source);
+#else
     if (!source.address.empty())
         target.address = source.address;
     if (!source.remoteAddress.empty())
         target.remoteAddress = source.remoteAddress;
+#endif
     if (!source.hostname.empty())
         target.hostname = source.hostname;
     if (!source.mac.empty())
@@ -117,26 +121,125 @@ void Settings::set_working_dir(const std::string& working_dir) {
     load();
 }
 
-void Settings::add_host(const Host& host) {
+bool Settings::add_host(const Host& host) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (m_stream_options) return false;
+#endif
+    auto previous = m_hosts;
     if (Host* existing = find_host(m_hosts, host)) {
         merge_host(*existing, host);
     } else if (!host.preferred_address().empty() && !host.mac.empty()) {
         m_hosts.push_back(host);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        m_hosts.back().sessionAddress.clear();
+#endif
+    } else {
+        return false;
     }
-
-    save();
+    if (write_settings()) return true;
+    m_hosts = std::move(previous);
+    return false;
 }
 
-void Settings::remove_host(const Host& host) {
-    auto it = std::find_if(m_hosts.begin(), m_hosts.end(), [host](const Host& item) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void Settings::begin_host_options(const Host& host) {
+    const auto* stored = find_host(m_hosts, host);
+    m_stream_index = stored ? static_cast<size_t>(stored - m_hosts.data()) : m_hosts.size();
+    m_stream_options = stored ? stored->options : HostOptions{};
+}
+
+void Settings::finish_host_options() {
+    if (m_stream_options && m_stream_index < m_hosts.size() &&
+        m_stream_options->values != m_hosts[m_stream_index].options.values) save();
+    m_stream_options.reset();
+    m_initializing_options = false;
+}
+
+Settings::HostOptions Settings::host_options(const Host& host) const {
+    const auto* stored = find_host(m_hosts, host);
+    if (!stored) return {};
+    if (m_stream_options && m_stream_index < m_hosts.size() && stored == &m_hosts[m_stream_index]) return *m_stream_options;
+    return stored->options;
+}
+
+bool Settings::update_host_options(const Host& host, const HostOptions& options) {
+    auto* stored = find_host(m_hosts, host);
+    if (!stored) return false;
+    if (m_stream_options) {
+        if (m_stream_index >= m_hosts.size() || stored != &m_hosts[m_stream_index]) return false;
+        *m_stream_options = options;
+        return write_settings();
+    }
+    const auto previous = stored->options;
+    stored->options = options;
+    if (write_settings()) return true;
+    stored->options = previous;
+    return false;
+}
+
+bool Settings::set_host_layout(const Host& host, int layout) {
+    if (layout < -1 || layout >= static_cast<int>(m_mapping_laouts.size())) return false;
+    auto options = host_options(host);
+    if (layout == -1) options[Option::Layout].reset();
+    else options[Option::Layout] = layout;
+    return update_host_options(host, options);
+}
+
+bool Settings::reset_host_options(const Host& host, Option which) {
+    auto options = host_options(host);
+    if (which == Option::Count) options = {};
+    else options[which].reset();
+    return update_host_options(host, options);
+}
+
+void Settings::forget_layout(int index) {
+    for (auto& host : m_hosts) {
+        auto& selected = host.options[Option::Layout];
+        if (!selected) continue;
+        if (*selected == index) selected.reset();
+        else if (*selected > index) --*selected;
+    }
+}
+
+int Settings::global_layout() const {
+    return size_t(m_current_mapping_layout) < m_mapping_laouts.size() ? m_current_mapping_layout : 0;
+}
+
+bool Settings::update_routes(const Host& original, const Host& edited) {
+    Host* saved = find_host(m_hosts, original);
+    if (!saved || edited.preferred_address().empty() ||
+        saved->serverCert != original.serverCert ||
+        saved->saved_addresses() != original.saved_addresses()) return false;
+
+    // A favorite may have changed since the tab was opened. Commit only the
+    // endpoints, and keep the current host and its pairing on a failed write.
+    Host previous = *saved;
+    saved->address = edited.address;
+    saved->remoteAddress = edited.remoteAddress;
+    saved->extraAddresses = edited.extraAddresses;
+    if (write_settings()) return true;
+    *saved = std::move(previous);
+    return false;
+}
+#endif
+
+bool Settings::remove_host(const Host& host) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (m_stream_options) return false;
+#endif
+    auto it = std::find_if(m_hosts.begin(), m_hosts.end(), [&host](const Host& item) {
         return hosts_match(item, host);
     });
-    
-    if (it != m_hosts.end()) {
-        BoxArtManager::instance().remove_host(*it);
-        m_hosts.erase(it);
-        save();
+    if (it == m_hosts.end()) return false;
+    auto previous = m_hosts;
+    const auto index = it - m_hosts.begin();
+    m_hosts.erase(it);
+    if (!write_settings()) {
+        m_hosts = std::move(previous);
+        return false;
     }
+    BoxArtManager::instance().remove_host(previous[index]);
+    return true;
 }
 
 void Settings::add_favorite(const Host& host, const App& app) {
@@ -187,9 +290,37 @@ bool Settings::has_any_favorite() {
     });
 }
 
+void Settings::set_guide_key_options(KeyComboOptions options) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (m_stream_options) {
+        // The Guide shortcut is a chord. Store only physical buttons.
+        static_assert(brls::BUTTON_RT == 16);
+        int mask = 0;
+        for (const auto key : options.buttons)
+            if (key >= 0 && key <= brls::BUTTON_RT) mask |= 1 << key;
+        (*m_stream_options)[Option::GuideButtons] = mask;
+        return;
+    }
+#endif
+    m_guide_key_options = std::move(options);
+}
+
+KeyComboOptions Settings::guide_key_options() const {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (m_stream_options && (*m_stream_options)[Option::GuideButtons]) {
+        KeyComboOptions options{m_guide_key_options.holdTime, {}};
+        const int mask = *(*m_stream_options)[Option::GuideButtons];
+        for (int i = 0; i <= brls::BUTTON_RT; ++i)
+            if (mask & (1 << i)) options.buttons.push_back(static_cast<brls::ControllerButton>(i));
+        return options;
+    }
+#endif
+    return m_guide_key_options;
+}
+
 void Settings::set_mouse_speed_multiplier(int mouse_speed_multiplier)
 {
-    m_mouse_speed_multiplier = std::clamp(mouse_speed_multiplier, 0, 100);
+    set_option(Option::MouseSpeed, m_mouse_speed_multiplier, std::clamp(mouse_speed_multiplier, 0, 100));
 #ifdef __SWITCH2__
     auto* input = static_cast<brls::SwitchInputManager*>(Application::getPlatform()->getInputManager());
     input->setJoyConMouseCursorSpeed(m_mouse_speed_multiplier / 100.0f * 1.5f + 0.5f);
@@ -198,7 +329,7 @@ void Settings::set_mouse_speed_multiplier(int mouse_speed_multiplier)
 
 void Settings::set_mouse_scroll_multiplier(int percent)
 {
-    m_mouse_scroll_multiplier = std::clamp(percent, 10, 200);
+    set_option(Option::Scroll, m_mouse_scroll_multiplier, std::clamp(percent, 10, 200));
 #ifdef __SWITCH2__
     auto* input = static_cast<brls::SwitchInputManager*>(Application::getPlatform()->getInputManager());
     input->setMouseScrollSensitivity(get_mouse_scroll_multiplier());
@@ -312,6 +443,10 @@ void Settings::load() {
                             }
                         }
                         
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                        host.load_routes(json);
+                        host.options.load(json);
+#endif
                         m_hosts.push_back(host);
                     }
                 }
@@ -646,6 +781,12 @@ void Settings::load() {
         
         json_decref(root);
     }
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    for (auto& host : m_hosts) {
+        auto& selected = host.options[Option::Layout];
+        if (selected && size_t(*selected) >= m_mapping_laouts.size()) selected.reset();
+    }
+#endif
     set_mouse_speed_multiplier(m_mouse_speed_multiplier);
     set_mouse_scroll_multiplier(m_mouse_scroll_multiplier);
 #ifdef __SWITCH__
@@ -674,6 +815,12 @@ void Settings::set_halfcon_mapping(brls::HalfJoyConSide side, const brls::HalfJo
 
 void Settings::save()
 {
+    write_settings();
+}
+
+bool Settings::write_settings()
+{
+    bool saved = false;
     json_t* root = json_object();
 
     if (root)
@@ -699,6 +846,14 @@ void Settings::save()
                 {
                     json_object_set_new(json, "address", json_string(host.address.c_str()));
                     json_object_set_new(json, "remote_address", json_string(host.remoteAddress.c_str()));
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                    const auto& options = m_stream_options && m_stream_index < m_hosts.size() &&
+                        &host == &m_hosts[m_stream_index] ? *m_stream_options : host.options;
+                    if (!host.save_routes(json) || !options.save(json)) {
+                        json_decref(json);
+                        break; // The host count check below rejects a partial list.
+                    }
+#endif
                     json_object_set_new(json, "hostname", json_string(host.hostname.c_str()));
                     json_object_set_new(json, "mac", json_string(host.mac.c_str()));
                     if (!host.serverCert.empty())
@@ -736,8 +891,13 @@ void Settings::save()
             json_object_set_new(settings, "decoder_threads", json_integer(m_decoder_threads));
             json_object_set_new(settings, "frames_queue_size", json_integer(m_frames_queue_size));
             json_object_set_new(settings, "enable_hdr", m_enable_hdr ? json_true() : json_false());
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+            json_object_set_new(settings, "enable_upscaling", json_boolean(m_upscaling_mode != UPSCALING_OFF));
+            json_object_set_new(settings, "upscaling_mode", json_integer(m_upscaling_mode));
+#else
             json_object_set_new(settings, "enable_upscaling", upscaling() ? json_true() : json_false());
             json_object_set_new(settings, "upscaling_mode", json_integer(upscaling_mode()));
+#endif
             json_object_set_new(settings, "enable_dithering", m_enable_dithering ? json_true() : json_false());
             json_object_set_new(settings, "dithering_strength", json_integer(m_dithering_strength));
             json_object_set_new(settings, "enable_rcas", m_enable_rcas ? json_true() : json_false());
@@ -820,18 +980,27 @@ void Settings::save()
         }
         
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-        if (!m_settings_writable || m_working_dir.empty() ||
-            json_array_size(json_object_get(root, "hosts")) != m_hosts.size() ||
-            !switch_settings::File(settings_file_path(m_working_dir)).save(root)) {
+        saved = m_settings_writable && !m_working_dir.empty() &&
+            json_array_size(json_object_get(root, "hosts")) == m_hosts.size() &&
+            switch_settings::File(settings_file_path(m_working_dir)).save(root);
+        if (!saved) {
             Logger::warning("Settings: failed to save settings.json");
             if (!Application::getActivitiesStack().empty())
                 Application::notify("app_list/save_failed"_i18n);
         }
 #else
-        json_dump_file(root, settings_file_path(m_working_dir).c_str(), JSON_INDENT(4));
+        saved = json_dump_file(root, settings_file_path(m_working_dir).c_str(), JSON_INDENT(4)) == 0;
 #endif
         json_decref(root);
     }
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    if (m_stream_options && m_stream_index < m_hosts.size()) {
+        auto& stored = m_hosts[m_stream_index].options;
+        if (saved) stored = *m_stream_options;
+        else *m_stream_options = stored;
+    }
+#endif
+    return saved;
 }
 
 void Settings::loadBaseLayouts() {
@@ -851,7 +1020,6 @@ void Settings::loadBaseLayouts() {
 }
 
 int Settings::get_current_mapping_layout() {
-    if (m_current_mapping_layout >= m_mapping_laouts.size())
-        return 0;
-    return m_current_mapping_layout;
+    const int selected = option(Option::Layout, m_current_mapping_layout);
+    return size_t(selected) < m_mapping_laouts.size() ? selected : 0;
 }

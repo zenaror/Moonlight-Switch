@@ -98,12 +98,22 @@ int main() {
                                  "<VddCapabilityVersion>1</VddCapabilityVersion>";
     discover(features + "<uniqueid>desktop</uniqueid>");
     assert(server.profileId == "desktop" && !server.probeAvailable);
+    using Software = SERVER_DATA::Software;
+    assert(server.pairedHttps && server.software == Software::Foundation);
     server.probeAvailable = true;
     discover(features, false);
     assert(server.profileId.empty() && !server.probeAvailable);
     assert(!server.foundationCandidate && !server.displaySupport);
     discover(features, true, false);
     assert(!server.foundationCandidate && !server.displaySupport);
+    assert(!server.pairedHttps);
+    discover("<hostname>PS5</hostname>");
+    assert(server.software == Software::Sunshine && !server.foundationCandidate);
+    discover("<hostname>Foundation</hostname><SunshineVersion>ProsperoSunshine</SunshineVersion>"
+             "<AiCapability>1</AiCapability>");
+    assert(server.software == Software::Prospero && !server.foundationCandidate);
+    discover("<SunshineVersion>Other</SunshineVersion><AiCapability>0</AiCapability>");
+    assert(server.software == Software::Compatible && server.foundationCandidate);
     discover("<SunshineVersion>v1</SunshineVersion>");
     assert(!server.foundationCandidate && !server.displaySupport);
     assert(server.profileId.empty() && !server.probeAvailable);

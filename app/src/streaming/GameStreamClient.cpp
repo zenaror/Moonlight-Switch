@@ -61,9 +61,12 @@ void rebind_server_info(SERVER_DATA& server) {
 }
 
 std::string host_key(const Host& host) {
-    if (!host.mac.empty()) {
-        return "mac:" + host.mac;
-    }
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    const auto mac = Host::mac_key(host.mac);
+#else
+    const auto& mac = host.mac;
+#endif
+    if (!mac.empty()) return "mac:" + mac;
     if (!host.address.empty()) {
         return "address:" + host.address;
     }
@@ -132,7 +135,8 @@ int connect_to_addresses_sync(const std::vector<std::string>& addresses,
                               const std::string& serverCert,
                               std::string& connectedAddress,
                               SERVER_DATA& connectedServer,
-                              std::string& error) {
+                              std::string& error,
+                              const std::string& savedMac) {
     if (std::none_of(addresses.begin(), addresses.end(),
                      [](const std::string& address) {
                          return !address.empty();
@@ -152,7 +156,24 @@ int connect_to_addresses_sync(const std::vector<std::string>& addresses,
         }
 
         SERVER_DATA serverData{};
-        const int status = gs_init(&serverData, address, serverCert);
+        int status = gs_init(&serverData, address, serverCert);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        // An unpaired HTTP reply can be useful during discovery. It must
+        // never win over the paired PC on another address. A paired host
+        // can report a different NIC on each route; prefer the existing pin.
+        if (status == GS_OK && (!serverCert.empty() || !savedMac.empty())) {
+            if (!serverData.pairedHttps ||
+                (serverCert.empty() && (!Host::usable_mac(savedMac) || Host::mac_key(serverData.mac) != Host::mac_key(savedMac)))) {
+                if (result != GS_CERT_MISMATCH) {
+                    result = GS_WRONG_STATE;
+                    error = "Host did not confirm the saved pairing";
+                }
+                continue;
+            }
+        }
+#else
+        (void)savedMac;
+#endif
         if (status == GS_OK) {
             connectedAddress = address;
             connectedServer = serverData;
@@ -542,7 +563,9 @@ bool GameStreamClient::can_wake_up_host(const Host& host) {
 
 void GameStreamClient::wake_up_host(const Host& host,
                                     ServerCallback<bool>& callback) {
-    brls::async([host, callback] {
+    const auto key = host_key(host);
+    const auto revision = instance().m_routeRevisions[key];
+    brls::async([host, callback, key, revision] {
         auto result = WakeOnLanManager::wake_up_host(host);
         if (!result.isSuccess()) {
             brls::sync([callback, result] { callback(result); });
@@ -556,12 +579,15 @@ void GameStreamClient::wake_up_host(const Host& host,
         for (int attempt = 0; attempt < WAKE_POLL_ATTEMPTS; attempt++) {
             if (connect_to_addresses_sync(host.connection_addresses(),
                                           host.serverCert, connectedAddress,
-                                          connectedServer, error) == GS_OK) {
-                auto& client = GameStreamClient::instance();
-                client.cache_server_data(connectedAddress, connectedServer);
-                client.m_active_addresses[host_key(host)] = connectedAddress;
-
-                brls::sync([callback] {
+                                          connectedServer, error, host.mac) == GS_OK) {
+                brls::sync([callback, key, revision, connectedAddress, connectedServer] {
+                    auto& client = GameStreamClient::instance();
+                    if (client.m_routeRevisions[key] != revision) {
+                        callback(GSResult<bool>::failure("", GS_CANCELLED));
+                        return;
+                    }
+                    client.cache_server_data(connectedAddress, connectedServer);
+                    client.m_active_addresses[key] = connectedAddress;
                     callback(GSResult<bool>::success(true));
                 });
                 return;
@@ -591,14 +617,17 @@ void GameStreamClient::cache_server_data(const std::string& address,
     cached = data;
 #endif
     rebind_server_info(cached);
+#if !defined(PLATFORM_SWITCH) || defined(PLATFORM_SWITCH2)
     if (!data.mac.empty()) {
         m_active_addresses["mac:" + data.mac] = address;
     }
+#endif
 }
 
 void GameStreamClient::connect_to_addresses(
     const std::vector<std::string>& addresses, const std::string& activeKey,
-    const std::string& serverCert, ServerCallback<SERVER_DATA>& callback) {
+    const std::string& serverCert, ServerCallback<SERVER_DATA>& callback,
+    const std::string& savedMac, bool remember) {
     if (std::none_of(addresses.begin(), addresses.end(),
                      [](const std::string& address) {
                          return !address.empty();
@@ -607,16 +636,21 @@ void GameStreamClient::connect_to_addresses(
         return;
     }
 
-    brls::async([this, addresses, activeKey, serverCert, callback] {
+    const auto revision = m_routeRevisions[activeKey];
+    brls::async([this, addresses, activeKey, serverCert, callback, savedMac, revision, remember] {
         std::string connectedAddress;
         std::string error;
         SERVER_DATA connectedServer{};
         int status = connect_to_addresses_sync(addresses, serverCert,
                                                connectedAddress,
-                                               connectedServer, error);
+                                               connectedServer, error, savedMac);
 
         brls::sync([this, callback, activeKey, connectedAddress,
-                    connectedServer, error, status] {
+                    connectedServer, error, status, revision, remember] {
+            if (m_routeRevisions[activeKey] != revision) {
+                callback(GSResult<SERVER_DATA>::failure("", GS_CANCELLED));
+                return;
+            }
             if (connectedAddress.empty()) {
                 callback(GSResult<SERVER_DATA>::failure(
                     status == GS_CERT_MISMATCH ? "host/cert_changed"_i18n
@@ -626,7 +660,7 @@ void GameStreamClient::connect_to_addresses(
             }
 
             cache_server_data(connectedAddress, connectedServer);
-            if (!activeKey.empty()) {
+            if (remember && !activeKey.empty()) {
                 m_active_addresses[activeKey] = connectedAddress;
             }
 
@@ -644,6 +678,10 @@ void GameStreamClient::connect(const std::string& address,
 std::string GameStreamClient::active_address(const Host& host) const {
     if (const auto it = m_active_addresses.find(host_key(host));
         it != m_active_addresses.end() && !it->second.empty()) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        if (!host.sessionAddress.empty() || !host.has_address(it->second))
+            return host.preferred_address();
+#endif
         return it->second;
     }
 
@@ -652,8 +690,59 @@ std::string GameStreamClient::active_address(const Host& host) const {
 
 void GameStreamClient::connect(const Host& host,
                                ServerCallback<SERVER_DATA>& callback) {
-    connect_to_addresses(host.connection_addresses(), host_key(host),
-                         host.serverCert, callback);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    const auto addresses = host.connection_addresses(active_address(host));
+    // A manual trip must not become the next automatic route.
+    const bool remember = host.sessionAddress.empty();
+#else
+    const auto addresses = host.connection_addresses();
+    const bool remember = true;
+#endif
+    connect_to_addresses(addresses, host_key(host), host.serverCert, callback, host.mac, remember);
+}
+
+void GameStreamClient::connect_for_pairing(const Host& host,
+                                            ServerCallback<SERVER_DATA>& callback) {
+    connect_to_addresses(host.connection_addresses(), host_key(host), host.serverCert, callback);
+}
+
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void GameStreamClient::check_route(const Host& host, const std::string& endpoint,
+                                    ServerCallback<SERVER_DATA>& callback) {
+    // Check only addresses belonging to this PC. Availability checks do not
+    // overwrite the active stream, its display choice, or the automatic route.
+    if (!host.has_address(endpoint)) {
+        callback(GSResult<SERVER_DATA>::failure("", GS_INVALID));
+        return;
+    }
+    brls::async([host, endpoint, callback] {
+        std::string connected, error;
+        SERVER_DATA server{};
+        const int code = connect_to_addresses_sync({endpoint}, host.serverCert,
+            connected, server, error, host.mac);
+        brls::sync([callback, server, code, error] {
+            if (code == GS_OK) callback(GSResult<SERVER_DATA>::success(server));
+            else callback(GSResult<SERVER_DATA>::failure(error, code));
+        });
+    });
+}
+
+void GameStreamClient::remember_route(const Host& host, const std::string& endpoint) {
+    if (host.sessionAddress.empty() && host.has_address(endpoint))
+        m_active_addresses[host_key(host)] = endpoint;
+}
+#endif
+
+void GameStreamClient::forget_routes(const Host& host) {
+    // A worker may still be checking the old IP when a tab is edited or
+    // deleted. Its eventual callback must not repopulate the route cache.
+    const auto key = host_key(host);
+    ++m_routeRevisions[key];
+    m_active_addresses.erase(key);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    for (const auto& endpoint : host.saved_addresses())
+        m_server_data.erase(endpoint);
+#endif
 }
 
 static std::string pair_error(int status, const std::string& detail) {

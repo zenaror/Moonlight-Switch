@@ -182,6 +182,12 @@ static void shortcuts() {
 }
 
 int main() {
+    using vplus::Action;
+    for (Action item : {Action::Panel, Action::Mouse, Action::Keyboard, Action::Aim,
+                        Action::Zoom, Action::Mute, Action::None}) {
+        assert(vplus::availableAction(item, true) == item);
+        assert(vplus::availableAction(item, false) == (item == Action::Mute ? Action::None : item));
+    }
     gyro();
     zoom();
     shortcuts();

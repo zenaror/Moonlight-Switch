@@ -87,6 +87,19 @@ B44 adds two rows while the stream is active. **Video packets expected** counts 
 
 **FPS and resolution changes reconnect.** Audio and video pause while the game stays open on the host. A manual resolution overrides Native. Use **Restore profile** to return to the starting resolution and FPS for this session, including automatic dock switching if you started in Native mode. This option is available for startup profiles up to 1080p60 or Native up to 1× and 60 FPS. From B28 on, a profile reconnect keeps the starting bitrate and requests the selected ABR mode again when supported. The mic and Precision Touchpad stay off until reactivated. The experimental live resize path was removed after a system panic. Never use build B4 or any `TEST-ONLY` NRO for normal play.
 
+## Host addresses and overrides
+
+Select a saved host. Move up from **Connect** to **Add new address** and enter an IPv4 address or a DNS name with an optional port. The default is 47989. Different ports on the same name can point to different hosts.
+
+- **Connect** automatically tries the saved addresses until one confirms the pairing. Selecting an available address restricts the current app list and its streams to that address. Returning to **Connect** restores automatic selection.
+- **X** refreshes availability. **Y** edits or removes the highlighted address. Keep at least one. **Delete host** asks for confirmation before removing that host, its addresses, overrides and favorites on the Switch. Game profiles and server settings are preserved.
+- **Buttons on this host** can inherit the global layout, select either built-in mapping or use a custom layout. This affects gameplay. The UI controls stay the same.
+- Open **− and + → Options** to change keyboard, touch, Guide, rumble, volume, mouse, image, statistics and log settings for that host across all its addresses. **Use global settings again** lists the overridden fields for individual or full reset. Game profiles and pre-connection video settings remain separate.
+
+The paired server's metadata can identify a Sunshine variant. Foundation features require support in the active session. Otherwise, **Local tools** offers the available local controls. The main bitrate slider halves stick and drag sensitivity. Each D-pad press moves to the next 0.5 Mbps boundary in that direction. This leaves the ABR controls unchanged.
+
+Back up `Moonlight-Switch/settings.json` privately with the app closed before rolling back. Older clients can discard the extra addresses and host overrides when they save.
+
 ## Switch 1 controls in B65
 
 Open the in-game menu with **− and +** together or your configured shortcut. **Moonlight V+** adds four optional controls.

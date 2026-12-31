@@ -53,7 +53,7 @@
                 paddingTop="60"/>
                 
             <brls:Slider
-                id="slider"
+                id="video_bitrate_slider"
                 width="auto"
                 height="84"
                 grow="1"/>

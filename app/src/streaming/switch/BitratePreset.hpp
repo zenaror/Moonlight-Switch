@@ -5,6 +5,14 @@
 #include <cmath>
 
 namespace switch_video {
+// Move to the next half-Mbps boundary in the requested direction. A value
+// already on the grid moves exactly one slot, also at a non-native preset.
+inline int stepKbps(int current, bool right) {
+    current = std::clamp(current, 500, 100000);
+    const int slot = right ? current / 500 + 1 : (current - 1) / 500;
+    return std::clamp(slot * 500, 500, 100000);
+}
+
 struct Mode {
     int width = 0, height = 0, fps = 0;
 

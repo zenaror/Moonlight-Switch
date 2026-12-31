@@ -17,6 +17,12 @@ struct Aim {
 };
 
 enum class Action { Panel, Mouse, Keyboard, Aim, Zoom, Mute, None };
+
+// A global shortcut can refer to a capability missing from this session.
+// Hide it locally without changing the saved choice for another PC.
+inline Action availableAction(Action action, bool microphone) {
+    return action == Action::Mute && !microphone ? Action::None : action;
+}
 enum Metric : unsigned { Rates = 1, Received = 2, Low = 4, Host = 8, Network = 16, Decode = 32 };
 constexpr unsigned allMetrics = Rates | Received | Low | Host | Network | Decode;
 

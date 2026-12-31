@@ -10,6 +10,9 @@
 #endif
 
 #include "settings_tab.hpp"
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+#include "streaming/switch/BitratePreset.hpp"
+#endif
 #include "Settings.hpp"
 #include "MouseScrollSettings.hpp"
 #include "SystemButtonSettings.hpp"
@@ -417,6 +420,18 @@ SettingsTab::SettingsTab() {
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     setupBitratePreset();
+    slider->setStep(0.25f); // half the standard stick travel per second
+    for (const auto button : {brls::BUTTON_LEFT, brls::BUTTON_RIGHT}) {
+        // Physical D-pad actions fire once per press, then at the normal UI
+        // repeat interval. NAV_LEFT/RIGHT also include the analogue sticks.
+        slider->getDefaultFocus()->registerAction("", button, [this, button](brls::View*) {
+            const auto& pad = brls::Application::getControllerState();
+            if (pad.buttons[brls::BUTTON_LEFT] && pad.buttons[brls::BUTTON_RIGHT]) return true;
+            const int next = switch_video::stepKbps(Settings::instance().bitrate(), button == brls::BUTTON_RIGHT);
+            slider->setProgress((next - 500.f) / 99500.f);
+            return true;
+        }, true, true);
+    }
 #else
 #if defined(__PSV__)
     const float mbpsMaxLimit = 20000;
@@ -895,7 +910,8 @@ void SettingsTab::setupBitratePreset() {
 
     slider->getProgressEvent()->subscribe([this](float progress) {
         if (!std::isfinite(progress)) return;
-        const int kbps = int(std::lround(500.0 + 99500.0 * progress));
+        const int kbps = movingBitrateSlider ? Settings::instance().bitrate()
+            : 100 * int(std::lround(5.0 + 995.0 * progress));
         if (!movingBitrateSlider) Settings::instance().set_bitrate(kbps);
         std::ostringstream text;
         text << std::fixed << std::setprecision(1) << kbps / 1000.0 << " Mbps";

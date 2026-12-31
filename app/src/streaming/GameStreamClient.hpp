@@ -117,6 +117,13 @@ class GameStreamClient : public Singleton<GameStreamClient> {
     void connect(const std::string& address,
                  ServerCallback<SERVER_DATA>& callback);
     void connect(const Host& host, ServerCallback<SERVER_DATA>& callback);
+    void connect_for_pairing(const Host& host, ServerCallback<SERVER_DATA>& callback);
+    void forget_routes(const Host& host);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    void check_route(const Host& host, const std::string& endpoint,
+                     ServerCallback<SERVER_DATA>& callback);
+    void remember_route(const Host& host, const std::string& endpoint);
+#endif
     void pair(const std::string& address, const std::string& pin,
               ServerCallback<bool>& callback);
     void pair(const Host& host, const std::string& pin,
@@ -159,13 +166,15 @@ class GameStreamClient : public Singleton<GameStreamClient> {
     void connect_to_addresses(const std::vector<std::string>& addresses,
                               const std::string& activeKey,
                               const std::string& serverCert,
-                              ServerCallback<SERVER_DATA>& callback);
+                              ServerCallback<SERVER_DATA>& callback,
+                              const std::string& savedMac = {}, bool remember = true);
 
     std::map<std::string, SERVER_DATA> m_server_data;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     game::QuitRefresh m_quitRefresh;
 #endif
     std::map<std::string, std::string> m_active_addresses;
+    std::map<std::string, uint64_t> m_routeRevisions;
     std::shared_ptr<std::atomic_bool> m_pair_cancelled;
     uint64_t m_startGeneration = 0;
 };

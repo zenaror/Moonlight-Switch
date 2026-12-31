@@ -53,6 +53,9 @@ typedef struct _SERVER_DATA {
     // SERVER_DATA must keep its URL alive even if the cache is refreshed.
     std::shared_ptr<const std::string> sessionUrl;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    enum class Software { GameStream, Sunshine, Foundation, Compatible, Prospero };
+    Software software = Software::GameStream;
+    bool pairedHttps = false;
     bool displaySupport = false;
     std::string displayQuery;
     bool foundationCandidate = false;

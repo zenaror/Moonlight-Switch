@@ -8,6 +8,7 @@
 #include "PerformanceLine.hpp"
 #include "AVFrameHolder.hpp"
 #include "../foundation/FrameBytes.h"
+#include "../foundation/Microphone.h"
 #include "../foundation/FoundationFec.h"
 #include <Limelight.h>
 #include <algorithm>
@@ -22,7 +23,7 @@ static const std::array<std::string, 7>& actionNames() {
     return names;
 }
 
-StreamToolsTab::StreamToolsTab(StreamingView* stream) {
+StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rates) {
     inflateFromXMLRes("xml/views/ingame_overlay/tools_tab.xml");
     auto selector = [this](const char* id) {
         return static_cast<SelectorCell*>(getView(id));
@@ -93,7 +94,8 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream) {
             stream->setTools(value);
         });
     };
-    metric("rates", "vplus/rates"_i18n, vplus::Rates);
+    if (rates) metric("rates", "vplus/rates"_i18n, vplus::Rates);
+    else toggle("rates")->removeFromSuperView(true);
     metric("received", "vplus/received"_i18n, vplus::Received);
     metric("low", "1% low", vplus::Low);
     metric("host", "vplus/host"_i18n, vplus::Host);
@@ -112,15 +114,25 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream) {
         stream->setTools(value);
         if (on) Application::notify("vplus/wheel_help"_i18n);
     });
-    const auto& names = actionNames();
+    std::vector<vplus::Action> choices;
+    std::vector<std::string> names;
+    for (size_t i = 0; i < actionNames().size(); ++i) {
+        const auto action = vplus::Action(i);
+        if (vplus::availableAction(action, microphone) != action) continue;
+        choices.push_back(action);
+        names.push_back(actionNames()[i]);
+    }
     const char* ids[] = {"north", "east", "south", "west"};
     const std::string labels[] = {"vplus/north"_i18n, "vplus/east"_i18n,
                                   "vplus/south"_i18n, "vplus/west"_i18n};
     for (size_t i = 0; i < prefs.actions.size(); ++i) {
-        selector(ids[i])->init(labels[i], {names.begin(), names.end()}, int(prefs.actions[i]),
-            [stream, i](int index) {
+        const auto action = vplus::availableAction(prefs.actions[i], microphone);
+        const auto selected = std::find(choices.begin(), choices.end(), action);
+        selector(ids[i])->init(labels[i], names, int(selected - choices.begin()),
+            [stream, i, choices](int index) {
+                if (index < 0 || size_t(index) >= choices.size()) return;
                 auto value = stream->tools();
-                value.actions[i] = vplus::Action(index);
+                value.actions[i] = choices[index];
                 stream->setTools(value);
             });
     }
@@ -192,7 +204,7 @@ bool StreamingView::handleWheel() {
     if (!wasBlocking) return false;
     inputs.wheelBusy = false;
     inputs.setInputEnabled(true);
-    if (slot >= 0) runAction(preferences.actions[size_t(slot)]);
+    if (slot >= 0) runAction(vplus::availableAction(preferences.actions[size_t(slot)], foundationMicAvailable()));
     return true;
 }
 
@@ -251,7 +263,8 @@ void StreamingView::drawWheel(NVGcontext* vg, float width, float height) {
         nvgClosePath(vg);
         nvgFillColor(vg, selected ? nvgRGB(87, 236, 206) : nvgRGB(38, 56, 72));
         nvgFill(vg);
-        const auto& label = actionNames()[size_t(preferences.actions[i])];
+        const auto action = vplus::availableAction(preferences.actions[i], foundationMicAvailable());
+        const auto& label = actionNames()[size_t(action)];
         nvgFontSize(vg, 18);
         const float w = nvgTextBounds(vg, 0, 0, label.c_str(), nullptr, nullptr);
         if (w > 96) nvgFontSize(vg, 18 * 96 / w);
@@ -318,7 +331,8 @@ void StreamingView::drawLine(NVGcontext* vg, float width, float height) {
             if ((preferences.metrics & vplus::Network) && LiGetEstimatedRttInfo(&rtt, &variance))
                 info.rtt = rtt;
         }
-        statsText = info.format(preferences.metrics, "vplus/target"_i18n, "vplus/video"_i18n);
+        const unsigned visible = foundationFecActive() ? preferences.metrics : preferences.metrics & ~vplus::Rates;
+        statsText = info.format(visible, "vplus/target"_i18n, "vplus/video"_i18n);
         statsTextTime = now;
         statsBounds[0] = nvgTextBounds(vg, 0, 0, statsText.c_str(), nullptr, nullptr);
     }

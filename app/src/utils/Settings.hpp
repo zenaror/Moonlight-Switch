@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Singleton.hpp"
+#include "Host.hpp"
 #include <borealis.hpp>
 #include <map>
 #include <cstdio>
@@ -50,51 +51,9 @@ struct KeyComboOptions {
     std::vector<brls::ControllerButton> buttons;
 };
 
-struct App {
-    std::string name;
-    int app_id;
-};
-
-struct Host {
-    std::string address;
-    std::string remoteAddress;
-    std::string hostname;
-    std::string mac;
-    std::string serverCert;
-    std::vector<App> favorites;
-
-    [[nodiscard]] std::vector<std::string> connection_addresses() const {
-        std::vector<std::string> addresses;
-        if (!address.empty())
-            addresses.push_back(address);
-        if (!remoteAddress.empty() && remoteAddress != address)
-            addresses.push_back(remoteAddress);
-        return addresses;
-    }
-
-    [[nodiscard]] std::string preferred_address() const {
-        return !address.empty() ? address : remoteAddress;
-    }
-
-    [[nodiscard]] bool has_address(const std::string& value) const {
-        return !value.empty() &&
-               (address == value || remoteAddress == value);
-    }
-};
-
-inline bool hosts_match(const Host& lhs, const Host& rhs) {
-    if (!lhs.mac.empty() && !rhs.mac.empty())
-        return lhs.mac == rhs.mac;
-
-    for (const auto& address : lhs.connection_addresses()) {
-        if (rhs.has_address(address))
-            return true;
-    }
-
-    return false;
-}
-
 class Settings : public Singleton<Settings> {
+    using Option = switch_settings::Option;
+    using HostOptions = switch_settings::HostOptions;
   public:
     [[nodiscard]] std::string working_dir() const { return m_working_dir; }
 
@@ -113,8 +72,19 @@ class Settings : public Singleton<Settings> {
 
     [[nodiscard]] std::vector<Host> hosts() const { return m_hosts; }
 
-    void add_host(const Host& host);
-    void remove_host(const Host& host);
+    bool add_host(const Host& host);
+    bool remove_host(const Host& host);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    bool update_routes(const Host& original, const Host& edited);
+    void begin_host_options(const Host& host);
+    void finish_host_options();
+    void initializing_options(bool initializing) { m_initializing_options = initializing; }
+    [[nodiscard]] HostOptions host_options(const Host& host) const;
+    bool set_host_layout(const Host& host, int layout);
+    bool reset_host_options(const Host& host, Option which);
+    void forget_layout(int index);
+    [[nodiscard]] int global_layout() const;
+#endif
 
     void add_favorite(const Host& host, const App& app);
     void remove_favorite(const Host& host, int app_id);
@@ -178,7 +148,7 @@ class Settings : public Singleton<Settings> {
 
     [[nodiscard]] bool upscaling() const {
 #ifdef SUPPORT_UPSCALING
-        return m_upscaling_mode != UPSCALING_OFF;
+        return upscaling_mode() != UPSCALING_OFF;
 #else
         return false;
 #endif
@@ -187,7 +157,7 @@ class Settings : public Singleton<Settings> {
 #if defined(PLATFORM_APPLE) && !defined(PLATFORM_TVOS)
         m_upscaling_mode = upscaling ? UPSCALING_METALFX : UPSCALING_OFF;
 #else
-        m_upscaling_mode = upscaling ? UPSCALING_FSR1 : UPSCALING_OFF;
+        set_upscaling_mode(upscaling ? UPSCALING_FSR1 : UPSCALING_OFF);
 #endif
     }
     [[nodiscard]] UpscalingMode upscaling_mode() const {
@@ -195,7 +165,7 @@ class Settings : public Singleton<Settings> {
 #if defined(PLATFORM_TVOS)
         return m_upscaling_mode == UPSCALING_OFF ? UPSCALING_OFF : UPSCALING_FSR1;
 #else
-        return m_upscaling_mode;
+        return option(Option::Upscaling, m_upscaling_mode);
 #endif
 #else
         return UPSCALING_OFF;
@@ -208,22 +178,22 @@ class Settings : public Singleton<Settings> {
         else
             m_upscaling_mode = UPSCALING_OFF;
 #else
-        m_upscaling_mode = mode == UPSCALING_OFF ? UPSCALING_OFF : UPSCALING_FSR1;
+        set_option(Option::Upscaling, m_upscaling_mode, mode == UPSCALING_OFF ? UPSCALING_OFF : UPSCALING_FSR1);
 #endif
     }
 
         [[nodiscard]] bool dithering() const {
         #ifdef SUPPORT_UPSCALING
-            return m_enable_dithering;
+            return option(Option::Dithering, m_enable_dithering);
         #else
             return false;
         #endif
         }
-        void set_dithering(bool dithering) { m_enable_dithering = dithering; }
+        void set_dithering(bool dithering) { set_option(Option::Dithering, m_enable_dithering, dithering); }
 
         [[nodiscard]] float dithering_strength() const {
         #ifdef SUPPORT_UPSCALING
-            return static_cast<float>(m_dithering_strength);
+            return static_cast<float>(option(Option::DitheringStrength, m_dithering_strength));
         #else
             return 3.0f;
         #endif
@@ -234,21 +204,21 @@ class Settings : public Singleton<Settings> {
             else if (strength > 10.0f)
                 strength = 10.0f;
 
-            m_dithering_strength = static_cast<int>(strength + 0.5f);
+            set_option(Option::DitheringStrength, m_dithering_strength, static_cast<int>(strength + 0.5f));
         }
 
         [[nodiscard]] bool rcas() const {
         #ifdef SUPPORT_UPSCALING
-            return m_enable_rcas;
+            return option(Option::Rcas, m_enable_rcas);
         #else
             return false;
         #endif
         }
-        void set_rcas(bool rcas) { m_enable_rcas = rcas; }
+        void set_rcas(bool rcas) { set_option(Option::Rcas, m_enable_rcas, rcas); }
 
         [[nodiscard]] float rcas_strength() const {
         #ifdef SUPPORT_UPSCALING
-            return static_cast<float>(m_rcas_strength) / 100.0f;
+            return static_cast<float>(option(Option::RcasStrength, m_rcas_strength)) / 100.0f;
         #else
             return 0.2f;
         #endif
@@ -259,7 +229,7 @@ class Settings : public Singleton<Settings> {
             else if (strength > 1.0f)
                 strength = 1.0f;
 
-            m_rcas_strength = static_cast<int>(strength * 100.0f);
+            set_option(Option::RcasStrength, m_rcas_strength, static_cast<int>(strength * 100.0f));
         }
 
     [[nodiscard]] bool click_by_tap() const { return m_click_by_tap; }
@@ -277,11 +247,11 @@ class Settings : public Singleton<Settings> {
     void set_play_audio(bool play_audio) { m_play_audio = play_audio; }
     [[nodiscard]] bool play_audio() const { return m_play_audio; }
 
-    void set_write_log(bool write_log) { m_write_log = write_log; }
-    [[nodiscard]] bool write_log() const { return m_write_log; }
+    void set_write_log(bool write_log) { set_option(Option::Log, m_write_log, write_log); }
+    [[nodiscard]] bool write_log() const { return option(Option::Log, m_write_log); }
 
-    void set_stream_stats_mode(StreamStatsMode mode) { m_stream_stats_mode = mode; }
-    [[nodiscard]] StreamStatsMode stream_stats_mode() const { return m_stream_stats_mode; }
+    void set_stream_stats_mode(StreamStatsMode mode) { set_option(Option::Stats, m_stream_stats_mode, mode); }
+    [[nodiscard]] StreamStatsMode stream_stats_mode() const { return option(Option::Stats, m_stream_stats_mode); }
 
     void set_power_profile(PowerProfile profile) { m_power_profile = profile; }
     [[nodiscard]] PowerProfile power_profile() const { return m_power_profile; }
@@ -289,20 +259,20 @@ class Settings : public Singleton<Settings> {
     void set_swap_ui_keys(bool swap_ui_keys) { m_swap_ui_keys = swap_ui_keys; }
     [[nodiscard]] bool swap_ui_keys() const { return m_swap_ui_keys; }
 
-    void set_swap_joycon_stick_to_dpad(bool value) { m_swap_joycon_stick_to_dpad = value; }
-    [[nodiscard]] bool swap_joycon_stick_to_dpad() const { return m_swap_joycon_stick_to_dpad; }
+    void set_swap_joycon_stick_to_dpad(bool value) { set_option(Option::Stick, m_swap_joycon_stick_to_dpad, value); }
+    [[nodiscard]] bool swap_joycon_stick_to_dpad() const { return option(Option::Stick, m_swap_joycon_stick_to_dpad); }
 
     void set_swap_mouse_keys(bool swap_mouse_keys) { m_swap_mouse_keys = swap_mouse_keys; }
-    [[nodiscard]] bool touchscreen_mouse_mode() const { return m_touchscreen_mouse_mode; }
+    [[nodiscard]] bool touchscreen_mouse_mode() const { return option(Option::Touch, m_touchscreen_mouse_mode); }
 
-    void set_touchscreen_mouse_mode(bool touchscreen_mouse_mode) { m_touchscreen_mouse_mode = touchscreen_mouse_mode; }
+    void set_touchscreen_mouse_mode(bool touchscreen_mouse_mode) { set_option(Option::Touch, m_touchscreen_mouse_mode, touchscreen_mouse_mode); }
     [[nodiscard]] bool swap_mouse_keys() const { return m_swap_mouse_keys; }
 
     void set_swap_mouse_scroll(bool swap_mouse_scroll) { m_swap_mouse_scroll = swap_mouse_scroll; }
     [[nodiscard]] bool swap_mouse_scroll() const { return m_swap_mouse_scroll; }
 
-    void set_guide_key_options(KeyComboOptions options) { m_guide_key_options = std::move(options); }
-    [[nodiscard]] KeyComboOptions guide_key_options() const { return m_guide_key_options; }
+    void set_guide_key_options(KeyComboOptions options);
+    [[nodiscard]] KeyComboOptions guide_key_options() const;
 
     void set_overlay_options(KeyComboOptions options) { m_overlay_options = std::move(options); }
     [[nodiscard]] KeyComboOptions overlay_options() const { return m_overlay_options; }
@@ -316,8 +286,14 @@ class Settings : public Singleton<Settings> {
     void set_volume_amplification(bool allow) { m_volume_amplification = allow; }
     [[nodiscard]] bool get_volume_amplification() const { return m_volume_amplification; }
 
-    void set_volume(int volume) { m_volume = volume; }
-    [[nodiscard]] int get_volume() const { return m_volume; }
+    void set_volume(int volume) { set_option(Option::Volume, m_volume, volume); }
+    [[nodiscard]] int get_volume() const {
+        const int volume = option(Option::Volume, m_volume);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        if (m_stream_options && !m_volume_amplification && volume > 100) return 100;
+#endif
+        return volume;
+    }
 
     void set_use_hw_decoding(bool hw_decoding) { m_use_hw_decoding = hw_decoding; }
     [[nodiscard]] bool use_hw_decoding() const {
@@ -328,29 +304,35 @@ class Settings : public Singleton<Settings> {
 #endif
     }
 
-    void set_keyboard_type(KeyboardType type) { m_keyboard_type = type; }
-    [[nodiscard]] KeyboardType get_keyboard_type() const { return m_keyboard_type; }
+    void set_keyboard_type(KeyboardType type) { set_option(Option::Keyboard, m_keyboard_type, type); }
+    [[nodiscard]] KeyboardType get_keyboard_type() const { return option(Option::Keyboard, m_keyboard_type); }
 
     void set_overlay_system_button(ButtonOverrideType type) { m_overlay_system_button = type; }
     [[nodiscard]] ButtonOverrideType get_overlay_system_button() const { return m_overlay_system_button; }
 
-    void set_guide_system_button(ButtonOverrideType type) { m_guide_system_button = type; }
-    [[nodiscard]] ButtonOverrideType get_guide_system_button() const { return m_guide_system_button; }
+    void set_guide_system_button(ButtonOverrideType type) { set_option(Option::GuideSystem, m_guide_system_button, type); }
+    [[nodiscard]] ButtonOverrideType get_guide_system_button() const {
+        const auto button = option(Option::GuideSystem, m_guide_system_button);
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        if (button == get_overlay_system_button()) return ButtonOverrideType::NONE;
+#endif
+        return button;
+    }
 
-    void set_keyboard_fingers(int fingers) { m_keyboard_fingers = fingers; }
-    [[nodiscard]] int get_keyboard_fingers() const { return m_keyboard_fingers; }
+    void set_keyboard_fingers(int fingers) { set_option(Option::Fingers, m_keyboard_fingers, fingers); }
+    [[nodiscard]] int get_keyboard_fingers() const { return option(Option::Fingers, m_keyboard_fingers); }
 
     void set_keyboard_locale(int locale) { m_keyboard_locale = locale; }
     [[nodiscard]] int get_keyboard_locale() const { return m_keyboard_locale; }
 
-    void set_rumble_force(float rumble_force) { m_rumble_force = int(rumble_force * 100); }
-    [[nodiscard]] float get_rumble_force() const { return float(m_rumble_force) / 100.f; }
+    void set_rumble_force(float rumble_force) { set_option(Option::Rumble, m_rumble_force, int(rumble_force * 100)); }
+    [[nodiscard]] float get_rumble_force() const { return float(option(Option::Rumble, m_rumble_force)) / 100.f; }
 
     void set_mouse_speed_multiplier(int mouse_speed_multiplier);
-    [[nodiscard]] int get_mouse_speed_multiplier() const { return m_mouse_speed_multiplier; }
+    [[nodiscard]] int get_mouse_speed_multiplier() const { return option(Option::MouseSpeed, m_mouse_speed_multiplier); }
 
     void set_mouse_scroll_multiplier(int percent);
-    [[nodiscard]] float get_mouse_scroll_multiplier() const { return m_mouse_scroll_multiplier / 100.0f; }
+    [[nodiscard]] float get_mouse_scroll_multiplier() const { return option(Option::Scroll, m_mouse_scroll_multiplier) / 100.0f; }
 
     void set_deadzone_stick_left(float deadzone) { m_deadzone_stick_left = deadzone; }
     [[nodiscard]] float get_deadzone_stick_left() const { return m_deadzone_stick_left; }
@@ -371,9 +353,35 @@ class Settings : public Singleton<Settings> {
     void save();
 
   private:
+    bool write_settings();
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     bool m_settings_writable = false;
+    bool m_initializing_options = false;
+    std::optional<HostOptions> m_stream_options;
+    size_t m_stream_index = 0;
+    bool update_host_options(const Host& host, const HostOptions& options);
 #endif
+
+    template<class T> T option(Option key, T global) const {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        if (m_stream_options)
+            return static_cast<T>((*m_stream_options)[key].value_or(static_cast<int>(global)));
+#endif
+        return global;
+    }
+
+    template<class T> void set_option(Option key, T& global, T value) {
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        if (m_stream_options) {
+            // Borealis emits progress events even while populating the sliders.
+            if (!m_initializing_options && option(key, global) != value)
+                (*m_stream_options)[key] = static_cast<int>(value);
+            return;
+        }
+#endif
+        global = value;
+    }
+
     std::string m_working_dir;
     std::string m_launch_path;
     std::string m_key_dir;

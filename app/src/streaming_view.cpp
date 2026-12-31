@@ -108,6 +108,8 @@ void overrideButtonsIfNeeded(bool value)
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 StreamingView::StreamingView(const Host& host, const AppInfo& app, const game::Launch& choice)
     : launch(choice), host(host), app(app) {
+    Settings::instance().begin_host_options(host);
+    Application::enableDebuggingView(Settings::instance().write_log());
     preferences = game::profiles().tools();
     refreshWheel();
     MoonlightInputManager::instance().setAim({});
@@ -1405,4 +1407,9 @@ StreamingView::~StreamingView() {
         ->unsubscribe(keysSubscription);
     session->stop(false);
     delete session;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    Settings::instance().finish_host_options();
+    MoonlightInputManager::instance().reloadButtonMappingLayout();
+    Application::enableDebuggingView(Settings::instance().write_log());
+#endif
 }

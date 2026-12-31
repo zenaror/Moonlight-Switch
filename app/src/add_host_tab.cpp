@@ -101,7 +101,15 @@ AddHostTab::AddHostTab() {
     connect->setText("add_host/connect"_i18n);
     connect->registerClickAction([this](View* view) {
         Host host;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+        const auto inputAddress = Host::normalize_address(hostIP->getValue());
+        if (inputAddress.empty()) {
+            showError("host/invalid_address"_i18n);
+            return true;
+        }
+#else
         const auto inputAddress = hostIP->getValue();
+#endif
         if (should_store_manual_address_as_remote(inputAddress)) {
             host.remoteAddress = inputAddress;
         } else {
@@ -224,18 +232,25 @@ void AddHostTab::connectHost(const Host& host) {
     Dialog* loaderView = createLoadingDialog("add_host/try_connect"_i18n);
     loaderView->open();
 
-    GameStreamClient::instance().connect(
+    GameStreamClient::instance().connect_for_pairing(
         host, [this, loaderView, host](const GSResult<SERVER_DATA>& result) {
             loaderView->close([this, result, host] {
                 if (result.isSuccess()) {
                     Host pairedHost = host;
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+                    pairedHost.sessionAddress = GameStreamClient::instance().active_address(host);
+#endif
                     pairedHost.hostname = result.value().hostname;
                     pairedHost.mac = result.value().mac;
 
                     if (result.value().paired) {
                         showAlert("add_host/paired_error"_i18n, [pairedHost] {
-                            Settings::instance().add_host(pairedHost);
-                            MainTabs::getInstanse()->refillTabs();
+                            if (Settings::instance().add_host(pairedHost)) {
+                                MainTabs::getInstanse()->getFavoriteTab()->setRefreshNeeded();
+                                MainTabs::getInstanse()->refillTabs();
+                            } else {
+                                AddHostTab::startSearching();
+                            }
                         });
 
                         return;
@@ -288,8 +303,10 @@ void AddHostTab::connectHost(const Host& host) {
                                         GameStreamClient::instance()
                                             .server_data(saved)
                                             .serverCert;
-                                    Settings::instance().add_host(saved);
-                                    MainTabs::getInstanse()->refillTabs();
+                                    if (Settings::instance().add_host(saved)) {
+                                        MainTabs::getInstanse()->getFavoriteTab()->setRefreshNeeded();
+                                        MainTabs::getInstanse()->refillTabs();
+                                    }
                                     AddHostTab::startSearching();
                                 } else {
                                     showError(result.error(), [] {

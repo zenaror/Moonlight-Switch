@@ -20,6 +20,7 @@
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "foundation/FoundationFec.h"
 #include "bitrate_dialog.hpp"
+#include "views/host_layout_cell.hpp"
 #include "foundation/Microphone.h"
 #include "foundation/Touchpad.h"
 #include "InputManager.hpp"
@@ -314,7 +315,12 @@ IngameOverlay::IngameOverlay(StreamingView* streamView)
     // Scope the factories to this overlay, never to a global session pointer.
     tabs->addTab("streaming/options"_i18n, [streamView] { return new OptionsTab(streamView); });
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    tabs->addTab("Moonlight V+", [streamView] { return new StreamToolsTab(streamView); });
+    // Zoom, gyro and local timing remain useful with any GameStream host.
+    tabs->addTab(controls().any() ? "Moonlight V+" : "vplus/local_tools"_i18n,
+        [streamView, controls] {
+            auto features = controls();
+            return new StreamToolsTab(streamView, features.microphone, features.fec);
+        });
 #endif
     tabs->addTab("streaming/logout"_i18n, [streamView] { return new LogoutTab(streamView); });
 
@@ -352,8 +358,87 @@ LogoutTab::LogoutTab(StreamingView* streamView) : streamView(streamView) {
 }
 
 // MARK: - Options Tab
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void OptionsTab::setupHostOptions() {
+    using switch_settings::Option;
+    const auto host = streamView->getHost();
+    auto* list = inputOverlayButton->getParent();
+    auto* title = new brls::Header();
+    title->setTitle(brls::getStr("host/only_for", host.hostname));
+    list->addView(title, 0);
+    list->addView(new HostLayoutCell(host, [] {
+        MoonlightInputManager::instance().reloadButtonMappingLayout();
+    }), 1);
+
+    auto* reset = new brls::DetailCell();
+    reset->setText("host/restore"_i18n);
+    reset->registerClickAction([this, host](View*) {
+        const std::array<std::string, switch_settings::HostOptions::count> names{
+            "host/layout"_i18n,
+            "settings/keyboard_type"_i18n,
+            "settings/keyboard_fingers"_i18n,
+            "settings/touchscreen_mouse_mode"_i18n,
+            "settings/guide_key_buttons"_i18n,
+            "settings/use_system_button"_i18n,
+            "streaming/volume"_i18n,
+            "settings/rumble_force"_i18n,
+            "settings/swap_stick_to_dpad"_i18n,
+            "streaming/mouse_speed"_i18n,
+            "settings/mouse_scroll_sensitivity"_i18n,
+            "settings/dithering"_i18n,
+            "host/dither_strength"_i18n,
+            "settings/upscaling"_i18n,
+            "settings/rcas_sharpening"_i18n,
+            "host/rcas_strength"_i18n,
+            "settings/stream_stats"_i18n,
+            "streaming/show_logs"_i18n,
+        };
+        const auto options = Settings::instance().host_options(host);
+        std::vector<Option> customized;
+        std::vector<std::string> labels;
+        for (size_t i = 0; i < names.size(); ++i) {
+            if (!options.values[i]) continue;
+            customized.push_back(Option(i));
+            labels.push_back(names[i]);
+        }
+        if (labels.empty()) {
+            Application::notify("host/all_global"_i18n);
+            return true;
+        }
+        if (labels.size() > 1) {
+            customized.push_back(Option::Count);
+            labels.push_back("host/restore_all"_i18n);
+        }
+        auto valid = [weak = std::weak_ptr<int>(lifetime), generation = streamView->controlGeneration] {
+            return !weak.expired() && hasCurrentSession(generation);
+        };
+        auto* dropdown = new Dropdown("host/restore"_i18n, labels, [](int) {}, 0,
+            [this, valid, host, labels, customized](int index) {
+                if (!valid() || index < 0 || size_t(index) >= customized.size()) return;
+                auto* confirm = new Dialog(brls::getStr("host/restore_message", labels[index], host.hostname));
+                confirm->addButton("common/cancel"_i18n, [] {});
+                confirm->addButton("host/restore_action"_i18n, [this, valid, host, which = customized[index]] {
+                    if (!valid() || !Settings::instance().reset_host_options(host, which)) return;
+                    MoonlightInputManager::instance().reloadButtonMappingLayout();
+                    Application::enableDebuggingView(Settings::instance().write_log());
+                    // Rebuild every dependent control from the effective values on next open.
+                    dismiss();
+                });
+                confirm->open();
+            });
+        Application::pushActivity(new Activity(dropdown));
+        return true;
+    });
+    list->addView(reset, 2);
+}
+#endif
+
 OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     this->inflateFromXMLRes("xml/views/ingame_overlay/options_tab.xml");
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    Settings::instance().initializing_options(true);
+    setupHostOptions();
+#endif
 
     guideKeyButtons->setText("settings/guide_key_buttons"_i18n);
     setupButtonsSelectorCell(guideKeyButtons,
@@ -593,6 +678,9 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
     upscalingButton->removeFromSuperView(true);
     upscalingModeButton->removeFromSuperView(true);
     rcasButton->removeFromSuperView(true);
+#endif
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    Settings::instance().initializing_options(false);
 #endif
 }
 
