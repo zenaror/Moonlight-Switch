@@ -104,6 +104,44 @@ static void horizontalAxis() {
     assert(!control.local() && !tick(0, -1, 1).x);
 }
 
+static void outputInversion() {
+    using namespace vplus;
+    GyroAim control;
+    auto now = std::chrono::steady_clock::time_point{} + 1s;
+    constexpr float physicalX = .25f, physicalY = -.2f;
+    for (const auto axis : {HorizontalAxis::Z, HorizontalAxis::Y}) {
+        for (int mask = 0; mask <= 3; ++mask) {
+            float x = physicalX, y = physicalY;
+            auto tick = [&](bool held = true) {
+                now += 10ms;
+                control.sample(.5f, -1.f, 1.f, now);
+                return control.apply(held, x, y, now);
+            };
+            const int signX = mask & Aim::InvertX ? -1 : 1;
+            const int signY = mask & Aim::InvertY ? -1 : 1;
+            control.configure({AimMode::Mouse, 100, mask, axis});
+            tick();
+            const auto mouse = tick();
+            assert(mouse.x == 7 * signX && mouse.y == -3 * signY);
+            assert(x == physicalX && y == physicalY);
+            const auto released = tick(false);
+            assert(!released.x && !released.y);
+            control.configure({AimMode::Stick, 100, mask, axis});
+            tick(false);
+            assert(x == physicalX && y == physicalY);
+            tick();
+            assert(std::abs(x - physicalX - signX * .985f * .65f) < 1e-5f);
+            assert(std::abs(y - physicalY + signY * .485f * .65f) < 1e-5f);
+            control.configure({AimMode::Native, 100, mask, axis});
+            x = physicalX;
+            y = physicalY;
+            const auto native = tick();
+            assert(!control.local() && !native.x && !native.y);
+            assert(x == physicalX && y == physicalY);
+        }
+    }
+}
+
 static void zoom() {
     vplus::LocalZoom z;
     using Point = vplus::LocalZoom::Point;
@@ -235,6 +273,7 @@ int main() {
     }
     gyro();
     horizontalAxis();
+    outputInversion();
     zoom();
     shortcuts();
 }

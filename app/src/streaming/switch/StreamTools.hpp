@@ -6,9 +6,10 @@ namespace vplus {
 enum class AimMode { Native, Mouse, Stick };
 enum class HorizontalAxis { Z, Y };
 struct Aim {
+    static constexpr int InvertX = 1, InvertY = 2;
     AimMode mode = AimMode::Native;
     int sensitivity = 100;
-    int invert = 0; // bit 0 = horizontal, bit 1 = vertical
+    int invert = 0; // simulated output, independent of the selected sensor axis
     HorizontalAxis horizontalAxis = HorizontalAxis::Z;
 
     bool valid() const {

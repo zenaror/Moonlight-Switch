@@ -55,13 +55,16 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rate
             value.sensitivity = 50 + 25 * index;
             stream->setAim(value);
         });
-    selector("aim_axis")->init("vplus/aim_axis"_i18n,
-        {"hints/off"_i18n, "vplus/invert_x"_i18n, "vplus/invert_y"_i18n, "vplus/invert_xy"_i18n},
-        aim.invert, [stream](int index) {
+    auto inversion = [&](const char* id, const std::string& label, int flag) {
+        toggle(id)->init(label, (aim.invert & flag) != 0, [stream, flag](bool on) {
             auto value = stream->aim();
-            value.invert = index;
+            if (on) value.invert |= flag;
+            else value.invert &= ~flag;
             stream->setAim(value);
         });
+    };
+    inversion("invert_x", "vplus/invert_x"_i18n, vplus::Aim::InvertX);
+    inversion("invert_y", "vplus/invert_y"_i18n, vplus::Aim::InvertY);
 #ifdef BOREALIS_USE_DEKO3D
     static constexpr float scales[] = {0, 1, 1.5f, 2, 3};
     int current = 0;

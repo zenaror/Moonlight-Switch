@@ -41,10 +41,10 @@ public:
     }
     void sample(float pitch, float yaw, float roll, Clock::time_point now) {
         // Borealis reports (X, Z, -Y) in handheld mode. The menu names
-        // the physical Switch axes. Undo the sign change before inversion.
+        // the physical Switch axes. Keep the sensor direction here.
         const float turn = prefs.horizontalAxis == HorizontalAxis::Y ? -roll : yaw;
-        horizontal = filter((prefs.invert & 1) ? turn : -turn);
-        vertical = filter((prefs.invert & 2) ? pitch : -pitch);
+        horizontal = filter(turn);
+        vertical = filter(pitch);
         time = now;
         fresh = true;
     }
@@ -55,9 +55,12 @@ public:
         }
         fresh = false;
         const float factor = prefs.sensitivity / 100.f;
+        // Reverse only the synthetic motion, before adding the player's stick.
+        const float dx = (prefs.invert & Aim::InvertX) ? horizontal : -horizontal;
+        const float dy = (prefs.invert & Aim::InvertY) ? vertical : -vertical;
         if (prefs.mode == AimMode::Stick) {
-            stickX = std::clamp(stickX + horizontal * factor * .65f, -1.f, 1.f);
-            stickY = std::clamp(stickY + vertical * factor * .65f, -1.f, 1.f);
+            stickX = std::clamp(stickX + dx * factor * .65f, -1.f, 1.f);
+            stickY = std::clamp(stickY + dy * factor * .65f, -1.f, 1.f);
             return {};
         }
         const auto last = previous;
@@ -68,7 +71,7 @@ public:
         }
         const float seconds = std::chrono::duration<float>(time - last).count();
         const float scale = 800.f * factor * std::min(seconds, .04f);
-        return {pixels(horizontal, scale, fractionX), pixels(vertical, scale, fractionY)};
+        return {pixels(dx, scale, fractionX), pixels(dy, scale, fractionY)};
     }
 };
 }

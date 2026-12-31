@@ -123,6 +123,8 @@ Durante a transmissão, abra o menu com **− e +** juntos ou use o atalho que v
 
 **Giro horizontal** fica abaixo de **Mira com ZL**. No portátil, use **Eixo Z** para girar o Switch mantendo a tela de frente para você. Em **Eixo Y**, mantenha o console em pé e aponte a tela para a esquerda ou a direita. Nos dois casos, incline para cima e para baixo para mover a mira na vertical (eixo X). A escolha vale para **Mouse** e **Analógico D** e fica salva por PC e jogo. Perfis antigos usam **Eixo Z**. O modo **Nativo** continua enviando os três eixos ao PC.
 
+**Inverter eixo X** troca esquerda e direita na saída da mira simulada. **Inverter eixo Y** troca cima e baixo. Ative um, os dois ou nenhum. Essas opções valem para o movimento gerado com ZL e preservam a leitura dos sensores e o movimento físico dos analógicos.
+
 **1% low** usa o inverso do percentil 99 dos últimos 240 intervalos entre quadros novos. Aguarde pelo menos 100 intervalos. **PC** mede o preparo dos quadros informado pelo host. **RTT** mede ida e volta na rede e **Dec** mede a decodificação. Um traço indica que falta uma leitura válida. Essas medidas não incluem todo o tempo entre o botão e a TV.
 
 Em **Foundation → Ganho do TRRS**, escolha de −20 a +20 dB. O padrão de cada nova transmissão é 0 dB. Com o microfone ligado, a barra ao lado de **MIC** indica o pico local após o ajuste. Aumentar o ganho também aumenta o ruído. O limitador reduz picos antes da codificação. **Silenciar** na roda só silencia o microfone ativo. Para transmitir, use o menu do microfone. Confira o recebimento no PC.

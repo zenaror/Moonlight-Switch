@@ -117,6 +117,8 @@ Open the in-game menu with **− and +** together or your configured shortcut. *
 
 **Horizontal rotation** appears below **Aim with ZL**. In handheld mode, choose **Z axis** to rotate the Switch with the screen facing you or **Y axis** to turn the screen to face left or right. Tilt up or down for vertical aim on X. This choice applies to Mouse and Right stick and is saved per PC and game. Existing profiles keep Z. Native still sends all three axes to the PC.
 
+**Invert X axis** swaps left and right on the simulated output. **Invert Y axis** swaps up and down. Either or both can be enabled. Only motion generated with ZL changes direction. Sensor readings and physical stick input stay unchanged.
+
 **1% low** is the reciprocal of the 99th percentile interval between new frames. It needs at least 100 intervals and retains up to 240. **PC** averages nonzero frame preparation times reported by the host. **RTT** shows network round-trip time and **Dec** shows decode time. A dash indicates an unavailable reading. These are individual measurements. They do not give input-to-display latency.
 
 In **Foundation**, TRRS gain starts at 0 dB and ranges from −20 to +20 dB. The bar beside **MIC** shows local peaks after gain and limiting, before Opus encoding. Gain also raises noise. Check reception separately on the PC. The wheel can only mute an active microphone. Enabling transmission requires the microphone menu.

@@ -358,8 +358,12 @@ void OptionsTab::setupHostOptions() {
     auto* title = new brls::Header();
     title->setTitle(brls::getStr("host/only_for", host.hostname));
     list->addView(title, 0);
-    auto* layout = new HostLayoutCell(host, [] {
+    auto* layout = new HostLayoutCell(host, [weak = std::weak_ptr<int>(lifetime),
+                                             generation = streamView->controlGeneration, host](int index) {
+        if (weak.expired() || !hasCurrentSession(generation) ||
+            !Settings::instance().set_host_layout(host, index)) return false;
         MoonlightInputManager::instance().reloadButtonMappingLayout();
+        return true;
     });
     layout->setId("host_layout");
     list->addView(layout, 1);

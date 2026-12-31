@@ -10,7 +10,8 @@
             <brls:SelectorCell id="aim_mode"/>
             <brls:SelectorCell id="aim_horizontal"/>
             <brls:SelectorCell id="aim_speed"/>
-            <brls:SelectorCell id="aim_axis"/>
+            <brls:BooleanCell id="invert_x"/>
+            <brls:BooleanCell id="invert_y"/>
             <brls:SelectorCell id="local_zoom"/>
 
             <brls:Header title="@i18n/vplus/panel" paddingTop="32"/>

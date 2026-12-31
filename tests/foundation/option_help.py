@@ -137,6 +137,9 @@ def main():
                 assert key == "option_help/aim_horizontal" and title == "vplus/aim_horizontal"
                 for axis in ("Z", "Y"):
                     assert axis in strings["vplus"]["axis_" + axis.lower()] and axis in description
+            if name in ("invert_x", "invert_y"):
+                assert key == "option_help/" + name and title == "vplus/" + name
+                assert name[-1].upper() in label
     print(f"PASS help for {len(rows.splitlines())} rows in both languages, button and footer")
 
 
