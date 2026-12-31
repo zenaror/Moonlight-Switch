@@ -19,8 +19,6 @@ namespace foundation {
 enum class AbrMode { Off, Balanced, Quality, LowLatency };
 struct Command { std::string label, id; };
 struct State { AbrMode mode = AbrMode::Off; int base = 10100, limit = 100000; };
-struct Range { int minimum, maximum; };
-Range abrRange(AbrMode, int, int) { return {3000, 20000}; }
 }
 static unsigned effects;
 static bool ready;
@@ -28,7 +26,7 @@ static std::function<void()> afterFade;
 static std::function<void(int)> chooseRate;
 static std::string operator""_i18n(const char* text, size_t) { return text; }
 namespace fmt {
-template <class... Args> std::string format(const char*, Args...) { return {}; }
+template <class... Args> std::string format(const char* pattern, Args...) { return pattern; }
 }
 namespace brls {
 struct View {
@@ -53,17 +51,22 @@ struct Box : View {
     void dismiss(std::function<void()> fn) { assert(!afterFade); afterFade = fn; }
 };
 struct Dropdown : View {
-    Dropdown(std::string, std::vector<std::string>, std::function<void(int)>,
-             int, std::function<void(int)>) {}
+    Dropdown(std::string title, std::vector<std::string> labels, std::function<void(int)>,
+             int index, std::function<void(int)> done) {
+        assert(title == "settings/abr" && index == 0);
+        assert((labels == std::vector<std::string>{"settings/abr_off", "settings/abr_balanced",
+                                                   "settings/abr_quality", "settings/abr_latency"}));
+        chooseRate = done;
+    }
 };
 struct Dialog {
     explicit Dialog(std::string) {}
     void addButton(std::string, std::function<void()>) {}
     void open() { assert(false); }
 };
-struct Activity { explicit Activity(View*) {} };
+struct Activity { std::unique_ptr<View> view; explicit Activity(View* v) : view(v) {} };
 struct Application {
-    static void pushActivity(Activity*) { assert(false); }
+    static void pushActivity(Activity* activity) { delete activity; }
     static void notify(std::string) { assert(false); }
 };
 }
@@ -126,9 +129,16 @@ constexpr unsigned FOUNDATION_PAD_FRAMES = 1;
 unsigned LiGetHostFeatureFlags() { return 0; }
 bool foundationMicAvailable() { return false; }
 bool foundationFecActive() { return false; }
+struct OptionsTab : View { explicit OptionsTab(StreamingView*) {} };
+struct StreamToolsTab : View { StreamToolsTab(StreamingView*, bool, bool) {} };
+struct LogoutTab : View { explicit LogoutTab(StreamingView*) {} };
 struct Tabs {
+    std::vector<std::string> titles;
     std::function<View*()> factory;
-    void addTab(std::string, std::function<View*()> create) { factory = create; }
+    void addTab(std::string name, std::function<View*()> create) {
+        titles.push_back(name);
+        if (name == "Foundation") factory = create;
+    }
 };
 """
 
@@ -141,8 +151,11 @@ int main() {
         session.live = false;
         addControls(&stream, &menu);
         assert(!menu.factory);
+        assert((menu.titles == std::vector<std::string>{"streaming/options", "vplus/local_tools", "streaming/logout"}));
+        menu = {};
         session.live = true;
         addControls(&stream, &menu);
+        assert((menu.titles == std::vector<std::string>{"streaming/options", "Foundation", "Moonlight V+", "streaming/logout"}));
         std::unique_ptr<View> first(menu.factory());
         assert(first);
         ++session.gen;
@@ -156,7 +169,7 @@ int main() {
     }
     for (const std::string name : {"runtime_fps", "runtime_resolution", "runtime_fec",
                                    "runtime_mic", "prepare", "mic_gain", "precision_pad",
-                                   "restore_profile", "runtime_bitrate"}) {
+                                   "restore_profile", "runtime_bitrate", "adaptive_bitrate"}) {
         for (int stage = 0; stage < 6; ++stage) {
             session = {};
             effects = 0;
@@ -166,7 +179,7 @@ int main() {
             auto* cell = tab->getView(name == "prepare" ? "runtime_mic" : name.c_str());
             auto select = cell->select;
             auto click = cell->click;
-            if (name == "runtime_bitrate") {
+            if (name == "runtime_bitrate" || name == "adaptive_bitrate") {
                 assert(click && click(cell) && chooseRate);
                 select = chooseRate;
                 chooseRate = {};
@@ -176,7 +189,8 @@ int main() {
             if (stage == 3) session.sleeping = true;
             if (stage == 4) tab.reset();
             if (stage == 5 && (name == "runtime_mic" || name == "mic_gain" ||
-                              name == "precision_pad" || name == "runtime_bitrate")) continue;
+                              name == "precision_pad" || name == "runtime_bitrate" ||
+                              name == "adaptive_bitrate")) continue;
             if (name == "restore_profile") assert(click && click(nullptr));
             else select(name == "runtime_fps" ? 0 : name == "runtime_bitrate" ? 12100 : 1);
             if (stage == 5) ++session.gen;  // picker closed, overlay still fading
@@ -197,9 +211,9 @@ def main():
     source = (root / "app/src/ingame_overlay_view.cpp").read_text()
     start = source.index("struct FoundationFeatures {")
     menu = source[start:source.index("} // namespace", start)]
-    start = source.index("    auto controls =", source.index("IngameOverlay::IngameOverlay("))
+    start = source.index("    tabs->addTab(", source.index("IngameOverlay::IngameOverlay("))
     menu += "\nvoid addControls(StreamingView* streamView, Tabs* tabs) {\n"
-    menu += source[start:source.index("#endif", start)] + "}\n"
+    menu += source[start:source.index("    addGestureRecognizer(", start)] + "}\n"
     with tempfile.TemporaryDirectory() as folder:
         binary = Path(folder) / "overlay-session"
         subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", *sys.argv[1:],

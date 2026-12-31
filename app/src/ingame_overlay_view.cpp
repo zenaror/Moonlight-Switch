@@ -254,13 +254,7 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
         adaptive->registerClickAction([valid, streamView, names, refresh](View*) {
             if (!valid() || streamView->bitratePending) return true;
             const auto state = streamView->bitrateState();
-            auto labels = names;
-            for (size_t i = 1; i < labels.size(); ++i) {
-                const auto range = foundation::abrRange(AbrMode(i), state.base, state.limit);
-                labels[i] += fmt::format("    {:.1f} – {:.1f} Mbps", range.minimum / 1000.,
-                                         range.maximum / 1000.);
-            }
-            auto* picker = new Dropdown("settings/abr"_i18n, labels, [](int) {}, int(state.mode),
+            auto* picker = new Dropdown("settings/abr"_i18n, names, [](int) {}, int(state.mode),
                 [valid, streamView, refresh, state](int choice) {
                     if (!valid() || choice < 0 || choice > int(AbrMode::LowLatency) ||
                         choice == int(state.mode)) return;
@@ -292,9 +286,9 @@ IngameOverlay::IngameOverlay(StreamingView* streamView)
     this->inflateFromXMLRes("xml/views/ingame_overlay/overlay.xml");
     auto* tabs = static_cast<brls::TabFrame*>(getView("stream_tabs"));
 
+    // Scope the factories to this overlay, never to a global session pointer.
+    tabs->addTab("streaming/options"_i18n, [streamView] { return new OptionsTab(streamView); });
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    // TabFrame builds the first tab synchronously in pushActivity. Open the
-    // smaller controls first to avoid stalling the video queue on the Switch.
     auto controls = [streamView]() -> FoundationFeatures {
         if (!hasCurrentSession(streamView->controlGeneration)) return {};
         const auto data = GameStreamClient::instance().server_data(streamView->getHost());
@@ -313,10 +307,6 @@ IngameOverlay::IngameOverlay(StreamingView* streamView)
             return features.any() ? new FoundationTab(streamView, features) : nullptr;
         });
     }
-#endif
-    // Scope the factories to this overlay, never to a global session pointer.
-    tabs->addTab("streaming/options"_i18n, [streamView] { return new OptionsTab(streamView); });
-#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     // Zoom, gyro and local timing remain useful with any GameStream host.
     tabs->addTab(controls().any() ? "Moonlight V+" : "vplus/local_tools"_i18n,
         [streamView, controls] {
