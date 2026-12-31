@@ -10,9 +10,6 @@
 #include "app_list_view.hpp"
 #include "helper.hpp"
 #include "main_tabs_view.hpp"
-#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-#include "views/host_layout_cell.hpp"
-#endif
 #include <algorithm>
 
 using namespace brls::literals;
@@ -209,7 +206,6 @@ void HostTab::setupRoutes() {
         return true;
     });
     box->addView(manage, start + 4);
-    box->addView(new HostLayoutCell(host), start + 5);
     registerAction("host/check_again"_i18n, ControllerButton::BUTTON_X, [this](View*) {
         if (!checking) reloadHost();
         return true;

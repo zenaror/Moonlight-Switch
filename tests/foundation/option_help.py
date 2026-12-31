@@ -133,6 +133,10 @@ def main():
             assert description.strip() and "{" not in description
             if name == "rcas":
                 assert "RCAS" in label and key == "option_help/rcas"
+            if name == "aim_horizontal":
+                assert key == "option_help/aim_horizontal" and title == "vplus/aim_horizontal"
+                for axis in ("Z", "Y"):
+                    assert axis in strings["vplus"]["axis_" + axis.lower()] and axis in description
     print(f"PASS help for {len(rows.splitlines())} rows in both languages, button and footer")
 
 

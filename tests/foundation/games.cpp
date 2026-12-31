@@ -81,7 +81,9 @@ int main(int argc, char** argv) {
         assert(!fs::exists(file));
         assert(profiles.save("a", 1, a) && profiles.save("b", 1, b));
         assert(profiles.save("a", 2, b));
-        assert(profiles.saveAim("a", 2, {vplus::AimMode::Stick, 125, 1}));
+        assert(profiles.saveAim("a", 2, {vplus::AimMode::Stick, 125, 1, vplus::HorizontalAxis::Y}));
+        assert(profiles.saveAim("a", 3, {vplus::AimMode::Mouse, 75, 2}));
+        assert(!profiles.saveAim("a", 2, {vplus::AimMode::Stick, 125, 1, vplus::HorizontalAxis(2)}));
         assert(!profiles.saveAim("", 1, {}) && !profiles.saveAim("a", 0, {}));
         assert(!profiles.saveAim("a", 2, {vplus::AimMode::Mouse, 130, 0}));
         vplus::Preferences prefs{3, vplus::Low | vplus::Rates, true};
@@ -103,6 +105,9 @@ int main(int argc, char** argv) {
         assert(profiles.aim("a", 1).mode == vplus::AimMode::Native);
         assert(profiles.aim("a", 2).mode == vplus::AimMode::Stick);
         assert(profiles.aim("a", 2).sensitivity == 125 && profiles.aim("a", 2).invert == 1);
+        assert(profiles.aim("a", 2).horizontalAxis == vplus::HorizontalAxis::Y);
+        assert(profiles.aim("a", 3).horizontalAxis == vplus::HorizontalAxis::Z);
+        assert(profiles.aim("b", 2).horizontalAxis == vplus::HorizontalAxis::Z);
         const auto prefs = profiles.tools();
         assert(prefs.wheel && prefs.actions[1] == vplus::Action::Mute && prefs.corner == 3);
         assert(prefs.metrics == (vplus::Low | vplus::Rates));
@@ -185,4 +190,18 @@ int main(int argc, char** argv) {
                           R"("sensitivity":100,"invert":0}}})";
     assert(!Profiles(dir).tools().wheel);
     assert(Profiles(dir).aim("a", 2).mode == vplus::AimMode::Native);
+    // Old profiles don't specify the axis. Retain all existing settings.
+    std::ofstream(file) << R"({"version":1,"games":{},"links":{},"aim":{)"
+                           R"("a:2":{"mode":1,"sensitivity":150,"invert":3},)"
+                           R"("a:3":{"mode":1,"sensitivity":100,"invert":0,"horizontal_axis":4294967297}}})";
+    Profiles legacy(dir);
+    auto aim = legacy.aim("a", 2);
+    assert(aim.mode == vplus::AimMode::Mouse && aim.sensitivity == 150 && aim.invert == 3);
+    assert(aim.horizontalAxis == vplus::HorizontalAxis::Z);
+    assert(legacy.aim("a", 3).mode == vplus::AimMode::Native);
+    aim.horizontalAxis = vplus::HorizontalAxis::Y;
+    assert(legacy.saveAim("a", 2, aim));
+    auto saved = Profiles(dir).aim("a", 2);
+    assert(saved.horizontalAxis == vplus::HorizontalAxis::Y && saved.mode == aim.mode);
+    assert(saved.sensitivity == aim.sensitivity && saved.invert == aim.invert);
 }

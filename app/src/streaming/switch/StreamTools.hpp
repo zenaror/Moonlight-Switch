@@ -4,15 +4,18 @@
 
 namespace vplus {
 enum class AimMode { Native, Mouse, Stick };
+enum class HorizontalAxis { Z, Y };
 struct Aim {
     AimMode mode = AimMode::Native;
     int sensitivity = 100;
     int invert = 0; // bit 0 = horizontal, bit 1 = vertical
+    HorizontalAxis horizontalAxis = HorizontalAxis::Z;
 
     bool valid() const {
         return mode >= AimMode::Native && mode <= AimMode::Stick &&
                sensitivity >= 50 && sensitivity <= 200 && sensitivity % 25 == 0 &&
-               invert >= 0 && invert <= 3;
+               invert >= 0 && invert <= 3 &&
+               (horizontalAxis == HorizontalAxis::Z || horizontalAxis == HorizontalAxis::Y);
     }
 };
 

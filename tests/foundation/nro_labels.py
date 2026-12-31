@@ -22,7 +22,7 @@ def require(condition, message):
 def check_overlay(romfs):
     """A missing view or a wrong widget type would break the lazy tab on first use."""
     views = ROOT / "resources/xml/views/ingame_overlay"
-    required = {"aim_mode", "aim_speed", "aim_axis", "local_zoom", "corner",
+    required = {"aim_mode", "aim_horizontal", "aim_speed", "aim_axis", "local_zoom", "corner",
                 "north", "east", "south", "west"}
     switches = {"show_line", "rates", "received", "low", "host", "network", "decode", "use_wheel"}
     ui = (views / "tools_tab.xml").read_text()

@@ -100,7 +100,7 @@ Selecione um host e suba uma linha a partir de **Conectar** para **Adicionar nov
 - Em **Escolher endereço**, selecione uma linha disponível para usar apenas aquele endereço até sair da lista de jogos. **X** atualiza a disponibilidade. **Y** permite editar ou remover a linha. Mantenha pelo menos um endereço.
 - **Excluir host** pede confirmação e retira o cadastro, os endereços, os ajustes locais e os favoritos desse host do Switch. Os perfis por jogo e o servidor ficam intactos.
 
-**Botões neste host** começa em **Usar global**. Escolha **Sem inversão**, **Inverter A/B e X/Y** ou um layout personalizado. Isso afeta os botões enviados ao jogo. A navegação do aplicativo continua igual.
+Durante a transmissão, abra **− e + → Opções → Botões neste host**. O padrão é **Usar global**. Escolha **Sem inversão**, **Inverter A/B e X/Y** ou um layout personalizado. Isso afeta os botões enviados ao jogo. A navegação do aplicativo continua igual.
 
 Em **− e + → Opções**, o título mostra o host atual. Cada alteração vale para ele em todas as rotas. Teclado, toque, Guia, vibração, volume, mouse, ajustes de imagem, estatísticas e log continuam seguindo o global até serem personalizados. **Voltar a usar os ajustes globais** lista somente os campos alterados. Escolha um campo ou todos e confirme. A configuração de vídeo antes de conectar e os perfis por jogo continuam separados.
 
@@ -120,6 +120,8 @@ Durante a transmissão, abra o menu com **− e +** juntos ou use o atalho que v
 | Painel de uma linha | Ative **Mostrar linha V+**, escolha o canto e ligue os indicadores desejados. Os FPS mostram quadros novos. **RX** indica quantos chegaram ao cliente. O alvo e o vídeo útil podem ser diferentes. |
 | Roda de atalhos | Ative **Segurar L3 + R3** se o atalho estiver livre. Pressione os dois analógicos, aponte com um deles ou com o direcional, solte os botões mantendo a direção e volte ao centro. Para cancelar, centralize antes de soltar ou pressione **B**. Escolha a função de cada direção no menu. |
 | Zoom local | Selecione **1× · Gestos** ou um nível até 3×. Arraste com um dedo, amplie ou reduza com dois e toque com três para voltar a 1×. Um toque curto clica na posição ampliada. Escolha **Desligado** para voltar ao toque normal. Ativar o Touchpad de Precisão desliga o zoom e vice-versa. |
+
+**Giro horizontal** fica abaixo de **Mira com ZL**. No portátil, use **Eixo Z** para girar o Switch mantendo a tela de frente para você. Em **Eixo Y**, mantenha o console em pé e aponte a tela para a esquerda ou a direita. Nos dois casos, incline para cima e para baixo para mover a mira na vertical (eixo X). A escolha vale para **Mouse** e **Analógico D** e fica salva por PC e jogo. Perfis antigos usam **Eixo Z**. O modo **Nativo** continua enviando os três eixos ao PC.
 
 **1% low** usa o inverso do percentil 99 dos últimos 240 intervalos entre quadros novos. Aguarde pelo menos 100 intervalos. **PC** mede o preparo dos quadros informado pelo host. **RTT** mede ida e volta na rede e **Dec** mede a decodificação. Um traço indica que falta uma leitura válida. Essas medidas não incluem todo o tempo entre o botão e a TV.
 

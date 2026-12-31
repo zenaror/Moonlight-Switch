@@ -4,17 +4,16 @@
 #include "Settings.hpp"
 #include <borealis.hpp>
 
-// The same picker is available before connecting and inside the stream.
 // Index zero really removes the override, even if both layouts look alike.
 class HostLayoutCell final : public brls::SelectorCell {
   public:
-    explicit HostLayoutCell(const Host& host, std::function<void()> apply = {})
+    HostLayoutCell(const Host& host, std::function<void()> apply)
         : host(host) {
         using namespace brls::literals;
         init("host/layout"_i18n, choices(), selectionIndex(), [this, apply](int index) {
             if (!Settings::instance().set_host_layout(this->host, index - 1)) {
                 setSelection(selectionIndex(), true);
-            } else if (apply) {
+            } else {
                 apply();
             }
         });

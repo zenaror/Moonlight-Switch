@@ -8,6 +8,7 @@
 
             <brls:Header title="@i18n/vplus/aim_header"/>
             <brls:SelectorCell id="aim_mode"/>
+            <brls:SelectorCell id="aim_horizontal"/>
             <brls:SelectorCell id="aim_speed"/>
             <brls:SelectorCell id="aim_axis"/>
             <brls:SelectorCell id="local_zoom"/>

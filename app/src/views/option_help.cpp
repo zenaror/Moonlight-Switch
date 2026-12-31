@@ -132,6 +132,7 @@ void foundation(brls::View& tab) {
 void tools(brls::View& tab) {
     attach(tab, {
         {"aim_mode", "vplus/aim_mode"},
+        {"aim_horizontal", "vplus/aim_horizontal"},
         {"aim_speed", "vplus/aim_speed"},
         {"aim_axis", "vplus/aim_axis"},
         {"local_zoom", "vplus/zoom"},

@@ -215,19 +215,20 @@ bool Profiles::forget(const std::string& pc, int app) {
 vplus::Aim Profiles::aim(const std::string& pc, int app) const {
     if (!identifier(pc) || app <= 0) return {};
     auto* row = json_object_get(data->section("aim"), key(pc, app).c_str());
-    json_int_t mode, sensitivity, invert;
-    if (json_unpack(row, "{s:I,s:I,s:I}", "mode", &mode, "sensitivity", &sensitivity, "invert", &invert) ||
+    json_int_t mode, sensitivity, invert, axis = int(vplus::HorizontalAxis::Z);
+    if (json_unpack(row, "{s:I,s:I,s:I,s?:I}", "mode", &mode, "sensitivity", &sensitivity,
+                    "invert", &invert, "horizontal_axis", &axis) ||
         mode < 0 || mode > int(vplus::AimMode::Stick) || sensitivity < 50 || sensitivity > 200 ||
-        invert < 0 || invert > 3) return {};
-    const vplus::Aim value{vplus::AimMode(mode), int(sensitivity), int(invert)};
+        invert < 0 || invert > 3 || axis < 0 || axis > int(vplus::HorizontalAxis::Y)) return {};
+    const vplus::Aim value{vplus::AimMode(mode), int(sensitivity), int(invert), vplus::HorizontalAxis(axis)};
     return value.valid() ? value : vplus::Aim{};
 }
 
 bool Profiles::saveAim(const std::string& pc, int app, const vplus::Aim& value) {
     if (!identifier(pc) || app <= 0 || !value.valid()) return false;
     return data->update("aim", key(pc, app),
-        json_pack("{s:i,s:i,s:i}", "mode", int(value.mode), "sensitivity", value.sensitivity,
-                  "invert", value.invert));
+        json_pack("{s:i,s:i,s:i,s:i}", "mode", int(value.mode), "sensitivity", value.sensitivity,
+                  "invert", value.invert, "horizontal_axis", int(value.horizontalAxis)));
 }
 
 vplus::Preferences Profiles::tools() const {

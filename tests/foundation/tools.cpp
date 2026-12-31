@@ -13,7 +13,7 @@ static void gyro() {
     float x = .2f, y = -.3f;
     auto tick = [&](float pitch, float yaw, bool held = true) {
         now += 10ms;
-        control.sample(pitch, yaw, now);
+        control.sample(pitch, yaw, 0, now);
         return control.apply(held, x, y, now);
     };
     assert(!control.local());
@@ -49,7 +49,7 @@ static void gyro() {
     assert(!tick(3, 3, false).x && !tick(3, 3).x);
     now += 1s;
     assert(!tick(0, 5).x); // no catch-up movement after sleep
-    control.sample(1, 1, now);
+    control.sample(1, 1, 0, now);
     assert(!control.apply(true, x, y, now + 100ms).x);
     control.configure({vplus::AimMode::Mouse, 50, 1});
     tick(0, 0);
@@ -57,6 +57,51 @@ static void gyro() {
     assert(delta.x == -3 && delta.y == -3);
     control.configure({vplus::AimMode(9), 100, 0});
     assert(!control.local());
+}
+
+static void horizontalAxis() {
+    using vplus::AimMode;
+    using vplus::HorizontalAxis;
+    vplus::GyroAim control;
+    auto now = std::chrono::steady_clock::time_point{} + 1s;
+    float x = 0, y = 0;
+    auto tick = [&](float rawX, float rawY, float rawZ, bool held = true) {
+        now += 10ms;
+        control.sample(rawX, rawZ, -rawY, now); // handheld sensor event
+        return control.apply(held, x, y, now);
+    };
+    for (const auto axis : {HorizontalAxis::Z, HorizontalAxis::Y}) {
+        const bool z = axis == HorizontalAxis::Z;
+        const int sign = z ? 1 : -1;
+        control.configure({AimMode::Mouse, 100, 0, axis});
+        assert(!tick(0, 1, -1).x);
+        assert(!tick(0, z ? 1 : 0, z ? 0 : 1).x); // ignore the other axis
+        const auto mouse = tick(1, 1, -1);
+        assert(mouse.x == sign * 7 && mouse.y == -7);
+        assert(!tick(0, 1, -1, false).x);
+
+        control.configure({AimMode::Stick, 100, 0, axis});
+        x = y = 0;
+        tick(0, z ? 1 : 0, z ? 0 : 1);
+        assert(!x && !y);
+        tick(1, 1, -1);
+        assert(x * sign > .6f && y < -.6f);
+        control.configure({AimMode::Stick, 100, 1, axis});
+        x = y = 0;
+        tick(1, 1, -1);
+        assert(x * sign < -.6f && y < -.6f);
+        x = .2f; y = -.3f;
+        tick(1, 1, -1, false);
+        assert(x == .2f && y == -.3f);
+    }
+    control.configure({AimMode::Mouse, 100, 0});
+    tick(0, 0, 0);
+    assert(tick(0, -1, 1).x == -7); // default is Z
+    control.configure({AimMode::Mouse, 100, 0, HorizontalAxis::Y});
+    assert(!tick(0, -1, 1).x); // no jump or residual motion on axis change
+    assert(tick(0, -1, 1).x == 7);
+    control.configure({AimMode::Native, 100, 0, HorizontalAxis::Y});
+    assert(!control.local() && !tick(0, -1, 1).x);
 }
 
 static void zoom() {
@@ -189,6 +234,7 @@ int main() {
         assert(vplus::availableAction(item, false) == (item == Action::Mute ? Action::None : item));
     }
     gyro();
+    horizontalAxis();
     zoom();
     shortcuts();
 }

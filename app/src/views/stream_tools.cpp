@@ -41,6 +41,13 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rate
             stream->setAim(value);
             if (index) Application::notify("vplus/aim_help"_i18n);
         });
+    selector("aim_horizontal")->init("vplus/aim_horizontal"_i18n,
+        {"vplus/axis_z"_i18n, "vplus/axis_y"_i18n}, int(aim.horizontalAxis),
+        [stream](int index) {
+            auto value = stream->aim();
+            value.horizontalAxis = vplus::HorizontalAxis(index);
+            stream->setAim(value);
+        });
     selector("aim_speed")->init("vplus/aim_speed"_i18n,
         {"50%", "75%", "100%", "125%", "150%", "175%", "200%"}, (aim.sensitivity - 50) / 25,
         [stream](int index) {

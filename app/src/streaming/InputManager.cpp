@@ -135,7 +135,7 @@ MoonlightInputManager::MoonlightInputManager() {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
             if (event.controllerIndex == 0 && gyro.local()) {
                 if (event.type == brls::SensorEventType::GYRO)
-                    gyro.sample(event.data[0], event.data[1], std::chrono::steady_clock::now());
+                    gyro.sample(event.data[0], event.data[1], event.data[2], std::chrono::steady_clock::now());
                 return;
             }
 #endif

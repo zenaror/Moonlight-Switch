@@ -39,8 +39,11 @@ public:
         prefs = value.valid() ? value : Aim{};
         reset();
     }
-    void sample(float pitch, float yaw, Clock::time_point now) {
-        horizontal = filter((prefs.invert & 1) ? yaw : -yaw);
+    void sample(float pitch, float yaw, float roll, Clock::time_point now) {
+        // Borealis reports (X, Z, -Y) in handheld mode. The menu names
+        // the physical Switch axes. Undo the sign change before inversion.
+        const float turn = prefs.horizontalAxis == HorizontalAxis::Y ? -roll : yaw;
+        horizontal = filter((prefs.invert & 1) ? turn : -turn);
         vertical = filter((prefs.invert & 2) ? pitch : -pitch);
         time = now;
         fresh = true;

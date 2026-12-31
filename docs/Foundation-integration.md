@@ -97,7 +97,7 @@ Select a saved host. Move up from **Connect** to **Add new address** and enter a
 
 - **Connect** automatically tries the saved addresses until one confirms the pairing. Selecting an available address restricts the current app list and its streams to that address. Returning to **Connect** restores automatic selection.
 - **X** refreshes availability. **Y** edits or removes the highlighted address. Keep at least one. **Delete host** asks for confirmation before removing that host, its addresses, overrides and favorites on the Switch. Game profiles and server settings are preserved.
-- **Buttons on this host** can inherit the global layout, select either built-in mapping or use a custom layout. This affects gameplay. The UI controls stay the same.
+- During a stream, open **− and + → Options → Buttons on this host** to inherit the global layout, select either built-in mapping or use a custom layout. This affects gameplay. The UI controls stay the same.
 - Open **− and + → Options** to change keyboard, touch, Guide, rumble, volume, mouse, image, statistics and log settings for that host across all its addresses. **Use global settings again** lists the overridden fields for individual or full reset. Game profiles and pre-connection video settings remain separate.
 
 The paired server's metadata can identify a Sunshine variant. Foundation features require support in the active session. Otherwise, **Local tools** offers the available local controls. The main bitrate slider halves stick and drag sensitivity. Each D-pad press moves to the next 0.5 Mbps boundary in that direction. This leaves the ABR controls unchanged.
@@ -114,6 +114,8 @@ Open the in-game menu with **− and +** together or your configured shortcut. *
 | Single line | Choose a corner and metrics. FPS counts new frames. RX counts received frames. The target and measured video bitrate can differ. |
 | Shortcut wheel | Enable **L3 + R3** if available. Hold both sticks down, point with either stick or the D-pad, release the stick buttons while pointing, then center. Center before release or press **B** to cancel. All four directions are configurable. |
 | Local zoom | Select gesture mode or a preset up to 3×. Drag with one finger, pinch with two or touch with three to reset. A short tap clicks the point under your finger. Select **Off** to leave this mode. Zoom and Precision Touchpad are mutually exclusive. |
+
+**Horizontal rotation** appears below **Aim with ZL**. In handheld mode, choose **Z axis** to rotate the Switch with the screen facing you or **Y axis** to turn the screen to face left or right. Tilt up or down for vertical aim on X. This choice applies to Mouse and Right stick and is saved per PC and game. Existing profiles keep Z. Native still sends all three axes to the PC.
 
 **1% low** is the reciprocal of the 99th percentile interval between new frames. It needs at least 100 intervals and retains up to 240. **PC** averages nonzero frame preparation times reported by the host. **RTT** shows network round-trip time and **Dec** shows decode time. A dash indicates an unavailable reading. These are individual measurements. They do not give input-to-display latency.
 
