@@ -28,7 +28,7 @@ Run `bash tests/foundation/run.sh` from the repository root for the local protoc
 
 `adaptive.cpp` checks the ABR range and sampling policy with 30 and 60 FPS requests, including uneven decoder publication intervals. It covers slower sources, one-sample spikes, loss under pressure, recovery up to the selected base and the return to full cadence. These inputs are synthetic.
 
-`host_abr.py` runs the Switch launch and completion methods with a temporary profile store and a simulated host. It checks manual selection, reloading, resume, different games, addresses and hosts, legacy profiles, temporary network settings, failed feedback, delayed replies and explicit Off.
+`host_abr.py` runs the Switch launch and completion methods with a temporary profile store and a simulated host. It checks manual bitrate, FEC and display edits after a successful reconnect, rejected changes, loading, resume, different games, addresses and hosts, legacy profiles, temporary network settings, failed feedback, delayed replies, reset and explicit Off. `hosts.cpp` exercises the real settings file, sparse overrides for both tabs, invalid values, distinct hosts, local and remote routes, reset and SD write failure.
 
 `games.cpp` exercises the real profile store in a disposable directory. It covers app and PC isolation, native scaling, approved starting rates, changed endpoints, stale probes, resume behavior, interrupted writes, invalid files and removing a single profile.
 

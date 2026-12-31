@@ -210,6 +210,10 @@ int main(int argc, char** argv) {
     assert(!legacy.saveHostAbr("a", AbrMode(-1)) && !legacy.saveHostAbr("a", AbrMode(4)));
     assert(legacy.saveHostAbr("a", AbrMode::LowLatency));
     assert(Profiles(dir).hostAbr("a") == AbrMode::LowLatency);
+    assert(legacy.saveHostAbr("b", AbrMode::Off));
+    assert(legacy.forgetHostAbr("a") && !legacy.hostAbr("a"));
+    assert(legacy.forgetHostAbr("a") && !legacy.forgetHostAbr(""));
+    assert(Profiles(dir).hostAbr("b") == AbrMode::Off && !Profiles(dir).hostAbr("a"));
     assert(Profiles(dir).aim("a", 2).invert == 3);
     std::ofstream(file) << R"({"version":1,"games":{},"links":{},"host_abr":{"a":4294967297,"b":true,"c":-1}})";
     Profiles corrupt(dir);

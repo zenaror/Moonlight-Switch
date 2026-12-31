@@ -164,9 +164,7 @@ void switch_settings::HostOptions::load(const json_t* host) {
         const auto* entry = json_object_get(object, specs[i].key);
         if (!json_is_integer(entry)) continue;
         const auto value = json_integer_value(entry);
-        if (value < specs[i].min || value > specs[i].max) continue;
-        if (Option(i) == Option::Fingers && value != -1 && value < 3) continue;
-        if (Option(i) == Option::Upscaling && value == 1) continue; // MetalFX
+        if (!accepts(Option(i), value)) continue;
         values[i] = static_cast<int>(value);
     }
 }

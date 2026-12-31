@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Settings.hpp"
+#include "../../app/src/streaming/switch/StreamPreferences.hpp"
 #include "BoxArtManager.hpp"
 #include <cassert>
 #include <cmath>
@@ -59,7 +60,10 @@ static void exercise(const fs::path& dir) {
            "favorites":[{"name":"Game","id":7}]},
           {"hostname":"Two","address":"192.0.2.2:48989","mac":"00:00:00:00:00:00",
            "server_cert":"paired-two","stream_options":{"stream_volume":600,"keyboard_fingers":0,
-            "upscaling_mode":1,"current_mapping_layout":44,"write_log":-1,"stream_stats":"bad"}}
+            "upscaling_mode":1,"current_mapping_layout":44,"write_log":-1,"stream_stats":"bad",
+            "height":960,"fps":48,"bitrate_kbps":4294977296,"automatic_fec":2,"trrs_gain_db":8,
+            "touch_mode":-2,"aim_speed":115,"aim_mode":4,"aim_horizontal":true,"invert_x":-1,
+            "line_metrics":64,"line_corner":4,"wheel_east":7,"wheel_enabled":2}}
         ],
         "settings":{"current_mapping_layout":1,"stream_volume":81,"keyboard_fingers":3},
         "mapping_layouts":[]
@@ -114,13 +118,31 @@ static void exercise(const fs::path& dir) {
     s.set_rcas_strength(0.75f);
     s.set_stream_stats_mode(StreamStatsMode::LINE);
     s.set_write_log(true);
-    s.save();
+    auto prefs = s.host_options(two);
+    for (size_t i = size_t(Option::Bitrate); i < prefs.count; ++i) assert(!prefs.values[i]);
+    prefs[Option::Fec] = 1;
+    prefs[Option::Height] = 1080;
+    prefs[Option::Fps] = 30;
+    prefs[Option::Bitrate] = 9100;
+    prefs[Option::Gain] = -6;
+    prefs[Option::TouchMode] = -1;
+    switch_settings::editAim(prefs, {}, {vplus::AimMode::Stick, 175, 3, vplus::HorizontalAxis::Y});
+    const vplus::Preferences tools{3, vplus::Rates | vplus::Low, true,
+        {vplus::Action::Mute, vplus::Action::Zoom, vplus::Action::None, vplus::Action::Mouse}};
+    switch_settings::editTools(prefs, {}, tools);
+    assert(!s.save_stream_options(one, prefs));
+    auto invalid = prefs;
+    invalid[Option::Height] = 721;
+    assert(!s.save_stream_options(two, invalid));
+    assert(s.save_stream_options(two, prefs));
     for (const auto& v : s.host_options(two).values) assert(v);
     s.finish_host_options();
+    assert(!s.save_stream_options(two, prefs));
     assert(s.get_current_mapping_layout() == 1 && s.get_volume() == 81 && !s.upscaling());
     assert(s.get_keyboard_type() == COMPACT && !s.write_log());
     s.set_volume(60);
     s.begin_host_options(one);
+    for (const auto& v : s.host_options(one).values) assert(!v);
     assert(s.get_volume() == 60 && s.get_current_mapping_layout() == 1);
     assert(s.guide_key_options().buttons.empty());
     s.finish_host_options();
@@ -144,6 +166,26 @@ static void exercise(const fs::path& dir) {
     assert(loaded.dithering() && loaded.dithering_strength() == 8);
     assert(!loaded.rcas() && loaded.rcas_strength() == .75f);
     assert(loaded.stream_stats_mode() == StreamStatsMode::LINE && loaded.write_log());
+    const auto local = loaded.host_options(hosts[1]);
+    assert(local.values == prefs.values && loaded.host_options(two).values == local.values);
+    const auto aim = switch_settings::hostAim(local, {});
+    assert(aim.mode == vplus::AimMode::Stick && aim.sensitivity == 175 && aim.invert == 3);
+    assert(aim.horizontalAxis == vplus::HorizontalAxis::Y);
+    const auto panel = switch_settings::hostTools(local, {});
+    assert(panel.actions == tools.actions && panel.wheel && panel.metrics == tools.metrics && panel.corner == 3);
+    assert(switch_settings::hostTouch(local, true) == -1 && switch_settings::hostTouch(local, false) == 0);
+    auto zoom = local;
+    zoom[Option::TouchMode] = 3;
+    assert(switch_settings::hostTouch(zoom, true) == 3 && switch_settings::hostTouch(zoom, false) == 3);
+    assert(switch_settings::zoomLevels[3] == 2);
+    switch_settings::editAim(zoom, aim, {});
+    switch_settings::editTools(zoom, panel, {});
+    assert(loaded.save_stream_options(hosts[1], zoom));
+    const auto restored = switch_settings::hostAim(loaded.host_options(two), aim);
+    assert(restored.mode == vplus::AimMode::Native && restored.invert == 0 && restored.sensitivity == 100);
+    assert(!switch_settings::hostTools(loaded.host_options(two), tools).wheel);
+    assert(loaded.reset_host_options(two, Option::Height));
+    assert(!loaded.host_options(two)[Option::Height] && loaded.host_options(two)[Option::Fps] == 30);
     assert(loaded.reset_host_options(two, Option::Volume) && loaded.get_volume() == 60);
     assert(loaded.get_current_mapping_layout() == 0);
     assert(loaded.reset_host_options(two, Option::Count));
@@ -169,6 +211,7 @@ static void exercise(const fs::path& dir) {
     assert(!loaded.remove_host(one) && removed == 0);
     assert(!loaded.update_routes(one, two));
     loaded.begin_host_options(two);
+    assert(!loaded.save_stream_options(two, prefs) && !loaded.host_options(two)[Option::Gain]);
     loaded.set_volume(42);
     loaded.save();
     assert(loaded.get_volume() == 60);

@@ -6,6 +6,8 @@
 #include "InputManager.hpp"
 #include "streaming_input_overlay.hpp"
 #include "Headset.hpp"
+#include "../streaming/switch/StreamPreferences.hpp"
+#include "../foundation/Touchpad.h"
 #include "PerformanceLine.hpp"
 #include "AVFrameHolder.hpp"
 #include "../foundation/FrameBytes.h"
@@ -26,6 +28,11 @@ static const std::array<std::string, 7>& actionNames() {
 
 StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rates) {
     inflateFromXMLRes("xml/views/ingame_overlay/tools_tab.xml");
+    auto valid = [weak = std::weak_ptr<int>(lifetime), generation = stream->controlGeneration] {
+        auto* session = MoonlightSession::activeSession();
+        return !weak.expired() && session && session->generation() == generation &&
+               session->is_active() && !session->is_suspended();
+    };
     auto selector = [this](const char* id) {
         return static_cast<SelectorCell*>(getView(id));
     };
@@ -35,7 +42,8 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rate
     const auto& aim = stream->aim();
     selector("aim_mode")->init("vplus/aim_mode"_i18n,
         {"vplus/native"_i18n, "vplus/mouse"_i18n, "vplus/stick"_i18n}, int(aim.mode),
-        [stream](int index) {
+        [valid, stream](int index) {
+            if (!valid()) return;
             auto value = stream->aim();
             value.mode = vplus::AimMode(index);
             stream->setAim(value);
@@ -43,20 +51,23 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rate
         });
     selector("aim_horizontal")->init("vplus/aim_horizontal"_i18n,
         {"vplus/axis_z"_i18n, "vplus/axis_y"_i18n}, int(aim.horizontalAxis),
-        [stream](int index) {
+        [valid, stream](int index) {
+            if (!valid()) return;
             auto value = stream->aim();
             value.horizontalAxis = vplus::HorizontalAxis(index);
             stream->setAim(value);
         });
     selector("aim_speed")->init("vplus/aim_speed"_i18n,
         {"50%", "75%", "100%", "125%", "150%", "175%", "200%"}, (aim.sensitivity - 50) / 25,
-        [stream](int index) {
+        [valid, stream](int index) {
+            if (!valid()) return;
             auto value = stream->aim();
             value.sensitivity = 50 + 25 * index;
             stream->setAim(value);
         });
     auto inversion = [&](const char* id, const std::string& label, int flag) {
-        toggle(id)->init(label, (aim.invert & flag) != 0, [stream, flag](bool on) {
+        toggle(id)->init(label, (aim.invert & flag) != 0, [valid, stream, flag](bool on) {
+            if (!valid()) return;
             auto value = stream->aim();
             if (on) value.invert |= flag;
             else value.invert &= ~flag;
@@ -66,7 +77,7 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rate
     inversion("invert_x", "vplus/invert_x"_i18n, vplus::Aim::InvertX);
     inversion("invert_y", "vplus/invert_y"_i18n, vplus::Aim::InvertY);
 #ifdef BOREALIS_USE_DEKO3D
-    static constexpr float scales[] = {0, 1, 1.5f, 2, 3};
+    const auto& scales = switch_settings::zoomLevels;
     int current = 0;
     if (vplus::zoom().enabled()) {
         current = 1;
@@ -75,11 +86,12 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rate
                 current = i;
     }
     selector("local_zoom")->init("vplus/zoom"_i18n,
-        {"hints/off"_i18n, "vplus/zoom_touch"_i18n, "1.5×", "2×", "3×"}, current, [](int index) {
-            if (index < 0 || size_t(index) >= std::size(scales)) return;
+        {"hints/off"_i18n, "vplus/zoom_touch"_i18n, "1.5×", "2×", "3×"}, current, [valid, stream](int index) {
+            if (!valid() || index < 0 || size_t(index) >= std::size(switch_settings::zoomLevels)) return;
             auto& input = MoonlightInputManager::instance();
+            if (!index && input.precision) return;
             if (index && input.precision) Application::notify("vplus/zoom_precision"_i18n);
-            input.setZoom(scales[index]);
+            stream->setTouchMode(index);
             if (index) Application::notify("vplus/zoom_help"_i18n);
         });
 #else
@@ -89,16 +101,18 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rate
     const auto& prefs = stream->tools();
     toggle("show_line")->init("vplus/line_enabled"_i18n,
         Settings::instance().stream_stats_mode() == StreamStatsMode::LINE,
-        [stream](bool enabled) { stream->setLineVisible(enabled); });
+        [valid, stream](bool enabled) { if (valid()) stream->setLineVisible(enabled); });
     selector("corner")->init("vplus/position"_i18n,
         {"vplus/tl"_i18n, "vplus/tr"_i18n, "vplus/bl"_i18n, "vplus/br"_i18n},
-        prefs.corner, [stream](int index) {
+        prefs.corner, [valid, stream](int index) {
+            if (!valid()) return;
             auto value = stream->tools();
             value.corner = index;
             stream->setTools(value);
         });
     auto metric = [&](const char* id, std::string label, unsigned flag) {
-        toggle(id)->init(label, (prefs.metrics & flag) != 0, [stream, flag](bool on) {
+        toggle(id)->init(label, (prefs.metrics & flag) != 0, [valid, stream, flag](bool on) {
+            if (!valid()) return;
             auto value = stream->tools();
             if (on) value.metrics |= flag;
             else value.metrics &= ~flag;
@@ -114,7 +128,8 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rate
     metric("decode", "vplus/decode"_i18n, vplus::Decode);
 
     auto* trigger = toggle("use_wheel");
-    trigger->init("vplus/trigger"_i18n, prefs.wheel && !stream->wheelConflict(), [trigger, stream](bool on) {
+    trigger->init("vplus/trigger"_i18n, prefs.wheel && !stream->wheelConflict(), [valid, trigger, stream](bool on) {
+        if (!valid()) return;
         if (on && stream->wheelConflict()) {
             trigger->setOn(false, false);
             Application::notify("vplus/conflict"_i18n);
@@ -140,8 +155,8 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rate
         const auto action = vplus::availableAction(prefs.actions[i], microphone);
         const auto selected = std::find(choices.begin(), choices.end(), action);
         selector(ids[i])->init(labels[i], names, int(selected - choices.begin()),
-            [stream, i, choices](int index) {
-                if (index < 0 || size_t(index) >= choices.size()) return;
+            [valid, stream, i, choices](int index) {
+                if (!valid() || index < 0 || size_t(index) >= choices.size()) return;
                 auto value = stream->tools();
                 value.actions[i] = choices[index];
                 stream->setTools(value);
@@ -241,7 +256,7 @@ void StreamingView::runAction(vplus::Action action) {
         break;
     }
     case vplus::Action::Zoom:
-        MoonlightInputManager::instance().setZoom(vplus::zoom().enabled() ? 0 : 2);
+        setTouchMode(vplus::zoom().enabled() ? 0 : 3);
         Application::notify(vplus::zoom().enabled() ? "vplus/zoom_help"_i18n : "vplus/zoom_off"_i18n);
         break;
     case vplus::Action::Mute:
@@ -294,24 +309,67 @@ void StreamingView::drawWheel(NVGcontext* vg, float width, float height) {
     nvgRestore(vg);
 }
 
+void StreamingView::restoreTouchMode() {
+    const bool pad = !foundationHost.empty() && (LiGetHostFeatureFlags() & FOUNDATION_PAD_FRAMES) != 0;
+    const int mode = switch_settings::hostTouch(Settings::instance().host_options(host), pad);
+    auto& input = MoonlightInputManager::instance();
+    input.releasePad();
+    input.precision = mode == switch_settings::precisionPad;
+    input.setZoom(mode > 0 ? switch_settings::zoomLevels[mode] : 0);
+}
+
+void StreamingView::setTouchMode(int mode) {
+    using namespace switch_settings;
+    if (!HostOptions::accepts(Option::TouchMode, mode)) return;
+    if (mode == precisionPad && (foundationHost.empty() || !(LiGetHostFeatureFlags() & FOUNDATION_PAD_FRAMES))) return;
+    auto& input = MoonlightInputManager::instance();
+    input.releasePad();
+    input.precision = mode == precisionPad;
+    input.setZoom(mode > 0 ? zoomLevels[mode] : 0);
+    saveOption(Option::TouchMode, mode);
+}
+
+void StreamingView::setGain(int db) {
+    if (foundationHost.empty() || !switch_settings::HostOptions::accepts(switch_settings::Option::Gain, db)) return;
+    headset::setGainDb(db);
+    saveOption(switch_settings::Option::Gain, db);
+}
+
+void StreamingView::reloadHostTools() {
+    const auto options = Settings::instance().host_options(host);
+    motion = switch_settings::hostAim(options, legacyAim);
+    preferences = switch_settings::hostTools(options, game::profiles().tools());
+    MoonlightInputManager::instance().setAim(motion);
+    headset::setGainDb(foundationHost.empty() ? 0 : options[switch_settings::Option::Gain].value_or(0));
+    if (session->is_active()) restoreTouchMode();
+    refreshWheel();
+    statsText.clear();
+}
+
 void StreamingView::setAim(const vplus::Aim& value) {
     if (!value.valid()) return;
+    auto& settings = Settings::instance();
+    auto options = settings.host_options(host);
+    switch_settings::editAim(options, motion, value);
     motion = value;
-    aimChanged = true;
     MoonlightInputManager::instance().setAim(motion);
+    settings.save_stream_options(host, options);
 }
 
 void StreamingView::setTools(const vplus::Preferences& value) {
     if (!value.valid()) return;
+    auto& settings = Settings::instance();
+    auto options = settings.host_options(host);
+    switch_settings::editTools(options, preferences, value);
     preferences = value;
     refreshWheel();
-    toolsChanged = true;
+    settings.save_stream_options(host, options);
     statsText.clear();
 }
 
 void StreamingView::setLineVisible(bool visible) {
     Settings::instance().set_stream_stats_mode(visible ? StreamStatsMode::LINE : StreamStatsMode::OFF);
-    lineChanged = true;
+    Settings::instance().save();
     statsText.clear();
 }
 

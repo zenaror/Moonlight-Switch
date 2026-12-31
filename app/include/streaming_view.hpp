@@ -53,18 +53,13 @@ class StreamingView : public brls::Box {
     void checkCommands(std::optional<foundation::Command> confirmed = {});
     void prepareHeadset() { if (session->is_active()) session->prepareHeadset(); }
     bool automaticFec() const { return session->automaticFec(); }
-    void reconnectFec(bool automatic) {
-        if (!bitratePending) {
-            rememberProfile = true;
-            session->reconnectFec(automatic);
-        }
-    }
-    void reconnectProfile(int height, int fps) {
-        if (!bitratePending) {
-            rememberProfile = true;
-            session->reconnectProfile(height, fps);
-        }
-    }
+    void reconnectFec(bool automatic);
+    void reconnectProfile(int height, int fps);
+    void setGain(int db);
+    void setTouchMode(int mode);
+    void reloadHostTools();
+    bool hasHostAbr() const { return game::profiles().hostAbr(foundationHost).has_value(); }
+    bool forgetHostAbr() { return !hasHostAbr() || game::profiles().forgetHostAbr(foundationHost); }
     bool canRestoreProfile() const { return session->canRestoreProfile(); }
     int activeHeight() const { return session->stream_height(); }
     int activeFps() const { return session->stream_fps(); }
@@ -89,11 +84,20 @@ class StreamingView : public brls::Box {
     void cancelCommands();
     void sendCommand(const foundation::Endpoint& endpoint, size_t index);
     game::Launch launch;
-    std::string abrHost;
+    std::string foundationHost;
     void prepareProfiles(const SERVER_DATA& server);
     vplus::Preferences preferences;
     vplus::Aim motion;
-    bool toolsChanged = false, aimChanged = false, lineChanged = false;
+    vplus::Aim legacyAim;
+    void restoreTouchMode();
+    void saveOption(switch_settings::Option key, int value);
+    struct VideoEdit {
+        uint64_t generation;
+        switch_settings::Option key; // Count restores both display overrides
+        int value;
+    };
+    std::optional<VideoEdit> pendingVideo;
+    void confirmVideo();
     bool collectingPresented = false;
     StreamStatsMode lastStatsMode = StreamStatsMode::OFF;
     void drawLine(NVGcontext* vg, float width, float height);

@@ -14,7 +14,10 @@ namespace switch_settings {
 enum class Option {
     Layout, Keyboard, Fingers, Touch, GuideButtons, GuideSystem,
     Volume, Rumble, Stick, MouseSpeed, Scroll, Dithering, DitheringStrength,
-    Upscaling, Rcas, RcasStrength, Stats, Log, Count
+    Upscaling, Rcas, RcasStrength, Stats, Log,
+    Bitrate, Fec, Fps, Height, Gain, TouchMode,
+    AimMode, Axis, Sensitivity, InvertX, InvertY, Corner, Metrics, Wheel,
+    North, East, South, West, Count
 };
 
 struct HostOptions {
@@ -42,9 +45,44 @@ struct HostOptions {
         {"rcas_strength", 0, 100},
         {"stream_stats", 0, 3},
         {"write_log", 0, 1},
+        {"bitrate_kbps", 500, 100000},
+        {"automatic_fec", 0, 1},
+        {"fps", 30, 60},
+        {"height", 720, 1080},
+        {"trrs_gain_db", -20, 20},
+        {"touch_mode", -1, 4}, // -1 precision pad, 0 off, 1..4 local zoom
+        {"aim_mode", 0, 2},
+        {"aim_horizontal", 0, 1},
+        {"aim_speed", 50, 200},
+        {"invert_x", 0, 1},
+        {"invert_y", 0, 1},
+        {"line_corner", 0, 3},
+        {"line_metrics", 0, 63},
+        {"wheel_enabled", 0, 1},
+        {"wheel_north", 0, 6},
+        {"wheel_east", 0, 6},
+        {"wheel_south", 0, 6},
+        {"wheel_west", 0, 6},
     };
     static constexpr std::size_t count = static_cast<std::size_t>(Option::Count);
     static_assert(sizeof(specs) / sizeof(Spec) == count);
+    static constexpr int gainLevels[] = {-20, -15, -10, -6, -3, 0, 3, 6, 10, 15, 20};
+
+    static bool accepts(Option key, long long value) {
+        const auto i = static_cast<std::size_t>(key);
+        if (i >= count || value < specs[i].min || value > specs[i].max) return false;
+        switch (key) {
+        case Option::Fingers: return value == -1 || value >= 3;
+        case Option::Upscaling: return value != 1; // MetalFX
+        case Option::Fps: return value == 30 || value == 60;
+        case Option::Height: return value == 720 || value == 1080;
+        case Option::Sensitivity: return value % 25 == 0;
+        case Option::Gain:
+            for (int db : gainLevels) if (db == value) return true;
+            return false;
+        default: return true;
+        }
+    }
 
     std::array<std::optional<int>, count> values{};
     std::optional<int>& operator[](Option key) { return values[static_cast<std::size_t>(key)]; }

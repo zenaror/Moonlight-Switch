@@ -14,6 +14,8 @@ fixture = r"""
 #include <memory>
 #include <string>
 #include <vector>
+#include "switch/HostOptions.hpp"
+namespace switch_settings { constexpr int precisionPad = -1; }
 
 namespace foundation {
 enum class AbrMode { Off, Balanced, Quality, LowLatency };
@@ -108,6 +110,8 @@ struct StreamingView {
     int getHost() { return 1; }
     void checkCommands(foundation::Command) { assert(false); }
     void prepareHeadset() { ++effects; }
+    void setTouchMode(int mode) { assert(mode == -1); ++effects; }
+    void setGain(int db) { assert(db == -15); ++effects; }
     bool automaticFec() { return false; }
     void reconnectFec(bool) { ++effects; }
     int activeHeight() { return 720; }
@@ -242,7 +246,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         binary = Path(folder) / "overlay-session"
         subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", *sys.argv[1:],
-                        "-DPLATFORM_SWITCH", "-x", "c++", "-", "-o", str(binary)],
+                        "-DPLATFORM_SWITCH", "-I" + str(root / "app/src"), "-x", "c++", "-", "-o", str(binary)],
                        input=fixture + menu + tests, text=True, check=True)
         subprocess.run([str(binary)], check=True)
     print("PASS overlay-session")

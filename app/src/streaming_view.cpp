@@ -22,6 +22,7 @@
 #include <cmath>
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "streaming/switch/Headset.hpp"
+#include "streaming/switch/StreamPreferences.hpp"
 #include "streaming/switch/RtpStats.hpp"
 #include "foundation/FrameBytes.h"
 #include <optional>
@@ -107,31 +108,44 @@ void overrideButtonsIfNeeded(bool value)
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 void StreamingView::prepareProfiles(const SERVER_DATA& server) {
-    abrHost = server.foundationCandidate && server.paired ? server.profileId : std::string{};
-    if (server.currentGame && server.currentGame != app.app_id) {
-        // A shortcut resumed another game. Only the host preference applies.
+    using switch_settings::Option;
+    foundationHost = server.foundationCandidate && server.paired ? server.profileId : std::string{};
+    const bool otherApp = server.currentGame && server.currentGame != app.app_id;
+    if (otherApp) {
+        // A shortcut resumed another game. Never import the shortcut's profile.
         app.commands.clear();
         app.menuKnown = true;
         launch = {};
-    } else if (!abrHost.empty()) {
-        // Recheck after connecting. A cached favorite may resolve to another
-        // endpoint or an app may have started in the meantime.
-        const auto initial = launch.resolve(abrHost, server.route(), server.currentGame != 0,
-                                            game::defaults(), Application::windowHeight);
-        setAim(game::profiles().aim(abrHost, app.app_id));
-        aimChanged = false;
-        if (initial.valid()) {
-            session->setInitialProfile(initial, launch.suggestedKbps > 0,
-                                       server.abrCapabilities.hostLimit);
-            rememberProfile = !server.currentGame && !game::profiles().find(abrHost, app.app_id);
+    }
+    if (!foundationHost.empty()) {
+        legacyAim = game::profiles().aim(foundationHost, otherApp ? server.currentGame : app.app_id);
+    }
+    reloadHostTools();
+    if (foundationHost.empty()) {
+        launch = {};
+        return;
+    }
+    const auto options = Settings::instance().host_options(host);
+    auto global = game::defaults();
+    const auto defaultMode = global.mode;
+    const auto mode = game::profiles().hostAbr(foundationHost);
+    if (mode) global.mode = launch.profile.mode = *mode;
+    const int limit = server.abrCapabilities.hostLimit;
+    auto initial = launch.resolve(foundationHost, server.route(), server.currentGame != 0,
+                                  global, Application::windowHeight, options, limit);
+    if (initial.valid()) {
+        if (!launch.temporaryDisplay) {
+            // Keep the underlying profile so Restore can also clear overrides
+            // that were selected during an earlier session.
+            initial.height = launch.profile.height;
+            initial.fps = launch.profile.fps;
+            session->setHostDisplay(options[Option::Height].value_or(0), options[Option::Fps].value_or(0));
         }
-    } else launch = {};
-
-    // Resolve the host mode after the video settings, including on /resume.
-    // A one-session low-bandwidth preset must still start at a fixed rate.
-    if (!abrHost.empty() && !launch.temporaryDisplay) {
-        if (const auto mode = game::profiles().hostAbr(abrHost))
-            session->setBitrateBase(session->initialProfile().kbps, *mode);
+        session->setInitialProfile(initial, launch.suggestedKbps > 0 || options[Option::Bitrate].has_value(), limit);
+        rememberProfile = !server.currentGame && !game::profiles().find(foundationHost, app.app_id);
+        if (rememberProfile) launch.profile.mode = defaultMode;
+    } else if (mode) {
+        session->setBitrateBase(session->initialProfile().kbps, *mode);
     }
 }
 
@@ -139,10 +153,8 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app, const game::L
     : launch(choice), host(host), app(app) {
     Settings::instance().begin_host_options(host);
     Application::enableDebuggingView(Settings::instance().write_log());
-    preferences = game::profiles().tools();
-    refreshWheel();
+    MoonlightInputManager::instance().resetPad();
     MoonlightInputManager::instance().setAim({});
-    MoonlightInputManager::instance().setZoom(0);
     headset::setGainDb(0);
 #else
 StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host), app(app) {
@@ -522,6 +534,8 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
     }
     if (session->is_active()) KeyboardView::retryReleases();
     if (!abr.base && session->is_active()) {
+        confirmVideo();
+        restoreTouchMode();
         const auto data = GameStreamClient::instance().server_data(host);
         // Favorites and direct launches have no app-list metadata.
         if (!app.menuKnown && foundation::canReadMenu(data, app.app_id)) checkCommands();
@@ -791,8 +805,70 @@ void StreamingView::sampleAdaptive() {
     });
 }
 
+void StreamingView::saveOption(switch_settings::Option key, int value) {
+    auto& settings = Settings::instance();
+    auto options = settings.host_options(host);
+    options[key] = value;
+    settings.save_stream_options(host, options);
+}
+
+void StreamingView::reconnectFec(bool automatic) {
+    if (bitratePending || terminated || session->generation() != controlGeneration ||
+        !session->is_active() || !foundationFecActive() || foundationHost.empty()) return;
+    if (session->automaticFec() == automatic) {
+        saveOption(switch_settings::Option::Fec, automatic);
+        return;
+    }
+    session->reconnectFec(automatic);
+    if (session->generation() != controlGeneration)
+        pendingVideo = VideoEdit{session->generation(), switch_settings::Option::Fec, int(automatic)};
+}
+
+void StreamingView::reconnectProfile(int height, int fps) {
+    using switch_settings::Option;
+    if (bitratePending || terminated || session->generation() != controlGeneration ||
+        !session->is_active() || !foundationFecActive() || foundationHost.empty()) return;
+    if ((height && !switch_settings::HostOptions::accepts(Option::Height, height)) ||
+        (fps && !switch_settings::HostOptions::accepts(Option::Fps, fps)) || (height && fps)) return;
+    // Selecting the current Native size explicitly pins it for this host,
+    // including future dock changes. No stream interruption is necessary.
+    if ((height && height == session->stream_height()) || (fps && fps == session->stream_fps())) {
+        session->setHostDisplay(height, fps);
+        saveOption(height ? Option::Height : Option::Fps, height ? height : fps);
+        return;
+    }
+    session->reconnectProfile(height, fps);
+    if (session->generation() != controlGeneration) {
+        const auto key = height ? Option::Height : fps ? Option::Fps : Option::Count;
+        pendingVideo = VideoEdit{session->generation(), key, height ? height : fps};
+    }
+}
+
+void StreamingView::confirmVideo() {
+    using switch_settings::Option;
+    if (!pendingVideo) return;
+    const auto edit = *pendingVideo;
+    pendingVideo.reset();
+    if (edit.generation != session->generation() || !session->is_active() ||
+        !foundationFecActive() || foundationHost.empty()) return;
+    // Save only a successful explicit change. Automatic retries, display
+    // transitions and rejected requests cannot become host settings.
+    if (edit.key == Option::Count) {
+        if (session->hasProfileOverride()) return;
+        auto& settings = Settings::instance();
+        auto options = settings.host_options(host);
+        options[Option::Height].reset();
+        options[Option::Fps].reset();
+        settings.save_stream_options(host, options);
+    } else if ((edit.key == Option::Height && session->stream_height() == edit.value) ||
+               (edit.key == Option::Fps && session->stream_fps() == edit.value) ||
+               (edit.key == Option::Fec && int(session->automaticFec()) == edit.value)) {
+        saveOption(edit.key, edit.value);
+    }
+}
+
 bool StreamingView::rememberAbrMode() {
-    if (!abrHost.empty() && game::profiles().saveHostAbr(abrHost, abr.mode)) return true;
+    if (!foundationHost.empty() && game::profiles().saveHostAbr(foundationHost, abr.mode)) return true;
     Application::notify("app_list/save_failed"_i18n);
     return false;
 }
@@ -809,6 +885,12 @@ void StreamingView::selectAbrMode(foundation::AbrMode mode) {
 }
 
 void StreamingView::changeBitrateBase(int base) {
+    if (bitratePending || terminated || !session->is_active() || session->generation() != controlGeneration) return;
+    if (base == abr.base) {
+        saveOption(switch_settings::Option::Bitrate, base);
+        session->keepManualRate();
+        return;
+    }
     changeBitrate(abr.mode, base, BitrateRequest::SetBase);
 }
 
@@ -848,8 +930,10 @@ void StreamingView::submitBitrate(
                     // A confirmed stop survives reconnect even if the host
                     // failed to restore the rate. Never save a moving target.
                     const int base = accepted ? abr.base : initial.kbps;
-                    if (request == BitrateRequest::SetBase && initial.height && initial.kbps != base)
-                        rememberProfile = true;
+                    if (request == BitrateRequest::SetBase && accepted) {
+                        saveOption(switch_settings::Option::Bitrate, base);
+                        session->keepManualRate();
+                    }
                     session->setBitrateBase(base, abr.mode);
                 }
                 resetAdaptiveWindow();
@@ -1189,11 +1273,9 @@ void StreamingView::terminate(bool terminateApp) {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     cancelCommands();
     if (abrChannel) abrChannel->cancelled = true;
-    // Only user choices from a working stream persist. Never save a moving
-    // ABR target, a one-shot network suggestion or a failed connection.
-    auto profile = session->currentProfile();
-    profile.kbps = launch.rememberedBitrate(profile.kbps);
-    profile.automaticFec = profile.automaticFec && foundationFecActive();
+    // Only seed a new game with its underlying profile. Host preferences
+    // and one-shot network suggestions must never be baked into it.
+    const auto profile = launch.profile;
     const bool save = rememberProfile && session->is_active() && !session->is_terminated() &&
                       profile.valid() && !launch.pc.empty() && !launch.temporaryDisplay;
 #endif
@@ -1202,11 +1284,6 @@ void StreamingView::terminate(bool terminateApp) {
     session->stop(terminateApp);
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     if (save && !game::profiles().save(launch.pc, app.app_id, profile))
-        brls::Application::notify("app_list/save_failed"_i18n);
-    if (toolsChanged && !game::profiles().saveTools(preferences))
-        brls::Application::notify("app_list/save_failed"_i18n);
-    if (lineChanged) Settings::instance().save();
-    if (aimChanged && !launch.pc.empty() && !game::profiles().saveAim(launch.pc, app.app_id, motion))
         brls::Application::notify("app_list/save_failed"_i18n);
 #else
     bool hasOverlays =
@@ -1421,7 +1498,7 @@ StreamingView::~StreamingView() {
     MoonlightInputManager::instance().wheelEnabled = false;
     headset::setGainDb(0);
     MoonlightInputManager::instance().setAim({});
-    MoonlightInputManager::instance().setZoom(0);
+    MoonlightInputManager::instance().resetPad();
     cancelCommands();
     if (abrChannel) abrChannel->cancelled = true;
 #endif

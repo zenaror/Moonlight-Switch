@@ -80,6 +80,7 @@ class Settings : public Singleton<Settings> {
     void finish_host_options();
     void initializing_options(bool initializing) { m_initializing_options = initializing; }
     [[nodiscard]] HostOptions host_options(const Host& host) const;
+    bool save_stream_options(const Host& host, const HostOptions& options);
     bool set_host_layout(const Host& host, int layout);
     bool reset_host_options(const Host& host, Option which);
     void forget_layout(int index);

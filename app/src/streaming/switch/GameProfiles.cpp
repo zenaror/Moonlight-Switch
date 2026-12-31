@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "GameProfiles.hpp"
+#include "StreamPreferences.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -68,22 +69,25 @@ std::optional<Profile> Launch::alternative(int nativeHeight) const {
 }
 
 Profile Launch::resolve(const std::string& connectedPC, const std::string& route,
-                        bool resuming, const Profile& global, int nativeHeight) {
+                        bool resuming, const Profile& global, int nativeHeight,
+                        const switch_settings::HostOptions& options, int hostLimit) {
     if (pc != connectedPC || resuming || !profile.valid()) {
         profile = global;
         suggestedKbps = 0;
     }
     pc = connectedPC;
-    if (endpoint != route || suggestedKbps < 500 || suggestedKbps >= profile.kbps)
+    auto initial = switch_settings::hostVideo(options, profile, nativeHeight, hostLimit);
+    if (endpoint != route || suggestedKbps < 500 || suggestedKbps >= initial.kbps)
         suggestedKbps = 0;
     if (temporaryDisplay) {
         if (temporaryDisplay == nativeHeight) {
-            if (const auto value = alternative(nativeHeight)) return *value;
+            auto candidate = *this;
+            candidate.profile = initial;
+            if (const auto value = candidate.alternative(nativeHeight)) return *value;
         }
         temporaryDisplay = 0;
         suggestedKbps = 0;
     }
-    Profile initial = profile;
     if (suggestedKbps) initial.kbps = suggestedKbps;
     return initial;
 }
@@ -200,6 +204,10 @@ bool Profiles::saveHostAbr(const std::string& pc, foundation::AbrMode mode) {
     // Explicit Off also overrides old per-game presets. Keep those entries
     // intact so changing the host mode never rewrites a game's video settings.
     return data->update("host_abr", pc, json_integer(int(mode)));
+}
+
+bool Profiles::forgetHostAbr(const std::string& pc) {
+    return identifier(pc) && (!hostAbr(pc) || data->update("host_abr", pc, json_null()));
 }
 
 std::optional<Profile> Profiles::find(const std::string& pc, int app) const {

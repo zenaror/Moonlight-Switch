@@ -31,6 +31,8 @@ class IngameOverlay : public brls::Box {
 class StreamToolsTab final : public brls::Box {
   public:
     StreamToolsTab(StreamingView* stream, bool microphone, bool rates);
+  private:
+    std::shared_ptr<int> lifetime = std::make_shared<int>(0);
 };
 #endif
 

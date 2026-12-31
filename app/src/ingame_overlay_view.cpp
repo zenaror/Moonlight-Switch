@@ -26,6 +26,7 @@
 #include "foundation/Touchpad.h"
 #include "InputManager.hpp"
 #include "streaming/switch/Headset.hpp"
+#include "streaming/switch/StreamPreferences.hpp"
 #endif
 #include <algorithm>
 #include <cmath>
@@ -151,12 +152,8 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
     } else commands->removeFromSuperView(true);
     auto* pad = static_cast<brls::BooleanCell*>(getView("precision_pad"));
     if (features.touchpad) {
-        pad->init("settings/precision_pad"_i18n, MoonlightInputManager::instance().precision, [valid](bool enabled) {
-            if (!valid()) return;
-            auto& inputs = MoonlightInputManager::instance();
-            inputs.releasePad();
-            if (enabled) inputs.setZoom(0);
-            inputs.precision = enabled;
+        pad->init("settings/precision_pad"_i18n, MoonlightInputManager::instance().precision, [valid, streamView](bool enabled) {
+            if (valid()) streamView->setTouchMode(enabled ? switch_settings::precisionPad : 0);
         });
     } else pad->removeFromSuperView(true);
     auto* mic = static_cast<brls::SelectorCell*>(getView("runtime_mic"));
@@ -178,16 +175,16 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
     } else mic->removeFromSuperView(true);
     auto* gain = static_cast<brls::SelectorCell*>(getView("mic_gain"));
     if (features.microphone) {
-        static constexpr int db[] = {-20, -15, -10, -6, -3, 0, 3, 6, 10, 15, 20};
+        static constexpr auto& db = switch_settings::HostOptions::gainLevels;
         std::vector<std::string> values;
         int current = 5;
         for (int level : db) {
             if (level == headset::gainDb()) current = int(values.size());
             values.push_back((level > 0 ? "+" : "") + std::to_string(level) + " dB");
         }
-        gain->init("vplus/gain"_i18n, values, current, [valid](int selected) {
+        gain->init("vplus/gain"_i18n, values, current, [valid, streamView](int selected) {
             if (valid() && selected >= 0 && size_t(selected) < std::size(db))
-                headset::setGainDb(db[selected]);
+                streamView->setGain(db[selected]);
         });
     } else gain->removeFromSuperView(true);
     auto* fec = static_cast<brls::SelectorCell*>(getView("runtime_fec"));
@@ -199,6 +196,7 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
                 const bool automatic = selected == 1;
                 if (streamView->automaticFec() != automatic)
                     closeAndApply([streamView, automatic] { streamView->reconnectFec(automatic); });
+                else streamView->reconnectFec(automatic);
             });
     } else fec->removeFromSuperView(true);
     auto* fps = static_cast<brls::SelectorCell*>(getView("runtime_fps"));
@@ -217,6 +215,7 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
                 const int value = selected == 0 ? 30 : 60;
                 if (streamView->activeFps() != value)
                     closeAndApply([streamView, value] { streamView->reconnectProfile(0, value); });
+                else streamView->reconnectProfile(0, value);
             });
         resolution->init("settings/res_request"_i18n, sizes,
             lines == 720 ? 0 : lines == 1080 ? 1 : 2, [](int) {}, [valid, closeAndApply, streamView](int selected) {
@@ -224,6 +223,7 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
                 const int height = selected == 0 ? 720 : 1080;
                 if (streamView->activeHeight() != height)
                     closeAndApply([streamView, height] { streamView->reconnectProfile(height, 0); });
+                else streamView->reconnectProfile(height, 0);
             });
         if (streamView->canRestoreProfile()) {
             restore->setText("settings/restore_profile"_i18n);
@@ -267,8 +267,8 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
         bitrate->registerClickAction([valid, streamView](View*) {
             if (!valid() || streamView->bitratePending) return true;
             const auto state = streamView->bitrateState();
-            showBitrateDialog(state, Settings::instance().bitrate(), [valid, streamView, state](int value) {
-                if (valid() && state.base != value) streamView->changeBitrateBase(value);
+            showBitrateDialog(state, Settings::instance().bitrate(), [valid, streamView](int value) {
+                if (valid()) streamView->changeBitrateBase(value);
             });
             return true;
         });
@@ -392,14 +392,38 @@ void OptionsTab::setupHostOptions() {
             "host/rcas_strength"_i18n,
             "settings/stream_stats"_i18n,
             "streaming/show_logs"_i18n,
+            "host/bitrate"_i18n,
+            "host/fec"_i18n,
+            "host/fps"_i18n,
+            "host/resolution"_i18n,
+            "vplus/gain"_i18n,
+            "host/touch_mode"_i18n,
+            "vplus/aim_mode"_i18n,
+            "vplus/aim_horizontal"_i18n,
+            "vplus/aim_speed"_i18n,
+            "vplus/invert_x"_i18n,
+            "vplus/invert_y"_i18n,
+            "vplus/position"_i18n,
+            "host/metrics"_i18n,
+            "vplus/trigger"_i18n,
+            "vplus/wheel"_i18n + " · " + "vplus/north"_i18n,
+            "vplus/wheel"_i18n + " · " + "vplus/east"_i18n,
+            "vplus/wheel"_i18n + " · " + "vplus/south"_i18n,
+            "vplus/wheel"_i18n + " · " + "vplus/west"_i18n,
         };
         const auto options = Settings::instance().host_options(host);
-        std::vector<Option> customized;
+        // B81 stored the adaptive mode with the paired profile identity.
+        // Keep that file compatible, but offer one reset menu for all tabs.
+        std::vector<std::optional<Option>> customized;
         std::vector<std::string> labels;
         for (size_t i = 0; i < names.size(); ++i) {
             if (!options.values[i]) continue;
             customized.push_back(Option(i));
             labels.push_back(names[i]);
+        }
+        if (streamView->hasHostAbr()) {
+            customized.push_back(std::nullopt);
+            labels.push_back("settings/abr"_i18n);
         }
         if (labels.empty()) {
             Application::notify("host/all_global"_i18n);
@@ -418,7 +442,11 @@ void OptionsTab::setupHostOptions() {
                 auto* confirm = new Dialog(brls::getStr("host/restore_message", labels[index], host.hostname));
                 confirm->addButton("common/cancel"_i18n, [] {});
                 confirm->addButton("host/restore_action"_i18n, [this, valid, host, which = customized[index]] {
-                    if (!valid() || !Settings::instance().reset_host_options(host, which)) return;
+                    if (!valid() || streamView->bitratePending) return;
+                    if (which && !Settings::instance().reset_host_options(host, *which)) return;
+                    if (which && *which >= Option::Gain) streamView->reloadHostTools();
+                    if ((!which || *which == Option::Count) && !streamView->forgetHostAbr())
+                        Application::notify("app_list/save_failed"_i18n);
                     MoonlightInputManager::instance().reloadButtonMappingLayout();
                     Application::enableDebuggingView(Settings::instance().write_log());
                     // Rebuild every dependent control from the effective values on next open.

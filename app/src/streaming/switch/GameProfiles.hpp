@@ -2,6 +2,7 @@
 #pragma once
 #include "../../foundation/AdaptiveBitrate.hpp"
 #include "../../foundation/NetworkProbe.hpp"
+#include "../../switch/HostOptions.hpp"
 #include "StreamTools.hpp"
 #include <cstdint>
 #include <memory>
@@ -30,7 +31,8 @@ struct Launch {
     int temporaryDisplay = 0;
     std::optional<Profile> alternative(int nativeHeight) const;
     Profile resolve(const std::string& connectedPC, const std::string& route,
-                    bool resuming, const Profile& global, int nativeHeight = 0);
+                    bool resuming, const Profile& global, int nativeHeight = 0,
+                    const switch_settings::HostOptions& options = {}, int hostLimit = 0);
     int rememberedBitrate(int base) const { return base == suggestedKbps ? profile.kbps : base; }
 };
 
@@ -47,6 +49,7 @@ public:
     bool forget(const std::string& pc, int app);
     std::optional<foundation::AbrMode> hostAbr(const std::string& pc) const;
     bool saveHostAbr(const std::string& pc, foundation::AbrMode mode);
+    bool forgetHostAbr(const std::string& pc);
     vplus::Aim aim(const std::string& pc, int app) const;
     bool saveAim(const std::string& pc, int app, const vplus::Aim& aim);
     vplus::Preferences tools() const;

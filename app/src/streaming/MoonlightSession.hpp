@@ -66,6 +66,13 @@ class MoonlightSession {
         bitratePreset = {{}, temporaryRate, hostLimit};
         m_automatic_fec = value.automaticFec;
     }
+    // Keep persisted display overrides separate from the underlying native
+    // or ZR profile so Restore still works after a full client restart.
+    void setHostDisplay(int height, int fps) {
+        if (height) profileHeight = height;
+        if (fps) profileFps = fps;
+    }
+    void keepManualRate() { bitratePreset.temporary = true; }
     const game::Profile& initialProfile() const { return initial; }
     void setBitrateBase(int kbps, foundation::AbrMode mode) {
         initial.kbps = kbps;

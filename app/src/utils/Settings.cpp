@@ -177,6 +177,18 @@ bool Settings::update_host_options(const Host& host, const HostOptions& options)
     return false;
 }
 
+bool Settings::save_stream_options(const Host& host, const HostOptions& options) {
+    // Only accept edits to the active saved host. A late callback from a
+    // closing stream must never change a different host or a global value.
+    if (!m_stream_options || m_stream_index >= m_hosts.size() ||
+        find_host(m_hosts, host) != &m_hosts[m_stream_index]) return false;
+    for (size_t i = 0; i < options.count; ++i) {
+        if (options.values[i] && !HostOptions::accepts(Option(i), *options.values[i])) return false;
+    }
+    if (options.values == m_stream_options->values) return true;
+    return update_host_options(host, options);
+}
+
 bool Settings::set_host_layout(const Host& host, int layout) {
     if (layout < -1 || layout >= static_cast<int>(m_mapping_laouts.size())) return false;
     auto options = host_options(host);
