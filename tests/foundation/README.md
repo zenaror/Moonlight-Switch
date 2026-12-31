@@ -1,5 +1,7 @@
 # Switch 1 validation tools
 
+`option_help.py` runs the help callbacks on the Switch 1 settings and overlay controls with a mock dialog. It checks the controller and touch paths, missing controls, both translations and the RCAS topic. `bitrate_preset.py` covers automatic updates after mode changes, old settings with the switch turned off, manual slider edits and native display changes.
+
 `hosts.cpp` exercises the host model and Settings persistence in a temporary directory. It checks legacy addresses, distinct ports, one-session selection, per-host overrides, layout deletion, restoration and rollback on a failed write. `routes.py` runs the production selection and cache methods with simulated GameStream results. It covers automatic fallback, manual selection, pairing checks and late replies after removal.
 
 `tools.cpp` checks ZL aim, physical stick mixing, subpixel movement, stale samples, touch-to-viewport transforms, gesture cancellation and shortcut selection including stick drift. `games.cpp` verifies display-specific temporary presets, route changes, resume, old profiles and invalid optional settings. `headset.cpp` checks gain and peak limiting on synthetic PCM and mute transitions without using an audio device.

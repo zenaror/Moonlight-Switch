@@ -23,8 +23,6 @@ std::string operator""_i18n(const char* key, size_t) { return key; }
 struct Settings {
     static Settings& instance() { static Settings s; return s; }
     int height=540, scale=100, rate=60;
-    bool automatic=true;
-    bool auto_adjust_bitrate() const { return automatic; }
     int resolution() const { return height; }
     int native_resolution_scale() const { return scale; }
     int fps() const { return rate; }
@@ -85,10 +83,8 @@ static void checkBitratePreset() {
         assert(s.initialProfile().mode == mode);
     }
     s.setBitrateBase(9700, AbrMode::Off);
-    global.automatic = false;
-    apply(1080, 60, 9700);
-    global.automatic = true;
-    apply(1080, 60, 9700);
+    apply(720, 30, 9700); // Disabling ABR alone keeps the chosen base.
+    apply(1080, 60, 20000);
     apply(720, 60, 10000);
     s.setInitialProfile(saved, false, 14000);
     apply(720, 60, 10100);

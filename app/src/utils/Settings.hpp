@@ -123,11 +123,6 @@ class Settings : public Singleton<Settings> {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     [[nodiscard]] int bitrate() const;
     [[nodiscard]] int recommended_bitrate() const;
-    [[nodiscard]] bool auto_adjust_bitrate() const { return m_auto_adjust_bitrate; }
-    void set_auto_adjust_bitrate(bool enabled) {
-        if (!enabled) set_bitrate(bitrate());
-        m_auto_adjust_bitrate = enabled;
-    }
     void set_bitrate(int bitrate, bool preset = false) {
         m_bitrate = bitrate;
         m_native_bitrate_preset = preset && m_resolution == -1;
@@ -405,7 +400,6 @@ class Settings : public Singleton<Settings> {
 #endif
     int m_bitrate = 10000;
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-    bool m_auto_adjust_bitrate = true;
     bool m_native_bitrate_preset = false;
 #endif
     bool m_enable_hdr = false;

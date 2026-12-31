@@ -26,7 +26,7 @@ int Settings::recommended_bitrate() const {
 int Settings::bitrate() const {
     // Old files and manual edits keep their exact value. Only a preset
     // chosen for Native should follow the screen across app launches.
-    if (m_auto_adjust_bitrate && m_native_bitrate_preset && m_resolution == -1) {
+    if (m_native_bitrate_preset && m_resolution == -1) {
         const int kbps = recommended_bitrate();
         if (kbps) return kbps;
     }
@@ -494,8 +494,7 @@ void Settings::load() {
                 }
             }
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-            m_auto_adjust_bitrate = !json_is_false(json_object_get(settings, "auto_adjust_bitrate"));
-            m_native_bitrate_preset = m_auto_adjust_bitrate && m_resolution == -1 &&
+            m_native_bitrate_preset = m_resolution == -1 &&
                 json_is_true(json_object_get(settings, "native_bitrate_preset"));
 #endif
 
@@ -885,7 +884,6 @@ bool Settings::write_settings()
             json_object_set_new(settings, "audio_backend", json_integer(m_audio_backend));
             json_object_set_new(settings, "bitrate", json_integer(m_bitrate));
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-            json_object_set_new(settings, "auto_adjust_bitrate", json_boolean(m_auto_adjust_bitrate));
             json_object_set_new(settings, "native_bitrate_preset", json_boolean(m_native_bitrate_preset));
 #endif
             json_object_set_new(settings, "decoder_threads", json_integer(m_decoder_threads));

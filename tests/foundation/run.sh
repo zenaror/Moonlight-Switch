@@ -84,6 +84,7 @@ for test in bitrate adaptive abr network fec fec_queue audio_queue video_timeout
 done
 python3 -B "$tests/profile.py" "${flags[@]}"
 python3 -B "$tests/bitrate_preset.py" "${flags[@]}"
+python3 -B "$tests/option_help.py" "${flags[@]}"
 python3 -B "$tests/overlay_session.py" "${flags[@]}"
 python3 -B "$tests/connection.py" "${flags[@]}"
 python3 -B "$tests/routes.py" "${flags[@]}"

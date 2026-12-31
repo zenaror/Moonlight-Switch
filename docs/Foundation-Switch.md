@@ -2,6 +2,10 @@
 
 O menu de aplicativos mostra **Moonlight V+**. O NRO e a aba **Sobre** identificam **XITRIX & zenaror**. A pasta de configurações continua sendo `Moonlight-Switch`. Preserve a pasta ao atualizar para manter os pareamentos.
 
+**Ajuda das opções.** Selecione uma opção e pressione **X** ou toque em **Ajuda** no rodapé. Use **B** ou **Fechar** para voltar à mesma opção. O atalho acompanha a troca de botões dos menus. Consulte a indicação no rodapé em **Configurações** e, durante a transmissão, em **Opções**, **Foundation** e **Moonlight V+** ou **Ferramentas locais**.
+
+Por exemplo, **Nitidez RCAS** realça os contornos de textos e objetos no Switch. Experimente aumentar a intensidade aos poucos. Se as bordas ganharem halos ou a imagem ficar granulada, reduza.
+
 **Se uma gravação for interrompida.** Na B57, o cliente confere uma cópia temporária antes de substituir `settings.json`. Se o arquivo principal faltar na próxima abertura, ele prioriza a última versão confirmada. Se o arquivo existir mas estiver ilegível, o cliente o preserva e bloqueia novas gravações nessa execução. Em caso de aviso, confira o espaço livre com o app fechado e preserve a pasta inteira, inclusive `settings.json.vplus-*`. Não compartilhe esses arquivos. A recuperação depende da integridade dos dados no cartão.
 
 **Versão experimental.** O desenvolvimento parte de XITRIX/Moonlight-Switch em `5a53717d001ef2d42b1fc67911e59cb5956e6e7e`, no fork zenaror. A branch é `dev/foundation-switch`. Não execute a B4 nem arquivos com prefixo TEST-ONLY.
@@ -16,7 +20,7 @@ Nas conexões com a extensão de FEC v1 do Foundation, dez segundos seguidos de 
 
 **Proteção da imagem na B71.** Se o Deko3D não conseguir preparar a luminosidade e a cor do mesmo quadro, o cliente pula o desenho. Após uma atualização parcial, o cliente prepara as duas partes novamente. Os testes dessa falha usaram o PC com a fila gráfica simulada. A relação com a tela laranja segue sem confirmação.
 
-**Bitrate por resolução e FPS na B70.** Em **Configurações**, a opção **Ajustar bitrate ao mudar resolução ou FPS** vem ligada, logo abaixo da barra de bitrate. A troca de resolução, de FPS ou de escala em Nativa move a barra. Você pode ajustá-la à mão em seguida. Desligue a opção para manter o valor nas próximas trocas. Ao religar, a barra usa a recomendação para o modo atual.
+**Bitrate por resolução e FPS.** Mudar a resolução, os FPS ou a escala da resolução Nativa em **Configurações** atualiza a barra automaticamente. Depois, use a barra para escolher outro valor. As setas avançam de 0,5 em 0,5 Mbps. Reabrir o menu ou escolher o mesmo modo mantém o ajuste manual.
 
 | Resolução | 30 FPS | 40 FPS | 60 FPS |
 | --- | ---: | ---: | ---: |

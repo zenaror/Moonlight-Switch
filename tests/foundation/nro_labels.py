@@ -45,7 +45,7 @@ def check_overlay(romfs):
     for lang in ("pt-BR", "en-US"):
         strings = json.loads((ROOT / f"resources/i18n/{lang}/main.json").read_text(encoding="utf-8-sig"))
         require(keys and all(strings["vplus"].get(k) for k in keys), f"Missing V+ labels in {lang}")
-        require(strings["settings"].get("auto_adjust_bitrate"), f"Missing bitrate preset in {lang}")
+        require("auto_adjust_bitrate" not in strings["settings"], f"Obsolete bitrate switch in {lang}")
         require(strings["probe"]["profile_once"] and
                 strings["probe"]["profile_description"].format(540, 60, 4.5).count("540") == 1,
                 f"Invalid temporary profile prompt in {lang}")

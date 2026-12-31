@@ -68,6 +68,7 @@ struct Application {
 };
 }
 using namespace brls;
+namespace option_help { void foundation(brls::View&) {} }
 struct MoonlightSession {
     bool live = true, sleeping = false;
     uint64_t gen = 7;

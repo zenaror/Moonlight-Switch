@@ -20,7 +20,6 @@ fixture = r"""
 #include <iomanip>
 #include <sstream>
 #include <string>
-#include <vector>
 
 namespace brls {
 using VoidEvent = Event<>;
@@ -32,48 +31,29 @@ struct Application {
         getWindowSizeChangedEvent()->fire();
     }
 };
-struct View {};
-struct BooleanCell : View {
-    bool on;
-    std::function<void(bool)> select;
-    void init(std::string name, bool value, std::function<void(bool)> cb) {
-        assert(name=="settings/auto_adjust_bitrate");
-        on=value;
-        select=cb;
-    }
-};
 struct Selector {
     Event<int> event;
     Event<int>* getEvent() { return &event; }
     Selector* operator->() { return this; }
 };
-struct Header : View {
+struct Header {
     std::string label;
     void setSubtitle(std::string s) { label=std::move(s); }
     Header* operator->() { return this; }
 };
-struct Box {
-    std::vector<View*> items;
-    const auto& getChildren() { return items; }
-    void addView(View* v, size_t i) { assert(i==2); items.insert(items.begin()+i,v); }
-};
-struct Slider : View {
-    Box* parent;
+struct Slider {
     float position;
     Event<float> event;
     Slider* operator->() { return this; }
-    View* getView() { return this; }
-    Box* getParent() { return parent; }
     Event<float>* getProgressEvent() { return &event; }
     void setProgress(float value) { position=std::clamp(value,0.f,1.f); event.fire(position); }
 };
 }
 using namespace brls;
-std::string operator""_i18n(const char* s, size_t) { return s; }
 struct Settings {
     static Settings& instance() { static Settings s; return s; }
     int m_resolution=-1, m_native_resolution_scale=100, m_fps=60, m_bitrate=10100;
-    bool m_auto_adjust_bitrate=true, m_native_bitrate_preset=false;
+    bool m_native_bitrate_preset=false;
     int resolution() const {return m_resolution;}
     /*SCALE*/
     int fps() const {return m_fps;}
@@ -93,16 +73,12 @@ struct SettingsTab {
     Header header;
     Slider slider;
     Selector resolution, resolutionScale, fps;
-    Box parent;
     std::array<int,3> videoSelection{};
     VoidEvent::Subscription bitrateScreenSubscription;
     bool movingBitrateSlider=false;
     void refreshBitrate(bool);
     void setupBitratePreset();
-    BooleanCell* toggle() { return static_cast<BooleanCell*>(parent.items.at(2)); }
     SettingsTab() {
-        slider.parent=&parent;
-        parent.items={&header,&slider};
         resolution.event.subscribe([](int x){Settings::instance().m_resolution=x;});
         resolutionScale.event.subscribe([](int x){Settings::instance().m_native_resolution_scale=x;});
         fps.event.subscribe([](int x){Settings::instance().m_fps=x;});
@@ -114,11 +90,11 @@ struct SettingsTab {
 static void roundtrip(Settings& s) {
     auto saved=s.stored();
     const auto expected=s.bitrate();
-    const auto enabled=s.auto_adjust_bitrate();
+    assert(!json_object_get(saved, "auto_adjust_bitrate"));
     s=Settings{};
     s.load(saved);
     json_decref(saved);
-    assert(s.bitrate()==expected && s.auto_adjust_bitrate()==enabled);
+    assert(s.bitrate()==expected);
 }
 int main() {
     using switch_video::stepKbps;
@@ -152,11 +128,12 @@ int main() {
     assert(!Mode::resolve(2160,100,60,0,0).recommendedKbps());
     assert(!Mode::resolve(720,100,0,0,0).recommendedKbps());
     auto& s=Settings::instance();
-    auto old=json_pack("{s:i}", "bitrate", 10123);
+    // Preserve the old manual value, even if a previous version opted out.
+    auto old=json_pack("{s:i,s:b}", "bitrate", 10123, "auto_adjust_bitrate", 0);
     s.load(old); json_decref(old);
     {
         SettingsTab tab;
-        assert(s.bitrate()==10123 && tab.toggle()->on && tab.header.label=="10.1 Mbps");
+        assert(s.bitrate()==10123 && tab.header.label=="10.1 Mbps");
         tab.fps.event.fire(60);
         assert(s.bitrate()==10123);
         tab.resolution.event.fire(1080);
@@ -169,27 +146,23 @@ int main() {
         tab.resolutionScale.event.fire(75);
         tab.fps.event.fire(30);
         assert(s.bitrate()==7600 && tab.header.label=="7.6 Mbps");
-        tab.toggle()->select(false);
-        tab.resolution.event.fire(-1);
-        tab.fps.event.fire(60);
+        tab.resolution.event.fire(1080);
         assert(s.bitrate()==7600);
         roundtrip(s);
-        tab.toggle()->select(true);
+        tab.resolution.event.fire(-1);
+        tab.fps.event.fire(60);
         assert(s.bitrate()==5000 && tab.header.label=="5.0 Mbps");
         tab.resolutionScale.event.fire(100);
         assert(s.bitrate()==10000 && tab.header.label=="10.0 Mbps");
         roundtrip(s);
         Application::resize(1920,1080);
         assert(s.bitrate()==20000 && tab.header.label=="20.0 Mbps");
-        tab.toggle()->select(false);
         Application::resize(1280,720);
-        assert(s.bitrate()==20000);
-        tab.toggle()->select(true);
+        assert(s.bitrate()==10000);
         tab.slider.setProgress((11200.f-500)/99500);
         roundtrip(s);
         Application::resize(1920,1080);
         assert(s.bitrate()==11200 && tab.header.label=="11.2 Mbps");
-        delete tab.toggle();
     }
     Application::resize(1280,720);
     assert(s.bitrate()==11200);

@@ -66,10 +66,10 @@ struct SessionPreset {
     bool temporary = false;
     int hostLimit = 0;
 
-    int select(Mode next, int current, bool enabled, bool adaptive) {
+    int select(Mode next, int current, bool adaptive) {
         const bool changed = previous.width > 0 && previous.height > 0 && !(previous == next);
         if (next.width > 0 && next.height > 0) previous = next;
-        if (!changed || !enabled || adaptive || temporary) return current;
+        if (!changed || adaptive || temporary) return current;
         const int value = next.recommendedKbps();
         if (!value || (hostLimit > 0 && hostLimit < 500)) return current;
         return hostLimit > 0 ? std::min(value, hostLimit) : value;

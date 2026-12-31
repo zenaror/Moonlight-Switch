@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "streaming_view.hpp"
+#include "views/option_help.hpp"
 #include "ingame_overlay_view.hpp"
 #include "InputManager.hpp"
 #include "streaming_input_overlay.hpp"
@@ -97,7 +98,7 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rate
     if (rates) metric("rates", "vplus/rates"_i18n, vplus::Rates);
     else toggle("rates")->removeFromSuperView(true);
     metric("received", "vplus/received"_i18n, vplus::Received);
-    metric("low", "1% low", vplus::Low);
+    metric("low", "vplus/low"_i18n, vplus::Low);
     metric("host", "vplus/host"_i18n, vplus::Host);
     metric("network", "vplus/network"_i18n, vplus::Network);
     metric("decode", "vplus/decode"_i18n, vplus::Decode);
@@ -136,6 +137,7 @@ StreamToolsTab::StreamToolsTab(StreamingView* stream, bool microphone, bool rate
                 stream->setTools(value);
             });
     }
+    option_help::tools(*this);
 }
 
 bool StreamingView::wheelConflict() const {

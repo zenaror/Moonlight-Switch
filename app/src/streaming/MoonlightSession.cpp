@@ -362,8 +362,7 @@ void MoonlightSession::applyBitratePreset() {
     // Use the final dimensions after scaling, temporary overrides and dock
     // changes. Keep the rate on this session, never in the global slider.
     initial.kbps = bitratePreset.select({m_config.width, m_config.height, m_config.fps},
-        initial.kbps, Settings::instance().auto_adjust_bitrate(),
-        initial.mode != foundation::AbrMode::Off);
+        initial.kbps, initial.mode != foundation::AbrMode::Off);
     m_config.bitrate = initial.kbps;
 }
 #endif

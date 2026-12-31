@@ -21,6 +21,7 @@
 #include "foundation/FoundationFec.h"
 #include "bitrate_dialog.hpp"
 #include "views/host_layout_cell.hpp"
+#include "views/option_help.hpp"
 #include "foundation/Microphone.h"
 #include "foundation/Touchpad.h"
 #include "InputManager.hpp"
@@ -124,7 +125,7 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
     auto* bitrate = static_cast<brls::DetailCell*>(getView("runtime_bitrate"));
     auto* commands = static_cast<brls::DetailCell*>(getView("super_commands"));
     if (features.commands) {
-        commands->setText("Super Commands");
+        commands->setText("settings/super_commands"_i18n);
         commands->registerClickAction([valid, streamView](View*) {
             if (!valid()) return true;
             const auto list = streamView->getApp().commands;
@@ -280,6 +281,7 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
         bitrate->removeFromSuperView(true);
         adaptive->removeFromSuperView(true);
     }
+    option_help::foundation(*this);
 }
 } // namespace
 #endif
@@ -366,11 +368,14 @@ void OptionsTab::setupHostOptions() {
     auto* title = new brls::Header();
     title->setTitle(brls::getStr("host/only_for", host.hostname));
     list->addView(title, 0);
-    list->addView(new HostLayoutCell(host, [] {
+    auto* layout = new HostLayoutCell(host, [] {
         MoonlightInputManager::instance().reloadButtonMappingLayout();
-    }), 1);
+    });
+    layout->setId("host_layout");
+    list->addView(layout, 1);
 
     auto* reset = new brls::DetailCell();
+    reset->setId("restore_global");
     reset->setText("host/restore"_i18n);
     reset->registerClickAction([this, host](View*) {
         const std::array<std::string, switch_settings::HostOptions::count> names{
@@ -681,6 +686,7 @@ OptionsTab::OptionsTab(StreamingView* streamView) : streamView(streamView) {
 #endif
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     Settings::instance().initializing_options(false);
+    option_help::options(*this);
 #endif
 }
 

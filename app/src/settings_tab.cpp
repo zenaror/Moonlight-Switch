@@ -12,6 +12,7 @@
 #include "settings_tab.hpp"
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 #include "streaming/switch/BitratePreset.hpp"
+#include "views/option_help.hpp"
 #endif
 #include "Settings.hpp"
 #include "MouseScrollSettings.hpp"
@@ -27,9 +28,6 @@
 #include <cmath>
 #include <iomanip>
 #include <sstream>
-#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-#include <algorithm>
-#endif
 
 #define SET_SETTING(n, func)                                                   \
     case n:                                                                    \
@@ -881,12 +879,15 @@ SettingsTab::SettingsTab() {
                           Settings::instance().set_stream_stats_mode(
                               (StreamStatsMode)selected);
                       });
+#if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+    option_help::settings(*this);
+#endif
 }
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
 void SettingsTab::refreshBitrate(bool applyPreset) {
     auto& settings = Settings::instance();
-    if (applyPreset && settings.auto_adjust_bitrate()) {
+    if (applyPreset) {
         const int kbps = settings.recommended_bitrate();
         if (kbps) settings.set_bitrate(kbps, true);
     }
@@ -897,17 +898,6 @@ void SettingsTab::refreshBitrate(bool applyPreset) {
 }
 
 void SettingsTab::setupBitratePreset() {
-    auto* automatic = new brls::BooleanCell();
-    automatic->init("settings/auto_adjust_bitrate"_i18n, Settings::instance().auto_adjust_bitrate(),
-        [this](bool enabled) {
-            Settings::instance().set_auto_adjust_bitrate(enabled);
-            refreshBitrate(enabled);
-        });
-    auto* box = slider->getParent();
-    const auto& children = box->getChildren();
-    const auto pos = std::find(children.begin(), children.end(), slider.getView());
-    box->addView(automatic, pos == children.end() ? children.size() : size_t(pos - children.begin()) + 1);
-
     slider->getProgressEvent()->subscribe([this](float progress) {
         if (!std::isfinite(progress)) return;
         const int kbps = movingBitrateSlider ? Settings::instance().bitrate()
