@@ -109,7 +109,7 @@ Both scripts create temporary client and server identities, use loopback only an
 
 Use a disposable build directory for each client. Keep the two normal builds used for packaging and unmodified performance comparisons separate. The fixture discards incoming video packets **only on the receiver** for ten seconds, starting 45 seconds after the first packet in the process. It leaves audio, input, the host and the router alone. Restart the NRO for each run.
 
-For the Foundation client, follow [the build instructions](../../docs/Foundation-Switch.md) on a clean checkout. Pass the resulting disposable `client/build/switch` directory to `loss-build.sh`. For the upstream control, use the same SDK and the following commands from the root of this branch. CMake 3.19 or newer is required for the test include. It copies one translation unit into the build tree and leaves the original common-c submodule untouched.
+For the Foundation client, follow [the build instructions](../../docs/Foundation-integration.md#build-and-verify) on a clean checkout. Pass the resulting disposable `client/build/switch` directory to `loss-build.sh`. For the upstream control, use the same SDK and the following commands from the root of this branch. CMake 3.19 or newer is required for the test include. It copies one translation unit into the build tree and leaves the original common-c submodule untouched.
 
 ```bash
 set -eu

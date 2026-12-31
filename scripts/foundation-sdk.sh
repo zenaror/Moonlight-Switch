@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SDK independente para Linux x86-64. Não instala pacotes globalmente.
+# Prepare a standalone SDK on Linux x86-64 without installing system packages.
 set -euo pipefail
 dir=$(mktemp -d "${TMPDIR:-/tmp}/moonlight-a64.XXXXXXXX")
 cd "$dir"

@@ -1,5 +1,7 @@
 # Foundation Sunshine on the original Nintendo Switch
 
+[Setup guide](Foundation-Switch.md) · [Quick start](#quick-start) · [Changelog](Foundation-changelog.md) · [Build and verify](#build-and-verify)
+
 **Experimental.** This branch builds on XITRIX/Moonlight-Switch `5a53717d` and retains the Switch hardware decoder, Deko3D, Audren and the existing input modes.
 
 **Option help.** Highlight a setting and press **X** or tap **Help** in the footer. Choose **Close** or press **B** to return to the same setting. Follow the button icons if you have swapped menu buttons. Help is also available in the in-game Options, Foundation and Moonlight V+ or Local tools tabs.
@@ -64,7 +66,7 @@ If a panic occurs, note the build, local time, last action and last visible resp
 
 ## Quick start
 
-1. Back up the existing NRO, settings and pairings. Extract the package at the SD card root. Keep `switch/Moonlight-Foundation/Moonlight-Foundation.nro` separate from the original client. Both builds may share settings. Use application mode in the homebrew launcher. To roll back, launch the original and restore the settings you recorded.
+1. Back up the existing NRO, settings and pairings. Copy [Moonlight-Foundation.nro](https://github.com/zenaror/Moonlight-Switch/releases/download/v1.6.0-foundation.82/Moonlight-Foundation.nro) to `switch/Moonlight-Foundation/` on the SD card. Keep the original client in its own folder. Both builds may share settings. Use application mode in the homebrew launcher. To roll back, launch the original and restore the settings you recorded.
 2. Pair with the host as usual. Start with hardware H.264 or HEVC, 60 FPS and **Native 1×** for automatic 720p handheld and 1080p docked profiles. The tests used a target of 10.1 Mbps without changing console clocks. Fixed resolutions and custom settings remain available.
 3. In the app list, use **L** to select a monitor if offered. The host applies the requested mode when starting or resuming an app. Refreshing the app list resets the monitor choice. In Windows 11, check **Settings → System → Display → Advanced display → Active signal mode**.
 4. During streaming press **− and +** together with the default bindings. The menu opens on **Options**, followed by **Foundation**, **Moonlight V+** and **Logout**. Without Foundation features it shows **Options**, **Local tools** and **Logout**.
@@ -175,7 +177,7 @@ In B46 the sender passes the original Opus length to the [pinned common-c paddin
 
 The Switch 1 build uses the pinned common-c submodule. CMake patches copies of six translation units in the build directory. The portable code in `app/src/foundation/` contains no Borealis views or libnx capture logic. The common-c hooks use its existing control channel, RTP queue, input queue and session state.
 
-For Switch 1, `app/src/switch/focus.patch` also adjusts build copies of Borealis `application.cpp`, `box.cpp` and `touch/tap_gesture.cpp`. The changes cover focus restoration, child removal and the lifetime of input actions. The pinned source tree stays intact. The ZIP includes the original Borealis NOTICE and the other third-party notices under `docs/licenses/`.
+For Switch 1, `app/src/switch/focus.patch` also adjusts build copies of Borealis `application.cpp`, `box.cpp` and `touch/tap_gesture.cpp`. The changes cover focus restoration, child removal and the lifetime of input actions. The pinned source tree stays intact. The optional local package includes the original Borealis NOTICE and the other third-party notices under `docs/licenses/`.
 
 B52 applies `app/src/switch/deko3d.patch` to a build copy of NanoVG's `dk_renderer.cpp` for Switch 1. Text can queue a draw call with zero vertices. Empty batches skip submission and still reset all four counters. For nonempty batches the single command slice waits on the previous fence before any vertex write or replacement. If the pool returns an empty handle, the renderer leaves the optional empty, submits the fence without drawing and retries allocation on the next valid batch.
 
@@ -221,14 +223,18 @@ The tested Foundation version rejects HTTP resolution changes in [the settings h
 
 ## Build and verify
 
-Use Linux x86-64 with Git, CMake, Make, patch, Python 3, curl, GNU tar, zip and unzip. Run from the root of a clean checkout of `dev/foundation-switch`. The SDK script prints the export command after verifying the pinned layer. Run that command in the current shell. The build uses committed sources in a temporary directory and prints the NRO and ELF hashes.
+Use Linux x86-64 with Git, CMake, Make, patch, Python 3, curl, GNU tar, zip and unzip. Run from the root of a clean checkout of `dev/foundation-switch`. The SDK script prints the export command after verifying the pinned layer. Run that command in the current shell. The build uses committed sources in a temporary directory and prints the NRO and ELF hashes. The public release provides a standalone NRO. The packaging step below is optional.
 
 ```bash
 bash scripts/foundation-sdk.sh
 # Run the printed export DEVKITPRO command.
 JOBS=6 bash scripts/foundation-build.sh
-# Use the printed client directory and a new output directory.
+# Optional local archive with documentation, licenses and checksums.
 bash scripts/foundation-package.sh /path/to/client /new/package
 ```
 
-In the extracted package, run `sha256sum -c SHA256SUMS`. The `REVISION` file identifies the source revision and `submodules.txt` lists dependencies. See [the test procedure](https://github.com/zenaror/Moonlight-Switch/tree/dev/foundation-switch/tests/foundation), [changelog](Foundation-changelog.md) and [source references and licenses](Foundation-Switch.md#manutenção-e-licenças). Keep existing copyright and license notices with redistributed work.
+The script builds `client/build/switch/Moonlight.nro`. Copy it to the SD card as `switch/Moonlight-Foundation/Moonlight-Foundation.nro`. To reproduce a release, check out its tag before building. Compare the output with the downloaded NRO using `sha256sum`. Keep the relative `build/switch` path. GCC normalizes temporary source and SDK paths. For GDB, use `set substitute-path /src/Moonlight-Switch /path/to/checkout`.
+
+For local checks, run `bash tests/foundation/run.sh` with GCC, G++, Expat, Jansson and OpenSSL development files. With the Mbed TLS development package installed, use `TEST_MBEDTLS=1 bash tests/foundation/run.sh`. Run the upstream `scripts/test_*.py` checks separately. Use disposable checkouts for simulated loss tests and keep their output out of release builds.
+
+In an extracted local package, run `sha256sum -c SHA256SUMS`. The `REVISION` file identifies the source revision and `submodules.txt` lists dependencies. See [the test procedure](https://github.com/zenaror/Moonlight-Switch/tree/dev/foundation-switch/tests/foundation), [changelog](Foundation-changelog.md) and [source references and licenses](Foundation-Switch.md#maintenance-and-licenses). Keep existing copyright and license notices with redistributed work.

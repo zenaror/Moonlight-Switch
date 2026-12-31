@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Compile em árvore separada. O CMake regenera shaders dentro da árvore de fontes.
+# Build in a separate checkout because CMake regenerates shaders in the source tree.
 set -euo pipefail
 base=$(cd "$(dirname "$0")" && pwd)
 repo=$(git -C "$base" rev-parse --show-toplevel)
 rev=$(git -C "$repo" rev-parse HEAD)
 export SOURCE_DATE_EPOCH=1796752379 TZ=UTC
-: "${DEVKITPRO:?Defina DEVKITPRO com o SDK A64 isolado, conforme docs/Foundation-Switch.md}"
+: "${DEVKITPRO:?Set DEVKITPRO to the isolated A64 SDK as described in docs/Foundation-integration.md}"
 DEVKITPRO=$(realpath "$DEVKITPRO")
 export DEVKITPRO
 export DEVKITA64="$DEVKITPRO/devkitA64"
 export PATH="$DEVKITPRO/tools/bin:$DEVKITA64/bin:$PATH"
 test -f "$DEVKITPRO/portlibs/switch/lib/libmbedtls.a"
 if test -e "$DEVKITPRO/portlibs/switch/lib/libenet.a"; then
-  echo 'Use um SDK isolado sem switch-enet para usar o ENet do cliente.' >&2
+  echo 'Use an isolated SDK without switch-enet so the build uses the bundled ENet library.' >&2
   exit 1
 fi
 work=$(mktemp -d)
-echo "Diretório de compilação: $work"
+echo "Build directory: $work"
 git clone --no-checkout --no-hardlinks "$repo" "$work/client"
 cd "$work/client"
 git checkout --detach "$rev"

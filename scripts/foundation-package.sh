@@ -2,8 +2,8 @@
 # Bundle a normal isolated build with its own committed documentation and notices.
 set -euo pipefail
 export LC_ALL=C TZ=UTC
-client=$(realpath "${1:?Informe o diretório client impresso pelo script de compilação}")
-out=$(realpath -m "${2:?Escolha um diretório de saída novo}")
+client=$(realpath "${1:?Provide the client directory printed by the build script}")
+out=$(realpath -m "${2:?Specify a new output directory}")
 cd "$client"
 test -s build/switch/Moonlight.nro
 git diff --exit-code HEAD --
@@ -12,7 +12,7 @@ if [[ ! -s "$queue" || -e "$queue.original" ]] ||
    grep -Eq '\+\+arrivals|laboratoryDiscard' "$queue" ||
    grep -aqF 'LAB ' build/switch/Moonlight.nro ||
    compgen -G 'build/switch/TEST-ONLY-*.nro' >/dev/null; then
-    echo "Use uma árvore de distribuição separada dos ensaios de laboratório." >&2
+    echo "Use a clean release build separate from the test builds." >&2
     exit 1
 fi
 mkdir "$out"

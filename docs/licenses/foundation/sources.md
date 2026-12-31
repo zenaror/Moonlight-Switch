@@ -1,6 +1,6 @@
 # Third-party notices
 
-The Switch 1 distribution includes these notices for the pinned devkitPro SDK and the JSON header bundled with Borealis. The archive also contains the client license, the submodule revisions, and notices copied directly from those submodules.
+These files contain notices for the pinned devkitPro SDK and the JSON header bundled with Borealis. The optional local archive also contains the client license, the submodule revisions, and notices copied directly from those submodules.
 
 | File | Source |
 | --- | --- |

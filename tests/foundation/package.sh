@@ -17,7 +17,7 @@ reject() {
         exit 1
     fi
     test ! -e "$dest"
-    grep -q 'árvore de distribuição' "$1/log"
+    grep -q 'clean release build' "$1/log"
 }
 # The NRO may have been renamed, leaving no sibling marker or source edit.
 printf '\0NRO0\0LAB RTP gaps {}\0' > "$build/Moonlight.nro"

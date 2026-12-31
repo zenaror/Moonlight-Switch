@@ -79,8 +79,8 @@ static void checkDecoderInput() {
     hud.low = 25.;
     hud.target = 20.2;
     hud.video = 14.67;
-    const auto line = hud.format(vplus::Low | vplus::Rates | vplus::Host, "Alvo", "Vídeo");
-    assert(line == "0 FPS   1% low 25.0   Alvo 20.2   Vídeo 14.7 Mbps   PC – ms");
+    const auto line = hud.format(vplus::Low | vplus::Rates | vplus::Host, "Goal", "Video ↓");
+    assert(line == "0 FPS   1% low 25.0   Goal 20.2   Video ↓ 14.7 Mbps   PC – ms");
     for (int i = 0; i < 240; ++i) presented.present(now += 20ms);
     assert(presented.onePercentLow(now) == 50.);
     assert(!presented.onePercentLow(now + 3s));

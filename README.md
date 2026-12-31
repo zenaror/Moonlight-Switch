@@ -1,6 +1,8 @@
 # Moonlight-Switch
 
-> **Experimental Foundation Sunshine branch for the original Nintendo Switch.** See the [setup and compatibility guide](docs/Foundation-integration.md) and [instruções em português](docs/Foundation-Switch.md). Build this branch for the experimental client. The upstream downloads below contain the upstream version.
+> **Moonlight V+ for the original Nintendo Switch** supports Foundation Sunshine. [Get the NRO](https://github.com/zenaror/Moonlight-Switch/releases/tag/v1.6.0-foundation.82) · [Setup](docs/Foundation-Switch.md) · [Changelog](docs/Foundation-changelog.md) · [Build instructions](docs/Foundation-integration.md#build-and-verify)
+>
+> The downloads below are for the original Moonlight-Switch project.
 
 Moonlight-Switch is a port of [Moonlight Game Streaming Project](https://github.com/moonlight-stream "Moonlight Game Streaming Project") for Nintendo Switch and Nintendo Switch 2.
 

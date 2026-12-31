@@ -1,83 +1,114 @@
-# Alterações experimentais do Foundation
+# Moonlight V+ for Switch 1 — changelog
 
-Comparação com 5a53717d, somente Switch original.
+Changes to the original Nintendo Switch client since [XITRIX/Moonlight-Switch at 5a53717d](https://github.com/XITRIX/Moonlight-Switch/tree/5a53717d001ef2d42b1fc67911e59cb5956e6e7e). For the NRO, see the [Moonlight V+ release](https://github.com/zenaror/Moonlight-Switch/releases/tag/v1.6.0-foundation.82).
 
-- **B1 e B2** — descoberta em HTTPS pareado, nome por sessão, mudança manual de bitrate e contagem de bytes de vídeo. B2 aceita também pareamentos antigos sem chave pública salva.
-- **B3** — controle adaptativo opcional no cliente, negociação de FEC pelo SDP, resumo de perdas na fila RTP e diagnósticos. Teste de perda artificial separado da compilação normal.
-- **B4** — experimento de reconfiguração ao vivo retirado após PANIC. Não distribuído no pacote.
-- **B5 e B6** — alternância de perfil com reconexão, reinício dos contadores de rede e seleção de monitores por aplicativo iniciado ou retomado.
-- **B7 a B9** — entrada TRRS sob demanda, envio Opus nativo criptografado, Precision Touchpad e confirmação de Super Commands. Scripts de compilação isolada e testes.
-- **B10** — indicação MIC, encerramento de captura em falhas de conexão, atualização do menu após reconexão e empacotamento dos shaders versionados.
-- **B11** — dimensões físicas no viewport do Deko3D para corrigir o enquadramento no dock. O vídeo e a interface passam a preencher a TV. Requer nova medição do custo de pós-processamento.
-- **B12** — log de negociação e envio do microfone, estado de captura e contador de pacotes na telemetria. Nenhuma alteração na seleção do dispositivo no Windows.
-- **B13** — amostragem de memória do alocador e do processo no painel detalhado, com intervalo de cinco segundos.
-- **B14** — validação das respostas de bitrate e Super Commands com o mesmo leitor XML. Liberação da lista parcial de aplicativos e comandos quando há erro de leitura.
-- **B15** — preservação da escolha de monitor durante a consulta de servidor que precede a conexão. O modo de vídeo também segue na retomada de hosts Foundation que anunciam suporte a monitor virtual sem o endpoint de bitrate.
-- **B16** — espera de 550 ms em trocas de perfil do Foundation com gerenciamento de monitores para dar tempo à liberação da sessão anterior. A espera é cancelável e não bloqueia o desenho. A mudança de bitrate continua sem espera ou reconexão.
-- **B17** — o microfone exige uma seção de áudio ativa que anuncie o formato Opus e os parâmetros esperados no mesmo payload. Ajustado o nome do touchpad no menu para caber ao lado de **Desligado**.
-- **B18** — controles do Foundation em uma aba própria, construída apenas quando recebe foco. O conteúdo de **Opções** voltou a ser o do cliente original.
-- **B19** — a aba **Foundation** abre primeiro quando há recursos disponíveis. As abas são criadas no menu da sessão, sem registrar funções globais com ponteiros para a transmissão. A ordem original é preservada nos demais servidores.
-- **B20** — a reconexão descarta avisos e contadores antigos. O ABR e o painel recebem amostras completas com quadros recebidos e perdidos no mesmo intervalo. A taxa de entrada passa a incluir o tempo de espera entre janelas.
-- **B21** — o menu da sessão mostra os valores ativos de perfis personalizados. Depois de uma alteração, **Restaurar perfil** volta aos ajustes de vídeo iniciais compatíveis, incluindo Nativa com troca automática entre portátil e dock.
-- **B22** — a URL da sessão RTSP é liberada após o último uso. Uma resposta de recusa preserva o estado anterior do aplicativo e descarta o nome provisório usado no controle de bitrate. A descoberta rejeita uma máscara de codecs ausente ou inválida sem encerrar o cliente.
-- **B23** — a preferência de FEC inicia em **Servidor**. A opção **Adaptativo** continua disponível nos hosts que anunciam suporte. O cliente mostra a preferência e o percentual do último bloco em linhas de diagnóstico, mantém a escolha ao alternar perfis e negocia a troca por reconexão.
-- **B24** — o cliente abre o serviço de brilho sob demanda e o libera após cada uso. Evite a B23 devido a um PANIC durante um ajuste de bitrate com ABR. A causa inicial permanece em investigação.
-- **B25** — **R** na lista de aplicativos testa a conexão com o Foundation antes da transmissão. Mostra download, resposta HTTPS, variação e sugestões para 720p60 e 1080p60. Nenhuma preferência é alterada.
-- **B26** — faixas de ABR do Android V+ nos modos Equilibrado, Qualidade e Baixa latência. A seleção manual atualiza a base sem desligar o modo. O painel identifica o controle local ou do Foundation e a faixa ativa.
-- **B27** — barra para ajustar o bitrate da sessão, com prévia da faixa do ABR, confirmação, cancelamento e atalho para recuperar o valor salvo.
-- **B28** — últimos ajustes por PC e jogo em **ZR**. Aviso com opção de usar o bitrate sugerido por um teste recente apenas na sessão. A base e o modo ABR acompanham a reconexão. Perfil e aviso verificados no portátil com B35.
-- **B29** — menos atualizações do ABR no teto estável, controle local quando o Foundation informa que o ABR foi desativado e percentual de dados ausentes antes da recuperação por FEC na conexão. Cadência de envio verificada no portátil com B35. Falta conferir o controle local com o ABR do servidor desativado.
-- **B30** — a resolução nativa só reconecta após um segundo com a mesma dimensão válida. Os atalhos de monitor e rede dependem das capacidades atuais do PC. A lista identifica a tela principal quando informada. Lista verificada no portátil com B35. Falta repetir a troca de modo.
-- **B31** — intervalos de desenho e de entrada na fila, profundidade nas repetições programadas e descartes de ressincronização no painel detalhado. Medições conferidas no portátil com B35.
-- **B32** — o microfone descarta blocos captados antes de sair do mudo, reinicia o estado do Opus e mostra o pico da entrada. Canal negociado no portátil com a B39, sem transmissão até a escolha do usuário. Falta conferir a retomada da voz na nova versão.
-- **B33** — o touchpad tenta cancelar contatos pendentes quando a fila volta a aceitar entradas. Ao reconectar, descarta o gesto anterior. Movimento e rolagem conferidos no portátil com a B39. Cancelamento de contatos ainda em teste.
-- **B34** — consulta de Super Commands ao abrir pelos Favoritos e conferência do jogo, nome e ID antes de enviar um comando confirmado. Cancelamento e execução confirmados pelos Favoritos no portátil com a B37.
-- **B35** — recuperação dos perfis após interrupção entre gravação e troca dos arquivos, preservando cópias anteriores. Perfil salvo e reaberto no portátil. Recuperação após interrupção simulada apenas no PC. Evite esta versão após o terceiro PANIC observado durante os testes.
-- **B36** — hora, rede e bateria no canto superior direito da tela principal e do menu da transmissão. Rodapé reservado aos atalhos, indicação de ZR na capa dos jogos com perfil e atualização automática da lista após encerrar um aplicativo no Foundation. O cliente envia um único pedido de encerramento. Indicadores e sete atalhos conferidos no portátil com a B37. A lista se atualizou ao encerrar o aplicativo pelo catálogo na B37 e pelo menu da transmissão na B39.
-- **B37** — os seletores preservam só os atalhos no rodapé. O painel detalhado registra intervalos e tempo acumulado de entrada e desenho dos quadros, sem alterar a cadência. Seletor e painel conferidos no portátil. Ainda falta comparar sessões longas com os novos contadores.
-- **B38** — a interface recebe o resultado da conexão na linha principal. Respostas antigas deixam de alterar o jogo e o bitrate da sessão seguinte. Tocar na tela não agenda mais temporizadores do indicador do iOS. No portátil, o OpenTaiko iniciou, reconectou e voltou ao catálogo. A causa inicial dos PANICs continua em investigação.
-- **B39** — ajuste da fila a 60 FPS no Switch 1 para reduzir repetições seguidas de descartes quando os quadros chegam perto do momento do desenho. No portátil a 720p60 HEVC, houve menos repetições e descartes em trechos curtos com bitrate fixo e adaptativo. A mudança para 30 FPS e a volta para 60 mantiveram o jogo aberto. O pacote foi suspenso após uma falha do aplicativo ao usar o teclado virtual.
-- **B40** — o cliente assume o ABR local quando o Foundation responde ao feedback com HTTP 400 e indica que o controle está desligado para esse cliente. Ao desligar o ABR, se a restauração do bitrate falhar, o painel mantém o último alvo confirmado e a próxima conexão respeita a escolha de desligar. Testado em HTTPS local e no simulador de respostas. Validação no console pendente.
-- **B41** — ao iniciar pelo perfil de um jogo com **ZR**, a opção **Restaurar perfil** considera os ajustes desse jogo. Ela volta a aparecer após uma troca temporária mesmo se a configuração global estiver fora dos limites de restauração. Os limites permanecem em 1080p60 ou Nativa até 1× e 60 FPS.
-- **B42** — a compilação para o Switch 1 preserva as opções de acesso à memória de cada tarefa do libnx e registra a liberação das mensagens de erro do GameStream. O script de compilação confere ambas no ELF. Evite B38 a B41 devido à falha ao guardar um erro de rede, observada no portátil após encerrar o jogo na B41. A falha ao usar o teclado virtual na B39 continua em aberto.
-- **B43** — no Switch 1, a interface descarta referências de foco a controles removidos e preserva a ação selecionada quando o menu substitui seus atalhos. O teclado virtual envia a soltura das teclas pressionadas ao fechar. O teste local cobre esses casos, mas a causa do encerramento inesperado na B39 continua em aberto. O ZIP passou a incluir o NOTICE do Borealis e avisos das bibliotecas do SDK e da interface.
-- **B44** — o painel detalhado mostra os pacotes de vídeo previstos por tipo, os pacotes de áudio recebidos e recuperados e os blocos de áudio sem recuperação. O cliente reutiliza os contadores do common-c.
-- **B45** — o FEC distingue uma janela sem perdas visíveis de uma janela em que faltou um quadro inteiro. O painel separa as lacunas observadas nos blocos de vídeo dos saltos na entrada do decodificador. O modo Servidor continua como padrão.
-- **B45a** — o empacotador verifica também a presença do painel de laboratório no próprio NRO. Os guias explicam os contadores usados pelo ABR e pelo FEC. O aplicativo é idêntico ao da B45.
-- **B46** — corrigido o preenchimento duplicado nos pacotes Opus do microfone TRRS. O teste de transporte local confere os bytes recebidos após a descriptografia. A B51 confirmou o mudo e o retorno no servidor.
-- **B47** — o painel detalhado separa os dados dos quadros completos sem preenchimento (**Frame data**) dos bytes entregues ao decodificador (**Decoder input**). A leitura nova exige a extensão de FEC v1 e um cabeçalho de vídeo reconhecido. O alvo, o ABR e a decodificação permanecem iguais.
-- **B48** — corrigido o ABR quando há sobrecarga do decodificador ou alerta de conexão ruim junto com perda de até 2% dos quadros. Nessa situação, o envio de estatísticas ao Foundation podia impedir a redução do bitrate. Testado com dados simulados no PC. Falta confirmar no Switch.
-- **B49** — se faltar um bloco inteiro de um quadro grande, o resumo de FEC deixa de repetir os contadores do bloco anterior e de sinalizar um intervalo sem perdas. A correção foi testada na fila de vídeo no PC. A validação física segue pendente.
-- **B50** — durante a reconexão, o painel dá lugar a um indicador de espera. Se a tentativa falhar, uma mensagem avisa antes de voltar à lista e distingue o fim do tempo de espera. O cliente ignora respostas de sessões anteriores. A causa das falhas de retomada continua em investigação.
-- **B51** — uma consulta expirada ao voltar ao catálogo do Foundation permite uma nova leitura após 500 ms. A lista precisa ter carregado antes no mesmo PC pareado e endereço. O cliente preserva o limite de uma tentativa extra mesmo se a primeira falha for na consulta do host e a segunda na lista de jogos. Fechar a tela libera o bloqueio de entrada. A mudança não repete comandos de jogo.
-- **B52** — ao desenhar a interface, o Deko3D ignora textos que não geram vértices. Se faltar memória para os vértices, o cliente descarta o desenho daquele lote e pode tentar de novo no próximo quadro. A causa do encerramento da B39 continua em aberto.
-- **B53** — no modo mouse, abrir o teclado, sair do painel ou perder o foco libera os cliques de ZL e ZR. Para clicar de novo depois de uma interrupção, solte o gatilho antes de apertá-lo novamente. A correção é específica do Switch 1.
-- **B54** — o Switch 1 mostra **Moonlight V+** no menu e na tela inicial. O NRO e a aba Sobre dão crédito a **XITRIX & zenaror**. O diretório de configuração e os pareamentos permanecem os mesmos.
-- **B55** — corrige a volta à lista quando a sessão termina com uma janela sobre o menu. O cliente aguarda as animações, fecha cada janela e mantém o aviso de falha até a confirmação.
-- **B56** — limita a três as retomadas automáticas seguidas quando a conexão volta e o vídeo continua falhando. Repetir a imagem congelada não zera o contador. Se as falhas persistirem, o Switch volta à lista após o aviso, sem pedir para fechar o jogo no PC.
-- **B57** — verifica a gravação das configurações gerais antes de substituir o arquivo anterior. Se o processo parar durante a troca, o cliente procura a última versão confirmada. Um arquivo principal ilegível fica preservado.
-- **B58** — ao perder o foco, o teclado virtual solta teclas e modificadores, encerra o pulso local de vibração e descarta toques interrompidos. Ao voltar, solte o botão de confirmação antes de pressioná-lo de novo.
-- **B59** — solta também os atalhos X, Y, L e R ao interromper ou fechar o teclado. Mantém os toques rápidos e evita uma segunda pressão quando o dedo já segura a mesma tecla na tela.
-- **B60** — trata respostas vazias do PC, exige confirmação do Foundation ao iniciar, retomar ou encerrar o jogo e preserva o identificador do jogo ativo ao retomar por outro atalho. Abertura, desconexão, retomada e encerramento conferidos no Switch 1 portátil com o Foundation. Respostas inválidas simuladas no PC.
-- **B61** — evita que uma tecla fique pressionada quando a fila recusa a soltura ao fechar o teclado. A tentativa se repete durante a mesma conexão e é descartada ao reconectar. No portátil, o teste isolado do teclado recuperou as liberações dos quatro atalhos. A versão de distribuição retomou o jogo depois de desconectar pelo menu. No portátil, o teste de microfone do Windows confirmou a recepção e a reprodução do áudio do headset TRRS pelo CABLE Output.
-- **B62** — identifica o alvo do bitrate e deixa de exibir como atuais as últimas leituras de entrada do decodificador, FPS de vídeo e latência quando faltam amostras. A correção do painel foi verificada em simulação no PC. A interrupção no dock continua em aberto.
-- **B63** — o ABR local e o do Foundation aguardam a recuperação da taxa de quadros para tentar subir acima do bitrate inicial. Uma fonte lenta, por si só, mantém o alvo. O controle ainda reduz a taxa sob pressão e pode recuperar a base gradualmente. Cadência verificada no PC. No dock, o cliente alcançou o teto de dois perfis e retomou o jogo pelo menu. Uma cópia de teste retomou automaticamente após um erro simulado de recepção. A causa da tela laranja segue em aberto.
-- **B64** — após o primeiro pacote, se a recepção de vídeo pelo Foundation ficar sem dados, pede um quadro completo aos cinco segundos e sinaliza a falha aos dez. A retomada usa o limite existente de três tentativas. Requer negociação de FEC v1 e o sistema em funcionamento. No dock, a cópia de teste retomou a transmissão na primeira tentativa após uma interrupção simulada na leitura. A versão normal retomou o mesmo jogo pelo catálogo e o encerrou pelo menu.
-- **B65** — a aba Moonlight V+ oferece mira com ZL por jogo, painel de uma linha, roda configurável e zoom local. Em Foundation, o microfone ganha ajuste de nível e medidor. A roda pode silenciar uma transmissão ativa. Depois de testar a rede, o cliente pode sugerir um perfil temporário com bitrate fixo. O giro nativo e o ganho de 0 dB continuam como padrão. A captura exige ativação manual.
-- **B66** — corrige a espera indefinida quando continuam chegando pacotes sem completar a imagem. O receptor verifica o último quadro entregue, solicita um quadro de referência e usa as tentativas de retomada existentes se o vídeo não voltar. A mudança vale para transmissões Foundation com FEC v1 e exige que o sistema continue respondendo.
-- **B67** — corrige a unidade de tempo na recuperação do áudio fora de ordem. A fila podia descartar um bloco incompleto antes de receber os dados de correção. Quando o pacote atrasado chega, libera também os pacotes seguintes que já estavam prontos. Testes no PC conferem o prazo com pacotes de 5 e 10 ms, a recuperação com paridade e a entrega imediata em ordem. O efeito em redes reais depende de quando os pacotes chegam.
-- **B68** — detecta a chegada de quadros completos sem imagem nova na saída do decodificador. Solicita um quadro de referência e usa a recuperação já limitada a três tentativas. Exige FEC v1 e o decodificador respondendo. A aba Foundation ignora escolhas de uma conexão anterior, inclusive durante a animação de fechar o menu.
-- **B69** — preserva o aviso de desconexão quando a tarefa de notificação não inicia. Uma resposta de abertura atrasada já não reativa uma sessão encerrada. Mantém a mensagem original se faltar vídeo. A recuperação continua dependendo de o sistema responder.
-- **B70** — o bitrate comum acompanha mudanças de resolução, FPS e escala nativa. O ajuste é opcional e permite editar a barra à mão. Recomenda 10 Mbps em 720p60 e 20 Mbps em 1080p60. Preserva a base do ABR e as escolhas temporárias do teste de rede.
-- **B71** — o Deko3D descarta quadros sem mapeamento de imagem, refaz os dois planos depois de uma atualização parcial e reserva as posições das texturas antes de alocar os comandos. A causa da tela laranja continua em aberto.
-- **B72** — o contador de quadros novos, a latência e a recuperação passam a considerar o envio do desenho final. Se o Deko3D recusar todos os desenhos por dez segundos seguidos, o cliente usa a mesma regra de até três retomadas das falhas de vídeo nas sessões com FEC v1.
-- **B73** — ao retomar, o painel descarta a amostra de desenho anterior e exclui a pausa do cálculo de FPS. Uma conexão nova começa com a própria contagem de perdas.
-- **B74** — corrige a espera indefinida quando o decodificador deixa de produzir imagens e os quadros completos chegam com mais de um segundo de intervalo. Ao recuperar o foco, o cliente começa uma nova contagem.
-- **B75** — corrige uma espera sem fim quando o decodificador não produz imagem e o intervalo entre entregas varia em torno de dez segundos. O cliente confirma que o desenho continuou durante os intervalos maiores. Verificação com dados simulados.
-- **B76** — o teste de rede pede 512 KiB por padrão para concluir em conexões lentas antes de o Foundation cortar o envio. O cliente respeita os limites do PC e só sugere um perfil com a amostra completa. O perfil temporário vale para uma sessão.
-- **B77** — adiciona vários endereços por host, conexão automática ou pela linha escolhida, edição e exclusão com confirmação. O layout dos botões e os ajustes de **− e + → Opções** podem seguir o global ou mudar por host. A interface indica o servidor quando identificado e mostra as ferramentas disponíveis. A barra de bitrate padrão fica menos sensível e as setas ajustam em passos de 0,5 Mbps.
-- **B78** — **X** ou **Ajuda** no rodapé abre uma explicação da opção em foco. A barra de bitrate acompanha a resolução, os FPS e a escala nativa automaticamente. Ainda é possível ajustar o valor à mão.
-- **B79** — **Giro horizontal** permite escolher **Eixo Z** ou **Eixo Y** na mira com ZL em Mouse e Analógico D. A escolha fica salva por PC e jogo. O padrão continua sendo Z. O eixo X controla a vertical e o modo Nativo permanece igual. O menu **− e +** abre em **Opções**, onde fica **Botões neste host**. Em sessões compatíveis, seguem **Foundation** e **Moonlight V+**. A lista do bitrate adaptativo mostra apenas os nomes dos modos.
-- **B80** — **Inverter eixo X** e **Inverter eixo Y** alteram separadamente a saída da mira simulada com ZL. Os sensores e os analógicos físicos mantêm o sentido original. **Botões neste host** mostra **Usar global** na linha e o layout completo ao abrir a lista.
-- **B81** — O modo do bitrate adaptativo fica salvo por host, inclusive **Desligado**. A escolha vale para todos os jogos, endereços e retomadas. A tela acompanha a confirmação do modo mesmo se o menu abrir durante a retomada.
-- **B82** — Os ajustes de **Foundation** e **Moonlight V+** ficam salvos para todos os jogos do host. **Opções → Voltar a usar os ajustes globais** permite remover uma preferência ou todas. O ganho do TRRS fica salvo e o microfone continua desligado ao reconectar.
+[Setup guide](Foundation-Switch.md) · [Compatibility and known issues](Foundation-integration.md) · [Build instructions](Foundation-integration.md#build-and-verify)
+
+## B82 — Host preferences
+
+Foundation and Moonlight V+ preferences now apply to every game and address on the same host. **Options → Use global settings again** restores individual settings or all overrides. The client remembers TRRS gain and starts each connection with microphone capture off.
+
+## B77–B81 — Hosts, settings and motion controls
+
+- **B81** — Remember the confirmed adaptive bitrate (ABR) mode, including **Off**, across games, addresses and resumes on each host. Update an open menu when confirmation arrives during a reconnect.
+- **B80** — Invert X and Y independently for simulated ZL aim. Preserve raw sensor and physical stick directions. Show **Use global** on the host button row and the complete layout in the selector.
+- **B79** — Choose the Y or Z axis for horizontal aim in Mouse and Right stick modes. The initial per-game setting defaults to Z. X controls vertical aim. Native motion stays unchanged. Open **Options** first, followed by **Foundation** and **Moonlight V+** when supported. Move host button mapping into Options. Show ABR mode names without rates.
+- **B78** — Press **X** or tap **Help** for the highlighted option. Apply bitrate presets automatically when resolution, frame rate or Native scale changes. Keep manual adjustments available.
+- **B77** — Save multiple addresses for each host, select a route automatically or manually, edit entries and confirm deletion. Show the server variant when known. Add host overrides for controller layouts and stream options. Reduce main slider sensitivity and use 0.5 Mbps D-pad steps.
+
+## B70–B76 — Video presets, frame delivery and network tests
+
+- **B76** — Request 512 KiB by default so the connection test can finish before the server timeout on slower links. Respect host limits and require a complete sample before offering a temporary profile for one session.
+- **B75** — Detect stalled decoder output when frame deliveries vary around ten seconds apart. Check that rendering continued across long gaps. Verified with simulated data.
+- **B74** — Handle missing decoder output when complete frames arrive more than a second apart. Restart the timer when the app regains focus.
+- **B73** — Clear stale draw samples on resume. Exclude paused time from FPS and start a fresh loss count on reconnect.
+- **B72** — Count new frames and latency at final draw submission. Ten seconds of rejected submissions can trigger the existing three-attempt recovery limit in sessions with FEC v1.
+- **B71** — Skip frames without valid Deko3D mappings. Refresh both image planes after a partial update and reserve texture slots before allocating commands. The cause of the orange screen remains unknown.
+- **B70** — Introduce optional bitrate presets for resolution, FPS and Native scaling. Suggest 10 Mbps at 720p60 and 20 Mbps at 1080p60. Preserve manual control, the ABR starting rate and temporary network recommendations.
+
+## B60–B69 — Stream recovery, audio and local tools
+
+- **B69** — Preserve disconnect alerts if the notification task fails to start. Ignore late launch replies after shutdown and retain the original missing-video message.
+- **B68** — Detect complete frames arriving without new decoder output. Request a reference frame and use the existing three recovery attempts. This requires FEC v1 and a responsive decoder. Discard Foundation menu actions from an earlier connection, including during closing animations.
+- **B67** — Fix the time unit used for out-of-order audio recovery. Wait for parity before abandoning incomplete blocks and release queued packets immediately when a missing packet arrives. Local tests cover 5 and 10 ms packets, parity recovery and ordered delivery.
+- **B66** — Detect packets arriving without a complete picture. Check the last delivered frame, request a reference frame and try to resume if playback stalls. This requires Foundation FEC v1 and a responsive system.
+- **B65** — Add ZL aim, a single-line overlay, a configurable shortcut wheel and local zoom. Add TRRS gain and a peak meter. The wheel can mute an active microphone. Capture requires manual activation. Keep Native motion and 0 dB defaults. Offer a temporary fixed-rate profile after a network test.
+- **B64** — On supported FEC v1 streams, request a reference frame after five seconds of video silence and report failure after ten. Share the three-attempt recovery limit. A docked test build recovered on its first attempt after a simulated read interruption. The regular build resumed the game from the app list.
+- **B63** — Wait for receive and decode rates to recover before probing above the ABR starting rate. A slow source alone holds the target. The controller can still reduce bitrate and recover gradually. Docked playback reached two profile ceilings. A test build recovered from a simulated receive error. System freezes remain unresolved.
+- **B62** — Label the requested target and invalidate stale decoder input, video FPS and latency readings. Verified in simulation. The docked interruption remains unresolved.
+- **B61** — Retry rejected key releases on the same connection and discard them on reconnect. Handheld tests verified all four shortcut releases and game resume. The Windows microphone test confirmed audible TRRS input through CABLE Output.
+- **B60** — Handle empty replies and require Foundation confirmation to launch, resume or quit. Preserve the active game ID when resuming from another shortcut. Verified the normal flow on a handheld Switch and simulated invalid replies locally.
+
+## B50–B59 — Menus, keyboard and saved settings
+
+- **B59** — Release X, Y, L and R when the keyboard closes or loses focus. Preserve short taps and avoid pressing a key twice when a finger is already holding it.
+- **B58** — Release virtual keys and modifiers, stop local rumble and discard interrupted touches on focus loss. Require a fresh confirmation press when focus returns.
+- **B57** — Verify new settings before replacing the previous file. Recover the last confirmed copy after an interrupted save and preserve an unreadable primary file.
+- **B56** — Limit consecutive automatic restarts to three. A repeated frozen image cannot reset the counter. If playback keeps failing, show an alert and return to the list while leaving the game open on the PC.
+- **B55** — Return to the app list correctly when a session ends with a modal window open. Wait for animations, close each window and keep the failure alert until acknowledged.
+- **B54** — Show **Moonlight V+** in the launcher and on the home screen. Credit **XITRIX & zenaror** in the NRO and About tab. Keep the existing settings folder and pairings.
+- **B53** — In mouse mode, release ZL and ZR clicks when opening the keyboard, closing the panel or losing focus. Require a fresh trigger press after an interruption.
+- **B52** — Skip empty text draws in Deko3D. If vertex allocation fails, skip that batch and allow another attempt on the next frame. The B39 crash remains unexplained.
+- **B51** — Retry a timed-out catalog read once after 500 ms for a previously loaded host and address. Share the retry between host and app queries. Release the input lock on close and never replay game commands.
+- **B50** — Show a spinner while reconnecting, distinguish timeouts from other errors and ignore stale session replies. Display the error before returning to the app list.
+
+## B40–B49 — Stream feedback, packet recovery and diagnostics
+
+- **B49** — Stop reusing the previous block's FEC counters when an entire block of a large frame is missing. The client can now withhold a misleading loss-free report. Verified with a local video queue test.
+- **B48** — Allow a bitrate cut under decoder pressure or a poor connection warning even when frame loss is at most 2%. Host feedback could previously suppress the reduction. Verified with simulated data.
+- **B47** — Separate complete video **Frame data** without final padding from **Decoder input** bytes. Frame data requires FEC v1 and a recognized video header. Bitrate targets, ABR and decoding stay unchanged.
+- **B46** — Fix double padding in TRRS Opus packets. The local transport test checks the received payload. B51 verified mute and unmute on the host.
+- **B45a** — Check the NRO itself for the lab overlay before packaging. Explain ABR and FEC counters in the guides. B45a used the same executable as B45. Avoid both builds after an orange-screen freeze.
+- **B45** — Distinguish a loss-free FEC window from an entirely missing frame. Separate missing indices in video blocks from gaps at decoder input. **Host** remains the default.
+- **B44** — Use common-c counters for expected video data and parity packets, received and recovered audio packets, and unrecoverable audio blocks.
+- **B43** — Drop focus references to removed widgets and retain the selected input action when shortcuts change. Release virtual keys on close. Include the Borealis NOTICE and SDK and UI library notices in local packages.
+- **B42** — Preserve libnx thread-local storage compiler settings and register cleanup for GameStream error messages. Check both in the ELF. Avoid B38–B41 after a network error handling crash observed in B41. The B39 virtual keyboard crash remains unresolved.
+- **B41** — Restore the video settings selected through **ZR** even when global settings exceed the supported restore range. Keep the limits at 1080p60 or Native up to 1× and 60 FPS.
+- **B40** — Fall back to local ABR when the host returns HTTP 400 explicitly reporting disabled feedback for this client. If restoring bitrate fails after stopping ABR, retain the last confirmed target and keep ABR off on the next connection. Verified with local HTTPS and simulated replies.
+
+## B30–B39 — Profiles, controls and frame pacing
+
+- **B39** — Adjust 60 FPS queue timing to reduce repeated frames followed by drops. Short handheld HEVC tests at 720p60 showed fewer repeats and drops. Switching to 30 FPS and back kept the game open. Distribution stopped after a virtual keyboard crash.
+- **B38** — Deliver connection results on the UI thread. Prevent stale replies from changing the next game or bitrate. Stop scheduling iOS indicator timers for Switch touch input. Verified launch, reconnect and return to the list on handheld hardware.
+- **B37** — Reserve selector footers for shortcuts. Track input and draw intervals and cumulative times without changing frame pacing. Checked the selector and panel on handheld hardware.
+- **B36** — Show time, network and battery on home and stream screens. Mark saved games with a **ZR** badge. Refresh the app list after a single quit request. B37 and B39 verified the list updates from the catalog and stream menu.
+- **B35** — Recover profiles after interrupted file replacement and preserve earlier copies. Verified save and reopen on hardware and interruption handling in simulation. Avoid this build after a third system panic.
+- **B34** — Fetch Super Commands from Favorites and check the game, command name and ID before sending. B37 verified cancellation and execution on a handheld Switch.
+- **B33** — Retry pending touch cancellation when the queue accepts input again. Clear old gestures on reconnect. B39 verified pointer movement and scrolling on hardware.
+- **B32** — Discard audio captured before unmute, reset Opus and show the input peak. B39 verified channel negotiation with transmission off pending user action.
+- **B31** — Show draw and enqueue intervals, queue depth during scheduled repeats and resynchronization drops. Verified on handheld hardware with B35.
+- **B30** — Wait for a stable, valid Native size for one second before reconnecting. Gate monitor and network shortcuts on current host support. Identify the primary display when reported. B35 verified the list on a handheld Switch.
+
+## B20–B29 — Bitrate controls and connection tests
+
+- **B29** — Reduce feedback at a stable ABR ceiling. Use local control if Foundation reports disabled ABR. Show packet loss before FEC recovery. B35 verified feedback timing on a handheld Switch.
+- **B28** — Recall video settings by host and game with **ZR**. Offer a recent network recommendation for one session. Preserve the starting bitrate and ABR mode on reconnect. B35 verified the profile and prompt on hardware.
+- **B27** — Add an in-session bitrate slider, ABR range preview, confirmation, cancellation and a shortcut to recall the saved value.
+- **B26** — Adopt the Android V+ ranges for Balanced, Quality and Low latency. A manual change updates the starting bitrate without disabling the mode. Show the active controller and range.
+- **B25** — Press **R** in the app list to test Foundation before streaming. Show download speed, HTTPS response time, variation and suggestions for 720p60 and 1080p60. Leave preferences untouched.
+- **B24** — Open the brightness service on demand and release it after each use. Avoid B23 after a system panic during an ABR adjustment. The original cause remains unknown.
+- **B23** — Default FEC to **Host** and offer **Adaptive** on compatible servers. Show the selection and last block percentage. Preserve the choice across profiles and reconnect to apply it.
+- **B22** — Release the RTSP session URL after use. Preserve the previous app state on rejection and discard the temporary bitrate session name. Handle invalid or missing codec masks during discovery.
+- **B21** — Show active custom profile values in the stream menu. **Restore profile** returns to supported starting settings, including automatic Native switching between handheld and docked modes.
+- **B20** — Clear stale notices and counters on reconnect. Give ABR and the overlay complete samples with received and lost frames from the same interval. Include the gap between measurement windows in the input rate.
+
+## B10–B19 — Foundation menu and host integration
+
+- **B19** — Open the Foundation tab first on supported hosts in this build. Create tabs inside the session menu without storing global callbacks that reference a stream. Keep the original order elsewhere. B79 later made Options the first tab.
+- **B18** — Build the dedicated Foundation tab on first focus. Restore the original Options tab.
+- **B17** — Require an active audio section advertising Opus and the expected parameters for the same payload. Shorten the touchpad label to fit next to **Off**.
+- **B16** — Add a cancellable 550 ms delay for Foundation profile changes with display management. Keep rendering responsive. Bitrate changes apply immediately.
+- **B15** — Preserve the display selection during the host query preceding connection. Send video mode on resume to compatible virtual-display hosts even without a bitrate endpoint.
+- **B14** — Share XML validation between bitrate and Super Command replies. Free partially read app and command lists on parsing errors.
+- **B13** — Sample allocator and process memory every five seconds while detailed statistics are visible.
+- **B12** — Log microphone negotiation and transmission. Add capture state and packet counts to telemetry. Leave Windows device selection unchanged.
+- **B11** — Use physical Deko3D viewport dimensions so video and UI fill the TV when docked. Post-processing costs require separate measurement.
+- **B10** — Add the MIC indicator, stop capture on connection failure and refresh the menu after reconnecting. Package the versioned shaders.
+
+## B1–B9 — Initial integration
+
+- **B7–B9** — Add on-demand TRRS input, native encrypted Opus transport, Precision Touchpad, Super Command confirmation, isolated build scripts and tests.
+- **B5–B6** — Reconnect to switch video profiles, reset network counters and choose a monitor for each launch or resume.
+- **B4** — Remove the experimental live reconfiguration path after a system panic. This build was excluded from distribution.
+- **B3** — Add optional client-side ABR, SDP negotiation for forward error correction, RTP queue loss summaries and diagnostics. Keep artificial packet loss in separate test builds.
+- **B1–B2** — Add discovery over paired HTTPS, per-session naming, manual bitrate changes and video byte counts. B2 also accepts earlier pairings without a stored public key.
