@@ -34,8 +34,9 @@ struct View {
     std::function<void(int)> select;
     virtual ~View() = default;
     void registerClickAction(std::function<bool(View*)> fn) { click = fn; }
-    void setText(std::string) {}
-    void setDetailText(std::string) {}
+    std::string title, detail;
+    void setText(std::string value) { title = value; }
+    void setDetailText(std::string value) { detail = value; }
     void removeFromSuperView(bool) {}
     void init(std::string, bool, std::function<void(bool)> fn) { select = fn; }
     void init(std::string, std::vector<std::string>, int, std::function<void(int)> fn,
@@ -113,10 +114,18 @@ struct StreamingView {
     int activeFps() { return 60; }
     void reconnectProfile(int, int) { ++effects; }
     bool canRestoreProfile() { return true; }
-    foundation::State bitrateState() { return {}; }
-    void changeBitrate(foundation::AbrMode, int, std::function<void()> refresh) {
+    foundation::State rate;
+    std::function<void()> refreshBitrate;
+    foundation::State bitrateState() { return rate; }
+    void selectAbrMode(foundation::AbrMode mode) {
         ++effects;
-        refresh();
+        rate.mode = mode;
+        refreshBitrate();
+    }
+    void changeBitrateBase(int value) {
+        ++effects;
+        rate.base = value;
+        refreshBitrate();
     }
 };
 struct GameStreamClient {
@@ -166,6 +175,22 @@ int main() {
         GameStreamClient::instance().bitrateClient = "new";
         std::unique_ptr<View> replacement(menu.factory());
         assert(replacement);
+    }
+    {
+        session = {};
+        StreamingView stream;
+        stream.bitratePending = true;
+        auto tab = std::make_unique<FoundationTab>(&stream, FoundationFeatures{true});
+        auto* cell = tab->getView("adaptive_bitrate");
+        assert(cell->click(cell) && !chooseRate);
+        assert(cell->detail == "settings/abr_off");
+        stream.rate.mode = foundation::AbrMode::Quality;
+        stream.bitratePending = false;
+        stream.refreshBitrate();
+        assert(cell->detail == "settings/abr_quality");
+        assert(tab->getView("runtime_bitrate")->title == "settings/abr_base");
+        tab.reset();
+        stream.refreshBitrate(); // late completion after the tab was closed
     }
     for (const std::string name : {"runtime_fps", "runtime_resolution", "runtime_fec",
                                    "runtime_mic", "prepare", "mic_gain", "precision_pad",

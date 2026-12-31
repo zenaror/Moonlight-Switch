@@ -47,7 +47,9 @@ class StreamingView : public brls::Box {
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
     bool adaptiveEnabled() const { return abr.mode != foundation::AbrMode::Off; }
     const foundation::AbrState& bitrateState() const { return abr; }
-    void changeBitrate(foundation::AbrMode mode, int base, std::function<void()> refresh);
+    void selectAbrMode(foundation::AbrMode mode);
+    void changeBitrateBase(int base);
+    std::function<void()> refreshBitrate;
     void checkCommands(std::optional<foundation::Command> confirmed = {});
     void prepareHeadset() { if (session->is_active()) session->prepareHeadset(); }
     bool automaticFec() const { return session->automaticFec(); }
@@ -87,6 +89,8 @@ class StreamingView : public brls::Box {
     void cancelCommands();
     void sendCommand(const foundation::Endpoint& endpoint, size_t index);
     game::Launch launch;
+    std::string abrHost;
+    void prepareProfiles(const SERVER_DATA& server);
     vplus::Preferences preferences;
     vplus::Aim motion;
     bool toolsChanged = false, aimChanged = false, lineChanged = false;
@@ -104,8 +108,11 @@ class StreamingView : public brls::Box {
     void updateReconnectIndicator();
     void finishExit();
     void resetAdaptiveWindow();
+    enum class BitrateRequest { Feedback, Restore, SetBase, SelectMode };
+    bool rememberAbrMode();
+    void changeBitrate(foundation::AbrMode mode, int base, BitrateRequest request);
     void submitBitrate(std::function<bool(foundation::AbrChannel&, foundation::AbrState&)> task,
-                       std::function<void()> refresh = {});
+                       BitrateRequest request = BitrateRequest::Feedback);
     foundation::AdaptiveBitrate adaptive;
     foundation::AbrState abr;
     std::shared_ptr<foundation::AbrChannel> abrChannel;

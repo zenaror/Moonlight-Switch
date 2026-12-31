@@ -241,7 +241,9 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
         using foundation::AbrMode;
         const std::vector<std::string> names{"settings/abr_off"_i18n, "settings/abr_balanced"_i18n,
             "settings/abr_quality"_i18n, "settings/abr_latency"_i18n};
-        auto refresh = [valid, streamView, names, adaptive, bitrate] {
+        // An automatic restore can finish after this tab opened. Refresh the
+        // current tab, even if the original picker is already gone.
+        streamView->refreshBitrate = [valid, streamView, names, adaptive, bitrate] {
             if (!valid()) return;
             const auto& state = streamView->bitrateState();
             adaptive->setDetailText(names[int(state.mode)]);
@@ -250,24 +252,23 @@ FoundationTab::FoundationTab(StreamingView* streamView, FoundationFeatures featu
             bitrate->setDetailText(fmt::format("{:.1f} Mbps", state.base / 1000.));
         };
         adaptive->setText("settings/abr"_i18n);
-        refresh();
-        adaptive->registerClickAction([valid, streamView, names, refresh](View*) {
+        streamView->refreshBitrate();
+        adaptive->registerClickAction([valid, streamView, names](View*) {
             if (!valid() || streamView->bitratePending) return true;
             const auto state = streamView->bitrateState();
             auto* picker = new Dropdown("settings/abr"_i18n, names, [](int) {}, int(state.mode),
-                [valid, streamView, refresh, state](int choice) {
-                    if (!valid() || choice < 0 || choice > int(AbrMode::LowLatency) ||
-                        choice == int(state.mode)) return;
-                    streamView->changeBitrate(AbrMode(choice), state.base, refresh);
+                [valid, streamView](int choice) {
+                    if (!valid() || choice < 0 || choice > int(AbrMode::LowLatency)) return;
+                    streamView->selectAbrMode(AbrMode(choice));
                 });
             Application::pushActivity(new Activity(picker));
             return true;
         });
-        bitrate->registerClickAction([valid, streamView, refresh](View*) {
+        bitrate->registerClickAction([valid, streamView](View*) {
             if (!valid() || streamView->bitratePending) return true;
             const auto state = streamView->bitrateState();
-            showBitrateDialog(state, Settings::instance().bitrate(), [valid, streamView, refresh, state](int value) {
-                if (valid() && state.base != value) streamView->changeBitrate(state.mode, value, refresh);
+            showBitrateDialog(state, Settings::instance().bitrate(), [valid, streamView, state](int value) {
+                if (valid() && state.base != value) streamView->changeBitrateBase(value);
             });
             return true;
         });

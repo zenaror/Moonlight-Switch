@@ -133,7 +133,7 @@ Ao sair pelo menu, a mira fica salva por PC e jogo, independente do perfil de v�
 
 ### Últimos ajustes por jogo
 
-Na lista de um PC com Foundation pareado e sem jogo em execução, **A** usa as configurações gerais. A partir da B36, o selo **ZR** na capa indica que há ajustes salvos. **ZR → Perfil** mostra resolução ou escala nativa, FPS, codec, bitrate inicial, ABR e FEC. Escolha **Iniciar**, **Esquecer** ou **B** para voltar.
+Na lista de um PC com Foundation pareado e sem jogo em execução, **A** usa o vídeo das configurações gerais e o modo de ABR escolhido para o host. A partir da B36, o selo **ZR** na capa indica que há ajustes salvos. **ZR → Perfil** mostra resolução ou escala nativa, FPS, codec, bitrate inicial, ABR e FEC. Escolha **Iniciar**, **Esquecer** ou **B** para voltar.
 
 Após **Encerrar aplicativo**, o jogo pode levar alguns segundos para fechar no PC. A partir da B36, o cliente consulta o estado até três vezes se o mesmo jogo ainda aparecer em execução. Se precisar, use **X** para atualizar a lista.
 
@@ -142,6 +142,10 @@ Ao sair normalmente de uma transmissão ativa, o cliente cria o primeiro perfil 
 Desde a B35, se a gravação for interrompida, o cliente prefere o último documento confirmado. As cópias completas que sobrarem recebem o sufixo `.saved-N`. Se aparecer um erro ao salvar, preserve os arquivos `foundation-profiles.json*` e confira o espaço livre do cartão. Arquivos desconhecidos ou incompletos podem bloquear a gravação.
 
 ### Escolher o bitrate adaptativo
+
+A partir da B81, escolha o modo em **− e + → Foundation → Bitrate adaptativo**. A escolha confirmada, inclusive **Desligado**, fica salva para todos os jogos e endereços do mesmo host. Vale para **A**, favoritos, **ZR → Perfil** e retomadas, mesmo depois de fechar o Moonlight. A base vem da barra geral ou do perfil de vídeo escolhido. O alvo que varia durante a partida nunca vira a base salva.
+
+Antes da primeira escolha por host, **ZR** ainda pode usar o ABR do perfil antigo. Depois, o perfil mostra o modo do host. Esquecer um jogo mantém a escolha do host. **Perfil temporário** continua iniciando com bitrate fixo. Uma falha de comunicação pode interromper a adaptação naquela sessão e mantém a preferência para a próxima abertura.
 
 Abra a barra da sessão em **Foundation → Bitrate alvo** ou **Bitrate inicial**. Arraste o marcador ou use o direcional para ajustar em passos de 0,1 Mbps. **L/R** mudam 1 Mbps e **X** recupera o valor salvo. Confira a prévia da faixa e pressione **A** para aplicar ou **B** para cancelar. O PC só recebe o valor confirmado.
 

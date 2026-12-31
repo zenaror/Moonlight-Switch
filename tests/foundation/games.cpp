@@ -139,6 +139,7 @@ int main(int argc, char** argv) {
         assert(!profiles.find("a", 1) && profiles.find("a", 2) && profiles.find("b", 1));
         std::ofstream(file + ".tmp") << "untouched";
         assert(!profiles.save("a", 2, a) && profiles.find("a", 2)->height == 720);
+        assert(!profiles.saveHostAbr("a", AbrMode::Balanced) && !profiles.hostAbr("a"));
         assert(fs::file_size(file + ".tmp") == 9);
         fs::remove(file + ".tmp");
     }
@@ -204,4 +205,15 @@ int main(int argc, char** argv) {
     auto saved = Profiles(dir).aim("a", 2);
     assert(saved.horizontalAxis == vplus::HorizontalAxis::Y && saved.mode == aim.mode);
     assert(saved.sensitivity == aim.sensitivity && saved.invert == aim.invert);
+    assert(!legacy.hostAbr("a"));
+    assert(!legacy.saveHostAbr("", AbrMode::Off));
+    assert(!legacy.saveHostAbr("a", AbrMode(-1)) && !legacy.saveHostAbr("a", AbrMode(4)));
+    assert(legacy.saveHostAbr("a", AbrMode::LowLatency));
+    assert(Profiles(dir).hostAbr("a") == AbrMode::LowLatency);
+    assert(Profiles(dir).aim("a", 2).invert == 3);
+    std::ofstream(file) << R"({"version":1,"games":{},"links":{},"host_abr":{"a":4294967297,"b":true,"c":-1}})";
+    Profiles corrupt(dir);
+    assert(!corrupt.hostAbr("a") && !corrupt.hostAbr("b") && !corrupt.hostAbr("c"));
+    std::ofstream(file) << R"({"version":1,"games":{},"links":{},"host_abr":[]})";
+    assert(!Profiles(dir).saveHostAbr("a", AbrMode::Balanced));
 }

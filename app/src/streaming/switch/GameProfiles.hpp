@@ -45,6 +45,8 @@ public:
     std::optional<Profile> find(const std::string& pc, int app) const;
     bool save(const std::string& pc, int app, const Profile& profile);
     bool forget(const std::string& pc, int app);
+    std::optional<foundation::AbrMode> hostAbr(const std::string& pc) const;
+    bool saveHostAbr(const std::string& pc, foundation::AbrMode mode);
     vplus::Aim aim(const std::string& pc, int app) const;
     bool saveAim(const std::string& pc, int app, const vplus::Aim& aim);
     vplus::Preferences tools() const;

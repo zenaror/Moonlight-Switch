@@ -106,6 +106,35 @@ void overrideButtonsIfNeeded(bool value)
 }
 
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
+void StreamingView::prepareProfiles(const SERVER_DATA& server) {
+    abrHost = server.foundationCandidate && server.paired ? server.profileId : std::string{};
+    if (server.currentGame && server.currentGame != app.app_id) {
+        // A shortcut resumed another game. Only the host preference applies.
+        app.commands.clear();
+        app.menuKnown = true;
+        launch = {};
+    } else if (!abrHost.empty()) {
+        // Recheck after connecting. A cached favorite may resolve to another
+        // endpoint or an app may have started in the meantime.
+        const auto initial = launch.resolve(abrHost, server.route(), server.currentGame != 0,
+                                            game::defaults(), Application::windowHeight);
+        setAim(game::profiles().aim(abrHost, app.app_id));
+        aimChanged = false;
+        if (initial.valid()) {
+            session->setInitialProfile(initial, launch.suggestedKbps > 0,
+                                       server.abrCapabilities.hostLimit);
+            rememberProfile = !server.currentGame && !game::profiles().find(abrHost, app.app_id);
+        }
+    } else launch = {};
+
+    // Resolve the host mode after the video settings, including on /resume.
+    // A one-session low-bandwidth preset must still start at a fixed rate.
+    if (!abrHost.empty() && !launch.temporaryDisplay) {
+        if (const auto mode = game::profiles().hostAbr(abrHost))
+            session->setBitrateBase(session->initialProfile().kbps, *mode);
+    }
+}
+
 StreamingView::StreamingView(const Host& host, const AppInfo& app, const game::Launch& choice)
     : launch(choice), host(host), app(app) {
     Settings::instance().begin_host_options(host);
@@ -152,28 +181,7 @@ StreamingView::StreamingView(const Host& host, const AppInfo& app) : host(host),
             session->set_address(
                 GameStreamClient::instance().active_address(this->host));
 #if defined(PLATFORM_SWITCH) && !defined(PLATFORM_SWITCH2)
-            const auto server = result.value();
-            if (server.currentGame && server.currentGame != this->app.app_id) {
-                // A shortcut may have resumed a different game. Its menu and
-                // per-app choices must never be applied to the requested ID.
-                this->app.commands.clear();
-                this->app.menuKnown = true;
-                launch = {};
-            } else if (server.foundationCandidate && server.paired && !server.profileId.empty()) {
-                // Recheck after connecting. A cached favorite may resolve to
-                // another endpoint or an app may have started in the meantime.
-                const auto initial = launch.resolve(server.profileId, server.route(),
-                                                    server.currentGame != 0, game::defaults(),
-                                                    Application::windowHeight);
-                setAim(game::profiles().aim(launch.pc, this->app.app_id));
-                aimChanged = false;
-                if (initial.valid()) {
-                    session->setInitialProfile(initial, launch.suggestedKbps > 0,
-                                               server.abrCapabilities.hostLimit);
-                    rememberProfile = !server.currentGame &&
-                        !game::profiles().find(launch.pc, this->app.app_id);
-                }
-            } else launch = {};
+            prepareProfiles(result.value());
 #endif
 
             ASYNC_RETAIN
@@ -510,6 +518,7 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
         abrChannel.reset();
         abr = {};
         bitratePending = false;
+        refreshBitrate = {};
     }
     if (session->is_active()) KeyboardView::retryReleases();
     if (!abr.base && session->is_active()) {
@@ -519,7 +528,7 @@ void StreamingView::draw(NVGcontext* vg, float x, float y, float width,
         abr = foundation::AbrState(session->requested_config().bitrate, 100000, data.abrCapabilities);
         const auto mode = session->initialProfile().mode;
         if (mode != foundation::AbrMode::Off && !data.bitrateClient.empty())
-            changeBitrate(mode, abr.base, [] {});
+            changeBitrate(mode, abr.base, BitrateRequest::Restore);
     }
     if (headset::state() == headset::Live) {
         nvgSave(vg);
@@ -782,15 +791,36 @@ void StreamingView::sampleAdaptive() {
     });
 }
 
-void StreamingView::changeBitrate(foundation::AbrMode mode, int base, std::function<void()> refresh) {
+bool StreamingView::rememberAbrMode() {
+    if (!abrHost.empty() && game::profiles().saveHostAbr(abrHost, abr.mode)) return true;
+    Application::notify("app_list/save_failed"_i18n);
+    return false;
+}
+
+void StreamingView::selectAbrMode(foundation::AbrMode mode) {
+    if (bitratePending || terminated || !session->is_active()) return;
+    // After a feedback failure Off is already checked. Explicitly picking
+    // that row should still replace the host preference, without a new RPC.
+    if (mode == abr.mode) {
+        rememberAbrMode();
+        return;
+    }
+    changeBitrate(mode, abr.base, BitrateRequest::SelectMode);
+}
+
+void StreamingView::changeBitrateBase(int base) {
+    changeBitrate(abr.mode, base, BitrateRequest::SetBase);
+}
+
+void StreamingView::changeBitrate(foundation::AbrMode mode, int base, BitrateRequest request) {
     submitBitrate([mode, base](auto& channel, auto& state) {
         return state.select(channel, mode, base);
-    }, std::move(refresh));
+    }, request);
 }
 
 void StreamingView::submitBitrate(
     std::function<bool(foundation::AbrChannel&, foundation::AbrState&)> task,
-    std::function<void()> refresh) {
+    BitrateRequest request) {
     if (bitratePending || terminated || !session->is_active()) return;
     if (!abrChannel) {
         const auto data = GameStreamClient::instance().server_data(host);
@@ -801,28 +831,28 @@ void StreamingView::submitBitrate(
     const auto generation = session->generation();
     bitratePending = true;
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, generation, channel = abrChannel, state = abr, task, refresh]() mutable {
+    brls::async([ASYNC_TOKEN, generation, channel = abrChannel, state = abr, task, request]() mutable {
         const bool accepted = task(*channel, state);
-        brls::sync([ASYNC_TOKEN, generation, accepted, state, refresh] {
+        brls::sync([ASYNC_TOKEN, generation, accepted, state, request] {
             ASYNC_RELEASE
             if (terminated || session->generation() != generation) return;
             bitratePending = false;
             if (!session->is_active()) return;
-            const bool switchedToLocal = accepted && !refresh && abr.remote && !state.remote;
+            const bool feedback = request == BitrateRequest::Feedback;
+            const bool switchedToLocal = accepted && feedback && abr.remote && !state.remote;
             const bool stopped = adaptiveEnabled() && state.mode == foundation::AbrMode::Off;
             abr = state;
-            if (refresh) {
-                if ((accepted || stopped) && session->initialProfile().height) {
+            if (!feedback) {
+                if (accepted || stopped) {
                     const auto& initial = session->initialProfile();
                     // A confirmed stop survives reconnect even if the host
                     // failed to restore the rate. Never save a moving target.
                     const int base = accepted ? abr.base : initial.kbps;
-                    if (initial.kbps != base || initial.mode != abr.mode)
+                    if (request == BitrateRequest::SetBase && initial.height && initial.kbps != base)
                         rememberProfile = true;
                     session->setBitrateBase(base, abr.mode);
                 }
                 resetAdaptiveWindow();
-                refresh();
             } else if (!accepted) {
                 // Do not repeat an unconfirmed command or keep feeding a
                 // controller whose current state is unknown.
@@ -831,9 +861,14 @@ void StreamingView::submitBitrate(
                 abr.base = abr.target;
                 session->setBitrateBase(session->initialProfile().kbps, abr.mode);
             }
+            if ((!feedback || !accepted) && refreshBitrate) refreshBitrate();
+            // Only a confirmed user choice affects future games. A failed
+            // write leaves the selection active for this session only.
+            if (request == BitrateRequest::SelectMode && (accepted || stopped) && !rememberAbrMode())
+                return;
             if (!accepted) brls::Application::notify("settings/bitrate_failed"_i18n);
             else if (switchedToLocal) brls::Application::notify("settings/abr_local"_i18n);
-            else if (refresh) brls::Application::notify(adaptiveEnabled()
+            else if (!feedback) brls::Application::notify(adaptiveEnabled()
                 ? (abr.remote ? "settings/abr_server"_i18n : "settings/abr_local"_i18n)
                 : "settings/bitrate_accepted"_i18n);
         });

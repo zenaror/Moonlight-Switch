@@ -278,7 +278,7 @@
         "volume_slider": "Ajusta o som da transmissão neste host. Para ir além de 100%, ative a amplificação de volume nas configurações gerais.",
         "session_bitrate": "Bitrate da sessão",
         "runtime_bitrate": "Muda o bitrate durante o jogo sem reconectar. Com o bitrate adaptativo ligado, este valor serve de ponto de partida. A barra global fica como estava.",
-        "adaptive_bitrate": "Ajusta o bitrate durante o jogo conforme a conexão e o desempenho do Switch. Comece com Equilibrado. Desligue para manter um alvo fixo.",
+        "adaptive_bitrate": "Ajusta o bitrate conforme a conexão e o desempenho do Switch. O modo escolhido vale para todos os jogos deste host, inclusive ao reconectar. Desligue para manter um alvo fixo.",
         "runtime_fec": "Envia dados extras para recuperar pacotes perdidos. Servidor usa a regra do PC. Adaptativo pede proteção conforme as perdas. A troca reconecta a transmissão.",
         "runtime_fps": "Muda os quadros por segundo apenas nesta sessão. Use 60 para mais fluidez ou 30 para reduzir a carga. A transmissão reconecta e o jogo continua aberto.",
         "runtime_resolution": "Escolhe 720p ou 1080p nesta sessão e substitui a resolução Nativa. A transmissão reconecta e o jogo continua aberto.",

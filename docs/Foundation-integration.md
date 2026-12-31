@@ -127,11 +127,15 @@ On normal exit, the client saves aim settings per PC and game, independently of 
 
 ## Last settings per game
 
-On an idle paired Foundation PC, press **A** in the app list for global settings. From B36, a **ZR** badge on the cover identifies games with saved settings. Use **ZR → Profile** to review an existing profile, start with those settings or forget it. The [Android V+ profile manager](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/utils/AppSettingsManager.kt#L31-L55) inspired the per-PC and per-app keys. A normal exit from an active stream saves the first profile and subsequent manual changes. Opening with **A** and making no changes preserves the existing profile.
+B81 stores the confirmed ABR selection, including **Off**, in the optional `host_abr` section of `foundation-profiles.json`. The paired host identity is shared across addresses and games. This preference takes priority on launch, favorites, resume and **ZR**. A legacy game profile can supply its own mode until the first explicit host selection. A temporary network profile still starts at a fixed rate. A new connection only starts ABR with a negotiated bitrate channel.
+
+Changing the host mode preserves each game's video settings. Each launch uses its own starting bitrate, never a moving target. Automatic restores, feedback failures, refused changes and late replies leave the preference intact. A confirmed stop persists even if restoring the starting bitrate fails.
+
+On an idle paired Foundation PC, press **A** in the app list for global video settings and the host’s ABR preference. From B36, a **ZR** badge on the cover identifies games with saved settings. Use **ZR → Profile** to review an existing profile, start with those settings or forget it. The [Android V+ profile manager](https://github.com/qiin2333/moonlight-vplus/blob/00a71142dde1de6b331b24f3df392ff7dca040cf/app/src/main/java/com/limelight/utils/AppSettingsManager.kt#L31-L55) inspired the per-PC and per-app keys. A normal exit from an active stream saves the first profile and subsequent manual changes. Opening with **A** and making no changes preserves the existing profile.
 
 Closing a game on the PC can take a few seconds. Starting with B36, the client checks the host up to three more times if the same game still appears to be running. It sends the quit request only once. Press **X** to refresh the list manually.
 
-Profiles include Native scaling or fixed height, FPS, codec, starting bitrate, ABR mode and FEC policy. They leave display selection, mic, commands and controls alone. The local file `foundation-profiles.json` next to `settings.json` also stores the last successful network test per PC. B65 adds optional, separate sections for per-game aim and the local panel and wheel settings. Never publish either file.
+Profiles include Native scaling or fixed height, FPS, codec, starting bitrate, the effective ABR mode and FEC policy. They leave display selection, mic, commands and controls alone. The local file `foundation-profiles.json` next to `settings.json` also stores the last successful network test per PC. B65 adds optional, separate sections for per-game aim and the local panel and wheel settings. Never publish either file.
 
 From B35 on, recovery prefers the last committed file. Complete v1 leftovers get a `.saved-N` suffix. If saving fails, back up all `foundation-profiles.json*` files and check free space. Unrecognized staging files block further writes to protect their contents.
 

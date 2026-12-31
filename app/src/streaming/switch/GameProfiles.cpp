@@ -155,6 +155,7 @@ struct Profiles::Data {
         } else if (json_object_set(items, id.c_str(), entry.get()) != 0) return false;
         if (json_object_size(json_object_get(copy.get(), "aim")) > maxGames ||
             json_object_size(json_object_get(copy.get(), "games")) > maxGames ||
+            json_object_size(json_object_get(copy.get(), "host_abr")) > maxHosts ||
             json_object_size(json_object_get(copy.get(), "links")) > maxHosts ||
             json_dumpb(copy.get(), nullptr, 0, JSON_COMPACT) > maxBytes ||
             fileExists(temporary) || fileExists(previous)) return false;
@@ -184,6 +185,23 @@ struct Profiles::Data {
 Profiles::Profiles(const std::string& directory) : data(new Data(directory)) {}
 Profiles::~Profiles() = default;
 
+std::optional<foundation::AbrMode> Profiles::hostAbr(const std::string& pc) const {
+    if (!identifier(pc)) return {};
+    auto* entry = json_object_get(data->section("host_abr"), pc.c_str());
+    if (!json_is_integer(entry)) return {};
+    const auto mode = json_integer_value(entry);
+    if (mode < 0 || mode > int(foundation::AbrMode::LowLatency)) return {};
+    return foundation::AbrMode(mode);
+}
+
+bool Profiles::saveHostAbr(const std::string& pc, foundation::AbrMode mode) {
+    if (!identifier(pc) || mode < foundation::AbrMode::Off ||
+        mode > foundation::AbrMode::LowLatency) return false;
+    // Explicit Off also overrides old per-game presets. Keep those entries
+    // intact so changing the host mode never rewrites a game's video settings.
+    return data->update("host_abr", pc, json_integer(int(mode)));
+}
+
 std::optional<Profile> Profiles::find(const std::string& pc, int app) const {
     if (!identifier(pc) || app <= 0) return {};
     auto* row = json_object_get(data->section("games"), key(pc, app).c_str());
@@ -195,7 +213,7 @@ std::optional<Profile> Profiles::find(const std::string& pc, int app) const {
         kbps < 500 || kbps > 100000 || mode < 0 || mode > int(foundation::AbrMode::LowLatency))
         return {};
     Profile profile{int(height), int(scale), int(fps), int(kbps), bool(hevc),
-                    foundation::AbrMode(mode), bool(fec)};
+                    hostAbr(pc).value_or(foundation::AbrMode(mode)), bool(fec)};
     if (!profile.valid()) return {};
     return profile;
 }

@@ -278,7 +278,7 @@
         "volume_slider": "Adjusts playback volume for this host. To go above 100%, enable volume amplification in the main settings.",
         "session_bitrate": "Session bitrate",
         "runtime_bitrate": "Adjusts the bitrate during play without reconnecting. With adaptive bitrate on, this value sets the starting point. Your global slider stays unchanged.",
-        "adaptive_bitrate": "Adjusts bitrate during play based on the connection and Switch performance. Try Balanced first. Turn it off for a fixed target.",
+        "adaptive_bitrate": "Adjusts bitrate based on the connection and Switch performance. The selected mode applies to all games on this host, including when reconnecting. Turn it off for a fixed target.",
         "runtime_fec": "Adds data to recover lost packets. Host follows the PC setting. Adaptive requests protection based on packet loss. Changing this reconnects the stream.",
         "runtime_fps": "Changes the frame rate for this session. Use 60 for smoother motion or 30 to reduce the load. The stream reconnects while the game stays open.",
         "runtime_resolution": "Chooses 720p or 1080p for this session and overrides Native resolution. The stream reconnects while the game stays open.",
